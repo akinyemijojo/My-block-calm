@@ -1,0 +1,8 @@
+{
+  "name": "Block Master",
+  "description": "Comprehensive engineering estimator & 3D visualization tool for hollow block arrays, walls, and civil construction BOQ cost calculations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

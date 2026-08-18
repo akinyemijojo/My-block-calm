@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- Isometric construction design representing blocks and measurement -->
+    <!-- Top Face of 3D block -->
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M54,32 L78,44 L54,56 L30,44 Z" />
+        
+    <!-- Front Left Face of 3D block -->
+    <path
+        android:fillColor="#FFA000"
+        android:pathData="M30,44 L54,56 L54,76 L30,64 Z" />
+        
+    <!-- Front Right Face of 3D block -->
+    <path
+        android:fillColor="#FF8F00"
+        android:pathData="M54,56 L78,44 L78,64 L54,76 Z" />
+        
+    <!-- Architectural grid accents -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M24,47 L24,67 L30,64" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M84,47 L84,67 L78,64" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.8"
+        android:pathData="M42,75 L54,81 L66,75" />
+</vector>

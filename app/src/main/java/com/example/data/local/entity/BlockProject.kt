@@ -2,6 +2,10 @@ package com.example.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.utils.safeToDoubleOrNull
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.hypot
 
 @Entity(tableName = "block_projects")
 data class BlockProject(
@@ -20,11 +24,12 @@ data class BlockProject(
     val wallHeightM: Double = 3.0,
     val wallLengthM: Double = 15.0,
     val wallCount: Int = 1,
-    val wallDimensionsText: String = "", // Serialized format: "l,h|l,h|..."
+    val wallDimensionsText: String = "", // Serialized format: "l,h,doors,windows|..."
+    val wallLayoutJson: String = "",     // Optional exact 2D floor-plan coordinates for 3D model
 
     // Openings
     val doorCount: Int = 1,
-    val doorWidthM: Double = 1.2,
+    val doorWidthM: Double = 0.9,
     val doorHeightM: Double = 2.1,
     
     val windowCount: Int = 2,
@@ -61,7 +66,7 @@ data class BlockProject(
         return try {
             wallDimensionsText.split("|").map {
                 val parts = it.split(",")
-                Pair(parts[0].toDoubleOrNull() ?: wallLengthM, parts[1].toDoubleOrNull() ?: wallHeightM)
+                Pair(parts[0].safeToDoubleOrNull() ?: wallLengthM, parts[1].safeToDoubleOrNull() ?: wallHeightM)
             }
         } catch (e: Exception) {
             List(wallCount) { Pair(wallLengthM, wallHeightM) }
@@ -88,14 +93,11 @@ data class BlockProject(
                 val segments = wallDimensionsText.split("|")
                 for (segment in segments) {
                     val parts = segment.split(",")
-                    val length = parts.getOrNull(0)?.toDoubleOrNull() ?: wallLengthM
-                    val height = parts.getOrNull(1)?.toDoubleOrNull() ?: wallHeightM
+                    val length = parts.getOrNull(0)?.safeToDoubleOrNull() ?: wallLengthM
+                    val height = parts.getOrNull(1)?.safeToDoubleOrNull() ?: wallHeightM
                     val doors = parts.getOrNull(2)?.toIntOrNull()
                     val windows = parts.getOrNull(3)?.toIntOrNull()
                     
-                    // If doors/windows are not serialized in this segment:
-                    // For retro-compatibility, if intendedSize is 1, copy from project-level doorCount/windowCount.
-                    // Otherwise default to 0.
                     val finalDoors = doors ?: if (list.isEmpty() && intendedSize == 1) doorCount else 0
                     val finalWindows = windows ?: if (list.isEmpty() && intendedSize == 1) windowCount else 0
                     
@@ -118,6 +120,10 @@ data class BlockProject(
         }
         return list
     }
+
+    fun getParsedWallLayouts(): List<WallLayoutSegment> {
+        return decodeWallLayoutJson(wallLayoutJson)
+    }
 }
 
 data class ParsedWall(
@@ -127,3 +133,88 @@ data class ParsedWall(
     val windowCount: Int = 0
 )
 
+data class WallLayoutSegment(
+    val label: String = "",
+    val x1M: Double,
+    val y1M: Double,
+    val x2M: Double,
+    val y2M: Double,
+    val isExterior: Boolean = true,
+    val doorPositions: List<Double> = emptyList(),
+    val windowPositions: List<Double> = emptyList()
+) {
+    val geometricLengthM: Double
+        get() = hypot(x2M - x1M, y2M - y1M)
+}
+
+fun encodeWallLayoutJson(segments: List<WallLayoutSegment>): String {
+    if (segments.isEmpty()) return ""
+    val arr = JSONArray()
+    segments.forEach { seg ->
+        val obj = JSONObject().apply {
+            put("label", seg.label)
+            put("x1", seg.x1M)
+            put("y1", seg.y1M)
+            put("x2", seg.x2M)
+            put("y2", seg.y2M)
+            put("ext", seg.isExterior)
+            if (seg.doorPositions.isNotEmpty()) {
+                put("doors", JSONArray(seg.doorPositions))
+            }
+            if (seg.windowPositions.isNotEmpty()) {
+                put("wins", JSONArray(seg.windowPositions))
+            }
+        }
+        arr.put(obj)
+    }
+    return arr.toString()
+}
+
+fun decodeWallLayoutJson(raw: String): List<WallLayoutSegment> {
+    if (raw.isBlank()) return emptyList()
+    return try {
+        val arr = JSONArray(raw)
+        val result = mutableListOf<WallLayoutSegment>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val x1 = obj.optDouble("x1", Double.NaN)
+            val y1 = obj.optDouble("y1", Double.NaN)
+            val x2 = obj.optDouble("x2", Double.NaN)
+            val y2 = obj.optDouble("y2", Double.NaN)
+            if (x1.isNaN() || y1.isNaN() || x2.isNaN() || y2.isNaN()) continue
+            val doorsArr = obj.optJSONArray("doors")
+            val doors = buildList {
+                if (doorsArr != null) {
+                    for (j in 0 until doorsArr.length()) {
+                        val v = doorsArr.optDouble(j, -1.0)
+                        if (v in 0.0..1.0) add(v)
+                    }
+                }
+            }
+            val winsArr = obj.optJSONArray("wins")
+            val wins = buildList {
+                if (winsArr != null) {
+                    for (j in 0 until winsArr.length()) {
+                        val v = winsArr.optDouble(j, -1.0)
+                        if (v in 0.0..1.0) add(v)
+                    }
+                }
+            }
+            result.add(
+                WallLayoutSegment(
+                    label = obj.optString("label", ""),
+                    x1M = x1,
+                    y1M = y1,
+                    x2M = x2,
+                    y2M = y2,
+                    isExterior = obj.optBoolean("ext", true),
+                    doorPositions = doors,
+                    windowPositions = wins
+                )
+            )
+        }
+        result
+    } catch (_: Exception) {
+        emptyList()
+    }
+}

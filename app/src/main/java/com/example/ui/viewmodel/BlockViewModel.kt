@@ -102,6 +102,19 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         _currentTab.value = 1 // Switch to calculator tab immediately when custom loaded
     }
 
+    fun loadExtractedPlan(project: BlockProject) {
+        val currentUid = _currentUserId.value ?: ""
+        val prepared = populateEstimate(
+            project.copy(
+                id = 0,
+                userId = currentUid,
+                timestamp = System.currentTimeMillis()
+            )
+        )
+        _activeProject.value = prepared
+        _currentTab.value = 1 // Open Calculator tab so user can calculate blocks, estimate cost & share
+    }
+
     fun toggleShareSelection(id: Int) {
         val current = _selectedShares.value.toMutableSet()
         if (current.contains(id)) {
@@ -137,7 +150,7 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun saveActiveProject() {
+    fun saveActiveProject(targetTab: Int = 2) {
         viewModelScope.launch {
             val proj = _activeProject.value
             val currentUid = _currentUserId.value ?: ""
@@ -161,9 +174,9 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
                 updatedProj
             }
             _activeProject.value = savedProj
+            _selectedShares.value = _selectedShares.value + savedProj.id
             saveProjectToRealtimeDatabase(savedProj)
-            // Navigate directly to the Estimation Tab instead of Dashboard!
-            _currentTab.value = 2
+            _currentTab.value = targetTab
         }
     }
 
@@ -338,7 +351,8 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
 
         val blocksCost = finalCount * proj.pricePerBlockNaira
         val laborCostVal = finalCount * proj.pricePerLaborLayNaira
-        val combinedTotal = blocksCost + cementCost + sandCost + laborCostVal + proj.transportationCostNaira
+        // Grand total is price per individual block * no of blocks (including wastage) + logistics/transport
+        val combinedTotal = blocksCost + proj.transportationCostNaira
 
         return ProjectMetrics(
             grossWallAreaM2 = grossWallArea,

@@ -29,7 +29,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -40,16 +43,36 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.FirebaseBroadcastManager
 import com.example.data.local.entity.BlockProject
+import com.example.data.remote.AiChatRepository
+import com.example.data.remote.EntitlementStatus
+import com.example.data.remote.SubscriptionPlan
+import com.example.data.remote.SubscriptionRepository
+import com.example.ui.components.AdminSubscriptionManagerDialog
 import com.example.ui.components.SingleBlockVisualizer
+import com.example.ui.components.SubscriptionPaywallDialog
 import com.example.ui.components.WallBlockVisualizer
+import com.example.ui.components.WelcomePlansDialog
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.core.tween
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.BlockMasterAiScreen
+import com.example.ui.screens.SplashScreen
 import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.viewmodel.AiChatViewModel
 import com.example.ui.viewmodel.AuthViewModel
 import com.example.ui.viewmodel.BlockViewModel
+import com.example.ui.viewmodel.SubscriptionViewModel
+import com.example.utils.configureAppCheck
+import com.example.utils.safeToDoubleOrNull
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.*
@@ -57,13 +80,21 @@ import java.util.*
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawableResource(R.color.splash_background)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             val viewModel: BlockViewModel = viewModel()
             val authViewModel: AuthViewModel = viewModel()
             val isDark by viewModel.isDarkMode.collectAsStateWithLifecycle()
             val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
-            
+            var showSplash by rememberSaveable { mutableStateOf(true) }
+
+            LaunchedEffect(Unit) {
+                delay(380L)
+                showSplash = false
+            }
+
             LaunchedEffect(currentUser) {
                 viewModel.setCurrentUserId(currentUser?.uid)
                 if (currentUser != null) {
@@ -76,10 +107,63 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    if (currentUser == null) {
-                        AuthScreen(authViewModel = authViewModel)
-                    } else {
-                        MainAppLayout(viewModel = viewModel, authViewModel = authViewModel)
+                    Crossfade(
+                        targetState = showSplash,
+                        animationSpec = tween(durationMillis = 320),
+                        label = "AppLaunchCrossfade"
+                    ) { isShowingSplash ->
+                        if (isShowingSplash) {
+                            SplashScreen()
+                        } else {
+                            val user = currentUser
+                            if (user == null) {
+                                AuthScreen(authViewModel = authViewModel)
+                            } else {
+                                key(user.uid) {
+                                    val aiViewModel: AiChatViewModel = viewModel(
+                                        key = "ai_${user.uid}",
+                                        factory = viewModelFactory {
+                                            initializer {
+                                                val app = checkNotNull(this[APPLICATION_KEY]) {
+                                                    "APPLICATION_KEY missing from CreationExtras"
+                                                }
+                                                val databaseId = app.getString(R.string.firestore_database_id)
+                                                val db = FirebaseFirestore.getInstance(databaseId)
+                                                AiChatViewModel(
+                                                    repository = AiChatRepository(db),
+                                                    subscriptionRepository = SubscriptionRepository(db),
+                                                    currentUserId = user.uid
+                                                )
+                                            }
+                                        }
+                                    )
+                                    val subscriptionViewModel: SubscriptionViewModel = viewModel(
+                                        key = "sub_${user.uid}",
+                                        factory = viewModelFactory {
+                                            initializer {
+                                                val app = checkNotNull(this[APPLICATION_KEY]) {
+                                                    "APPLICATION_KEY missing from CreationExtras"
+                                                }
+                                                val databaseId = app.getString(R.string.firestore_database_id)
+                                                val db = FirebaseFirestore.getInstance(databaseId)
+                                                SubscriptionViewModel(
+                                                    repository = SubscriptionRepository(db),
+                                                    currentUserId = user.uid
+                                                )
+                                            }
+                                        }
+                                    )
+                                    MainAppLayout(
+                                        viewModel = viewModel,
+                                        authViewModel = authViewModel,
+                                        aiViewModel = aiViewModel,
+                                        subscriptionViewModel = subscriptionViewModel,
+                                        userId = user.uid,
+                                        userEmail = user.email
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -89,20 +173,107 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainAppLayout(viewModel: BlockViewModel, authViewModel: AuthViewModel) {
+fun MainAppLayout(
+    viewModel: BlockViewModel,
+    authViewModel: AuthViewModel,
+    aiViewModel: AiChatViewModel,
+    subscriptionViewModel: SubscriptionViewModel,
+    userId: String,
+    userEmail: String?
+) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val textToolbar = LocalTextToolbar.current
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
     val activeProj by viewModel.activeProject.collectAsStateWithLifecycle()
     val calcs by viewModel.activeProjectCalculations.collectAsStateWithLifecycle()
     val allProjects by viewModel.allProjects.collectAsStateWithLifecycle()
     val currency by viewModel.currencySymbol.collectAsStateWithLifecycle()
+    val entitlement by subscriptionViewModel.entitlementStatus.collectAsStateWithLifecycle()
+    val pendingAdminCount by subscriptionViewModel.pendingAdminRequestCount.collectAsStateWithLifecycle()
     
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showNotificationsDialog by remember { mutableStateOf(false) }
+    var showFabActionDialog by remember { mutableStateOf(false) }
+    var showAiChat by remember { mutableStateOf(false) }
+    var upgradeDialogReason by remember { mutableStateOf<String?>(null) }
+    var selectedPaywallPlan by remember { mutableStateOf(SubscriptionPlan.MONTHLY) }
+    var showAdminSubscriptionsDialog by remember { mutableStateOf(false) }
+
+    val onboardingPrefs = remember(context) {
+        context.getSharedPreferences("bm_onboarding_prefs", Context.MODE_PRIVATE)
+    }
+    val seenPlansKey = "welcome_plans_seen_$userId"
+    val isAdminUser = entitlement.isAdmin || AiChatRepository.isAdminEmail(userEmail)
+    var showWelcomePlansDialog by remember(userId) {
+        mutableStateOf(!isAdminUser && !onboardingPrefs.getBoolean(seenPlansKey, false))
+    }
+
+    LaunchedEffect(isAdminUser, entitlement.isProActive) {
+        if (isAdminUser || entitlement.isProActive) {
+            showWelcomePlansDialog = false
+        }
+    }
+
+    LaunchedEffect(currentTab, showAiChat, showSettingsDialog, showNotificationsDialog, showFabActionDialog) {
+        textToolbar.hide()
+        focusManager.clearFocus()
+    }
+
+    if (showAiChat) {
+        BlockMasterAiScreen(
+            aiViewModel = aiViewModel,
+            onBack = { showAiChat = false },
+            onApplyPlanToCalculator = { extractedProject ->
+                viewModel.loadExtractedPlan(extractedProject)
+                showAiChat = false
+                Toast.makeText(
+                    context,
+                    "Plan specs loaded into Block Calculator!",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onRequestUpgrade = { reason ->
+                selectedPaywallPlan = SubscriptionPlan.MONTHLY
+                upgradeDialogReason = reason
+            }
+        )
+        upgradeDialogReason?.let { reason ->
+            SubscriptionPaywallDialog(
+                featureReason = reason,
+                userEmail = userEmail,
+                subscriptionViewModel = subscriptionViewModel,
+                initialPlan = selectedPaywallPlan,
+                onDismiss = { upgradeDialogReason = null }
+            )
+        }
+        return
+    }
 
     // Floating Action Bar / Layout wrapper
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
+                navigationIcon = {
+                    IconButton(
+                        onClick = { showNotificationsDialog = true },
+                        modifier = Modifier.testTag("top_notifications_icon")
+                    ) {
+                        Box {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = "Notifications Bulletin",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .background(Color(0xFFE53935), CircleShape)
+                                    .align(Alignment.TopEnd)
+                            )
+                        }
+                    }
+                },
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -128,11 +299,21 @@ fun MainAppLayout(viewModel: BlockViewModel, authViewModel: AuthViewModel) {
                         onClick = { showSettingsDialog = true },
                         modifier = Modifier.testTag("three_stripe_menu")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = "Settings Menu Drawer",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                        Box {
+                            Icon(
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = "Settings Menu Drawer",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            if (entitlement.isAdmin && pendingAdminCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(9.dp)
+                                        .background(Color(0xFFE53935), CircleShape)
+                                        .align(Alignment.TopEnd)
+                                )
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -223,15 +404,12 @@ fun MainAppLayout(viewModel: BlockViewModel, authViewModel: AuthViewModel) {
         floatingActionButton = {
             if (currentTab == 0) {
                 FloatingActionButton(
-                    onClick = {
-                        viewModel.resetEditor()
-                        viewModel.setTab(1)
-                    },
+                    onClick = { showFabActionDialog = true },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color.White,
                     modifier = Modifier.testTag("fab_new_project")
                 ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = "New Calculation")
+                    Icon(imageVector = Icons.Default.Add, contentDescription = "Create or Ask BlockMaster AI")
                 }
             }
         },
@@ -253,6 +431,10 @@ fun MainAppLayout(viewModel: BlockViewModel, authViewModel: AuthViewModel) {
                         0 -> DashboardScreen(
                             allProjects = allProjects,
                             currency = currency,
+                            entitlement = entitlement,
+                            onUpgradeClicked = {
+                                upgradeDialogReason = "Upgrade to Block Master Pro to unlock unlimited saved projects, 2D Drawing-to-3D Sync, Live Voice AI, and unlimited daily AI requests."
+                            },
                             onProjectSelect = {
                                 viewModel.loadProjectIntoEditor(it)
                                 viewModel.setTab(1) // Open calculator when clicking project
@@ -268,8 +450,13 @@ fun MainAppLayout(viewModel: BlockViewModel, authViewModel: AuthViewModel) {
                             calculations = calcs,
                             onUpdateProject = { viewModel.updateActiveProject(it) },
                             onSaveProject = {
-                                viewModel.saveActiveProject()
-                                Toast.makeText(context, "Calculations saved!", Toast.LENGTH_SHORT).show()
+                                val isNewLimitReached = activeProj.id == 0 && !entitlement.hasFullAccess && allProjects.size >= entitlement.maxSavedProjects
+                                if (isNewLimitReached) {
+                                    upgradeDialogReason = "Free plan allows saving up to ${entitlement.maxSavedProjects} projects. Upgrade to Pro (from ₦500/week) to save unlimited projects."
+                                } else {
+                                    viewModel.saveActiveProject()
+                                    Toast.makeText(context, "Calculations saved!", Toast.LENGTH_SHORT).show()
+                                }
                             },
                             onResetProject = {
                                 viewModel.resetEditor()
@@ -281,8 +468,22 @@ fun MainAppLayout(viewModel: BlockViewModel, authViewModel: AuthViewModel) {
                             currency = currency,
                             onUpdateProject = { viewModel.updateActiveProject(it) },
                             onSaveAndFinish = {
-                                viewModel.saveAndGoToDashboard()
-                                Toast.makeText(context, "Estimation & project details saved fully!", Toast.LENGTH_SHORT).show()
+                                val isNewLimitReached = activeProj.id == 0 && !entitlement.hasFullAccess && allProjects.size >= entitlement.maxSavedProjects
+                                if (isNewLimitReached) {
+                                    upgradeDialogReason = "Free plan allows saving up to ${entitlement.maxSavedProjects} projects. Upgrade to Pro (from ₦500/week) to save unlimited projects."
+                                } else {
+                                    viewModel.saveAndGoToDashboard()
+                                    Toast.makeText(context, "Estimation & project details saved fully!", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onSaveAndShare = {
+                                val isNewLimitReached = activeProj.id == 0 && !entitlement.hasFullAccess && allProjects.size >= entitlement.maxSavedProjects
+                                if (isNewLimitReached) {
+                                    upgradeDialogReason = "Free plan allows saving up to ${entitlement.maxSavedProjects} projects. Upgrade to Pro (from ₦500/week) to save & export unlimited projects."
+                                } else {
+                                    viewModel.saveActiveProject(targetTab = 3)
+                                    Toast.makeText(context, "Saved! Select export channel to share.", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         )
                         3 -> ShareScreen(
@@ -301,8 +502,186 @@ fun MainAppLayout(viewModel: BlockViewModel, authViewModel: AuthViewModel) {
         PremiumSettingsDialog(
             viewModel = viewModel,
             authViewModel = authViewModel,
+            entitlement = entitlement,
+            pendingAdminCount = pendingAdminCount,
+            onOpenUpgrade = {
+                showSettingsDialog = false
+                selectedPaywallPlan = SubscriptionPlan.MONTHLY
+                upgradeDialogReason = "Unlock unlimited projects, 2D Drawing-to-3D Sync, Live Voice AI, and unlimited AI chats."
+            },
+            onOpenAdminSubscriptions = {
+                showSettingsDialog = false
+                showAdminSubscriptionsDialog = true
+            },
             onDismiss = { showSettingsDialog = false }
         )
+    }
+
+    // Top-Left Notifications & Live Updates Bulletin Dialog
+    if (showNotificationsDialog) {
+        NotificationsCabinetDialog(
+            authViewModel = authViewModel,
+            onDismiss = { showNotificationsDialog = false }
+        )
+    }
+
+    if (showWelcomePlansDialog && !isAdminUser && !entitlement.isProActive) {
+        WelcomePlansDialog(
+            onSubscribe = { chosenPlan ->
+                onboardingPrefs.edit().putBoolean(seenPlansKey, true).apply()
+                showWelcomePlansDialog = false
+                selectedPaywallPlan = chosenPlan
+                upgradeDialogReason = "Subscribe to ${chosenPlan.label} to unlock unlimited AI chats, 2D Drawing-to-3D Sync, Live Voice AI, and unlimited saved projects."
+            },
+            onContinueFree = {
+                onboardingPrefs.edit().putBoolean(seenPlansKey, true).apply()
+                showWelcomePlansDialog = false
+            }
+        )
+    }
+
+    upgradeDialogReason?.let { reason ->
+        SubscriptionPaywallDialog(
+            featureReason = reason,
+            userEmail = userEmail,
+            subscriptionViewModel = subscriptionViewModel,
+            initialPlan = selectedPaywallPlan,
+            onDismiss = { upgradeDialogReason = null }
+        )
+    }
+
+    if (showAdminSubscriptionsDialog && entitlement.isAdmin) {
+        AdminSubscriptionManagerDialog(
+            subscriptionViewModel = subscriptionViewModel,
+            onDismiss = { showAdminSubscriptionsDialog = false }
+        )
+    }
+
+    // Dashboard "+" button chooser: Start New Project or Activate BlockMaster AI
+    if (showFabActionDialog) {
+        DashboardActionChooserDialog(
+            onDismiss = { showFabActionDialog = false },
+            onStartNewProject = {
+                showFabActionDialog = false
+                viewModel.resetEditor()
+                viewModel.setTab(1)
+            },
+            onOpenAiChat = {
+                showFabActionDialog = false
+                aiViewModel.startNewChat()
+                showAiChat = true
+            }
+        )
+    }
+}
+
+@Composable
+fun DashboardActionChooserDialog(
+    onDismiss: () -> Unit,
+    onStartNewProject: () -> Unit,
+    onOpenAiChat: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.fab_chooser_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("fab_choice_new_project")
+                        .clickable { onStartNewProject() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.fab_option_new_project),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.fab_option_new_project_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("fab_choice_ai_chat")
+                        .clickable { onOpenAiChat() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SmartToy,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.fab_option_ai_chat),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.fab_option_ai_chat_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -321,6 +700,8 @@ fun formatCurrency(amount: Double, symbol: String): String {
 fun DashboardScreen(
     allProjects: List<BlockProject>,
     currency: String,
+    entitlement: EntitlementStatus,
+    onUpgradeClicked: () -> Unit,
     onProjectSelect: (BlockProject) -> Unit,
     onProjectDelete: (BlockProject) -> Unit,
     onStartCalculation: () -> Unit
@@ -407,11 +788,26 @@ fun DashboardScreen(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Badge(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+            val badgeText = when {
+                entitlement.isAdmin -> "Admin • ${allProjects.size} Saved"
+                entitlement.isProActive -> "Pro • ${allProjects.size} Saved"
+                else -> "Free: ${allProjects.size}/${entitlement.maxSavedProjects} Saved"
+            }
+            Badge(
+                containerColor = if (entitlement.hasFullAccess) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+                modifier = Modifier.clickable {
+                    if (!entitlement.hasFullAccess) onUpgradeClicked()
+                }
+            ) {
                 Text(
-                    text = "${allProjects.size} Projects Saved",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = badgeText,
+                    color = if (entitlement.hasFullAccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
@@ -591,7 +987,7 @@ fun CalculatorScreen(
     ) {
         
         // Project ID Title field with "New" calculation option in a horizontal Row
-        var tempName by remember(project.id) { mutableStateOf(project.name) }
+        var tempName by remember(project.id, project.timestamp) { mutableStateOf(project.name) }
         
         Row(
             modifier = Modifier
@@ -645,7 +1041,7 @@ fun CalculatorScreen(
         )
 
         // Custom block size input in inches with automatic live mm calculation
-        var customInchesText by remember(project.id) {
+        var customInchesText by remember(project.id, project.timestamp) {
             val d = project.blockWidthInches
             mutableStateOf(if (d > 0.0) String.format(Locale.US, "%.1f", d) else "")
         }
@@ -654,7 +1050,7 @@ fun CalculatorScreen(
             value = customInchesText,
             onValueChange = { input ->
                 customInchesText = input
-                val inches = input.toDoubleOrNull() ?: 0.0
+                val inches = input.safeToDoubleOrNull() ?: 0.0
                 val mmWidth = inches * 25.4
                 onUpdateProject { p ->
                     p.copy(
@@ -692,6 +1088,7 @@ fun CalculatorScreen(
                 title = "9 inch Block",
                 selected = project.blockWidthInches == 9.0,
                 onClick = {
+                    customInchesText = "9.0"
                     onUpdateProject { p ->
                         p.copy(
                             blockWidthInches = 9.0,
@@ -708,6 +1105,7 @@ fun CalculatorScreen(
                 title = "6 inch Block",
                 selected = project.blockWidthInches == 6.0,
                 onClick = {
+                    customInchesText = "6.0"
                     onUpdateProject { p ->
                         p.copy(
                             blockWidthInches = 6.0,
@@ -724,6 +1122,7 @@ fun CalculatorScreen(
                 title = "4 inch Block",
                 selected = project.blockWidthInches == 4.0,
                 onClick = {
+                    customInchesText = "4.0"
                     onUpdateProject { p ->
                         p.copy(
                             blockWidthInches = 4.0,
@@ -756,7 +1155,7 @@ fun CalculatorScreen(
                     OutlinedTextField(
                         value = if (project.blockWidthMm == 0.0) "" else project.blockWidthMm.toInt().toString(),
                         onValueChange = {
-                            val v = it.toDoubleOrNull() ?: 0.0
+                            val v = it.safeToDoubleOrNull() ?: 0.0
                             onUpdateProject { p -> p.copy(blockWidthMm = v, blockWidthInches = v / 25.4) }
                         },
                         label = { Text("Width", fontSize = 11.sp) },
@@ -768,7 +1167,7 @@ fun CalculatorScreen(
                     OutlinedTextField(
                         value = if (project.blockHeightMm == 0.0) "" else project.blockHeightMm.toInt().toString(),
                         onValueChange = {
-                            val v = it.toDoubleOrNull() ?: 0.0
+                            val v = it.safeToDoubleOrNull() ?: 0.0
                             onUpdateProject { p -> p.copy(blockHeightMm = v) }
                         },
                         label = { Text("Height", fontSize = 11.sp) },
@@ -780,7 +1179,7 @@ fun CalculatorScreen(
                     OutlinedTextField(
                         value = if (project.blockLengthMm == 0.0) "" else project.blockLengthMm.toInt().toString(),
                         onValueChange = {
-                            val v = it.toDoubleOrNull() ?: 0.0
+                            val v = it.safeToDoubleOrNull() ?: 0.0
                             onUpdateProject { p -> p.copy(blockLengthMm = v) }
                         },
                         label = { Text("Length", fontSize = 11.sp) },
@@ -828,7 +1227,7 @@ fun CalculatorScreen(
                 OutlinedTextField(
                     value = if (project.wallLengthM == 0.0) "" else project.wallLengthM.toString(),
                     onValueChange = {
-                        val v = it.toDoubleOrNull() ?: 0.0
+                        val v = it.safeToDoubleOrNull() ?: 0.0
                         onUpdateProject { p -> p.copy(wallLengthM = v) }
                     },
                     label = { Text("Length L (m)") },
@@ -841,7 +1240,7 @@ fun CalculatorScreen(
                 OutlinedTextField(
                     value = if (project.wallHeightM == 0.0) "" else project.wallHeightM.toString(),
                     onValueChange = {
-                        val v = it.toDoubleOrNull() ?: 0.0
+                        val v = it.safeToDoubleOrNull() ?: 0.0
                         onUpdateProject { p -> p.copy(wallHeightM = v) }
                     },
                     label = { Text("Height H (m)") },
@@ -927,7 +1326,7 @@ fun CalculatorScreen(
                             OutlinedTextField(
                                 value = if (wall.length == 0.0) "" else wall.length.toString(),
                                 onValueChange = { valStr ->
-                                    val v = valStr.toDoubleOrNull() ?: 0.0
+                                    val v = valStr.safeToDoubleOrNull() ?: 0.0
                                     val updatedList = wallsSpec.toMutableList()
                                     updatedList[idx] = wall.copy(length = v)
                                     val serialized = updatedList.joinToString("|") { "${it.length},${it.height},${it.doorCount},${it.windowCount}" }
@@ -949,7 +1348,7 @@ fun CalculatorScreen(
                             OutlinedTextField(
                                 value = if (wall.height == 0.0) "" else wall.height.toString(),
                                 onValueChange = { valStr ->
-                                    val v = valStr.toDoubleOrNull() ?: 0.0
+                                    val v = valStr.safeToDoubleOrNull() ?: 0.0
                                     val updatedList = wallsSpec.toMutableList()
                                     updatedList[idx] = wall.copy(height = v)
                                     val serialized = updatedList.joinToString("|") { "${it.length},${it.height},${it.doorCount},${it.windowCount}" }
@@ -1039,7 +1438,7 @@ fun CalculatorScreen(
             OutlinedTextField(
                 value = if (project.doorWidthM == 0.0) "" else project.doorWidthM.toString(),
                 onValueChange = {
-                    val v = it.toDoubleOrNull() ?: 0.0
+                    val v = it.safeToDoubleOrNull() ?: 0.0
                     onUpdateProject { p -> p.copy(doorWidthM = v) }
                 },
                 label = { Text("Standard Door Width(m)") },
@@ -1051,7 +1450,7 @@ fun CalculatorScreen(
             OutlinedTextField(
                 value = if (project.doorHeightM == 0.0) "" else project.doorHeightM.toString(),
                 onValueChange = {
-                    val v = it.toDoubleOrNull() ?: 0.0
+                    val v = it.safeToDoubleOrNull() ?: 0.0
                     onUpdateProject { p -> p.copy(doorHeightM = v) }
                 },
                 label = { Text("Standard Door Height(m)") },
@@ -1070,7 +1469,7 @@ fun CalculatorScreen(
             OutlinedTextField(
                 value = if (project.windowWidthM == 0.0) "" else project.windowWidthM.toString(),
                 onValueChange = {
-                    val v = it.toDoubleOrNull() ?: 0.0
+                    val v = it.safeToDoubleOrNull() ?: 0.0
                     onUpdateProject { p -> p.copy(windowWidthM = v) }
                 },
                 label = { Text("Standard Window Width(m)") },
@@ -1082,7 +1481,7 @@ fun CalculatorScreen(
             OutlinedTextField(
                 value = if (project.windowHeightM == 0.0) "" else project.windowHeightM.toString(),
                 onValueChange = {
-                    val v = it.toDoubleOrNull() ?: 0.0
+                    val v = it.safeToDoubleOrNull() ?: 0.0
                     onUpdateProject { p -> p.copy(windowHeightM = v) }
                 },
                 label = { Text("Standard Window Height(m)") },
@@ -1260,7 +1659,8 @@ fun EstimationScreen(
     calculations: BlockViewModel.ProjectMetrics,
     currency: String,
     onUpdateProject: ((BlockProject) -> BlockProject) -> Unit,
-    onSaveAndFinish: () -> Unit
+    onSaveAndFinish: () -> Unit,
+    onSaveAndShare: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -1332,7 +1732,7 @@ fun EstimationScreen(
                 OutlinedTextField(
                     value = if (project.pricePerBlockNaira == 0.0) "" else project.pricePerBlockNaira.toInt().toString(),
                     onValueChange = {
-                        val v = it.toDoubleOrNull() ?: 0.0
+                        val v = it.safeToDoubleOrNull() ?: 0.0
                         onUpdateProject { p -> p.copy(pricePerBlockNaira = v) }
                     },
                     label = { Text("Price per Individual Block (₦)") },
@@ -1348,7 +1748,7 @@ fun EstimationScreen(
                     OutlinedTextField(
                         value = if (project.transportationCostNaira == 0.0) "" else project.transportationCostNaira.toInt().toString(),
                         onValueChange = {
-                            val v = it.toDoubleOrNull() ?: 0.0
+                            val v = it.safeToDoubleOrNull() ?: 0.0
                             onUpdateProject { p -> p.copy(transportationCostNaira = v) }
                         },
                         label = { Text("Logistics & Transport (₦)", fontSize = 11.sp) },
@@ -1361,7 +1761,7 @@ fun EstimationScreen(
                     OutlinedTextField(
                         value = if (project.wastageFactorPercent == 0.0) "" else project.wastageFactorPercent.toInt().toString(),
                         onValueChange = {
-                            val v = it.toDoubleOrNull() ?: 0.0
+                            val v = it.safeToDoubleOrNull() ?: 0.0
                             onUpdateProject { p -> p.copy(wastageFactorPercent = v) }
                         },
                         label = { Text("Wastage Buffer (%)", fontSize = 11.sp) },
@@ -1425,6 +1825,22 @@ fun EstimationScreen(
             Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = Color.Black)
             Spacer(modifier = Modifier.width(8.dp))
             Text("SAVE ESTIMATION & ARCHIVE PROJECT", color = Color.Black, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedButton(
+            onClick = onSaveAndShare,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .testTag("save_estimation_share"),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+        ) {
+            Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("SAVE & GO TO SHARE REPORT", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
         
         Spacer(modifier = Modifier.height(40.dp))
@@ -1770,20 +2186,48 @@ private fun buildShareableTextReport(
     currencySymbol: String
 ): String {
     val totalLogistics = projects.sumOf { it.transportationCostNaira }
+    var totalNetArea = 0.0
     val sb = java.lang.StringBuilder()
-    sb.append("🚧 *CIVIL & CONSTRUCTION HOLLOW BLOCK BOQ REPORT* 🚧\n")
+    sb.append("🚧 *CIVIL & CONSTRUCTION SANDCRETE BLOCK ESTIMATES REPORT* 🚧\n")
     sb.append("=========================================\n\n")
-    sb.append("*Combined Civil Estimates count:* ${projects.size}\n")
+    sb.append("*Selected Project Estimates Count:* ${projects.size}\n\n")
+    
     projects.forEachIndexed { idx, p ->
-        sb.append(" ${idx + 1}. *${p.name}* [${p.wallLengthM}m × ${p.wallHeightM}m, size: ${String.format(Locale.US, "%.1f", p.blockWidthInches)}\" block, Wastage: ${p.wastageFactorPercent.toInt()}%]\n")
+        val walls = p.getParsedWalls(p.wallCount)
+        val grossArea = walls.sumOf { it.length * it.height }
+        val openingsArea = walls.sumOf { w ->
+            (w.doorCount * p.doorHeightM * p.doorWidthM) + (w.windowCount * p.windowHeightM * p.windowWidthM)
+        }
+        val netArea = (grossArea - openingsArea).coerceAtLeast(0.0)
+        totalNetArea += netArea
+        val totalDoors = walls.sumOf { it.doorCount }
+        val totalWindows = walls.sumOf { it.windowCount }
+        val totalWallLength = walls.sumOf { it.length }
+        val avgHeight = if (walls.isNotEmpty()) walls.map { it.height }.average() else p.wallHeightM
+        val unitPrice = p.pricePerBlockNaira
+        val wastage = p.wastageFactorPercent
+        val logistics = p.transportationCostNaira
+        
+        sb.append("${idx + 1}. *${p.name.uppercase()}*\n")
+        sb.append("   • Walls: ${walls.size} wall(s) • Total Length: ${String.format(Locale.US, "%.1f", totalWallLength)}m × ${String.format(Locale.US, "%.1f", avgHeight)}m H\n")
+        sb.append("   • Net Wall Surface Area: ${String.format(Locale.US, "%.2f", netArea)} m²\n")
+        sb.append("   • Block Specification: ${String.format(Locale.US, "%.1f", p.blockWidthInches)}\" Sandcrete Hollow Block\n")
+        sb.append("   • Cost per Individual Block: ${formatCurrency(unitPrice, currencySymbol)}\n")
+        sb.append("   • Wastage Factor Buffer: ${wastage.toInt()}%\n")
+        sb.append("   • Logistics / Delivery Fee: ${formatCurrency(logistics, currencySymbol)}\n")
+        sb.append("   • Openings: $totalDoors Door(s) (${p.doorWidthM}m×${p.doorHeightM}m), $totalWindows Window(s)\n\n")
     }
-    sb.append("\n*CIVIL MATERIALS & LOGISTICS QUOTE:*\n")
+
     sb.append("-----------------------------------------\n")
-    sb.append("• *Hollow Blocks Total Quantity:* $totalBlocks pcs\n")
-    sb.append("• *Total Logistics & Flat Delivery Cost:* ${formatCurrency(totalLogistics, currencySymbol)}\n")
+    sb.append("📊 *AGGREGATE MATERIALS & LOGISTICS QUOTE:*\n")
     sb.append("-----------------------------------------\n")
-    sb.append("💰 *COMBINED GRAND TOTAL ESTIMATES:* ${formatCurrency(totalBoq, currencySymbol)}\n\n")
-    sb.append("_Generated instantly using Block Master Mobile App_ 📱")
+    sb.append("• *Total Net Wall Surface Area:* ${String.format(Locale.US, "%.2f", totalNetArea)} m²\n")
+    sb.append("• *Total Sandcrete Hollow Blocks:* $totalBlocks pcs\n")
+    sb.append("• *Total Logistics & Delivery Fees:* ${formatCurrency(totalLogistics, currencySymbol)}\n")
+    sb.append("-----------------------------------------\n")
+    sb.append("💰 *GRAND TOTAL ESTIMATE:* ${formatCurrency(totalBoq, currencySymbol)}\n")
+    sb.append("_(Formula: [Price/Block × Blocks] + Logistics + Wastage)_\n\n")
+    sb.append("_Generated instantly via Block Master Professional Mobile App_ 📱")
     return sb.toString()
 }
 
@@ -1827,7 +2271,6 @@ private fun shareToX(context: Context, text: String) {
         val escapedText = java.net.URLEncoder.encode(text, "UTF-8")
         val webUri = android.net.Uri.parse("https://twitter.com/intent/tweet?text=$escapedText")
         
-        // Try native X app
         val xIntent = Intent(Intent.ACTION_VIEW).apply {
             data = webUri
             `package` = "com.twitter.android"
@@ -1836,7 +2279,6 @@ private fun shareToX(context: Context, text: String) {
         try {
             context.startActivity(xIntent)
         } catch (e: Exception) {
-            // Open in browser
             val browserIntent = Intent(Intent.ACTION_VIEW, webUri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -1849,12 +2291,11 @@ private fun shareToX(context: Context, text: String) {
 
 private fun shareToInstagram(context: Context, text: String) {
     try {
-        // Copy masonry estimate format nicely to clipboard so user can instantly paste
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         val clip = android.content.ClipData.newPlainText("Masonry Report", text)
         clipboard.setPrimaryClip(clip)
         
-        android.widget.Toast.makeText(context, "Masonry Quote copied! Opening Instagram...", android.widget.Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Masonry Quote copied! Opening Instagram...", Toast.LENGTH_SHORT).show()
 
         val pm = context.packageManager
         val igIntent = pm.getLaunchIntentForPackage("com.instagram.android") 
@@ -1864,8 +2305,7 @@ private fun shareToInstagram(context: Context, text: String) {
             igIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(igIntent)
         } else {
-            // Instagram isn't installed, trigger standard system share window so they can use any installed app
-            android.widget.Toast.makeText(context, "Instagram app not found. Opening standard share...", android.widget.Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Instagram app not found. Opening standard share...", Toast.LENGTH_LONG).show()
             shareTextIntent(context, text)
         }
     } catch (e: Exception) {
@@ -1892,60 +2332,29 @@ private fun shareTextIntent(context: Context, text: String) {
 fun PremiumSettingsDialog(
     viewModel: BlockViewModel,
     authViewModel: AuthViewModel,
+    entitlement: EntitlementStatus,
+    pendingAdminCount: Int,
+    onOpenUpgrade: () -> Unit,
+    onOpenAdminSubscriptions: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val isDark by viewModel.isDarkMode.collectAsStateWithLifecycle()
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
     
+    var showHandbookDialog by remember { mutableStateOf(false) }
     var showAboutDrawer by remember { mutableStateOf(false) }
     var showBlocksDrawer by remember { mutableStateOf(false) }
     var showOwnerDrawer by remember { mutableStateOf(false) }
-    var showOtherAppsDrawer by remember { mutableStateOf(false) }
-    var showNotificationsDrawer by remember { mutableStateOf(false) }
-    var showUpdateCabinetGuide by remember { mutableStateOf(false) }
-
-    // Live update version & broadcast states
-    var latestVersionInfo by remember { mutableStateOf("Checking...") }
-    var latestVersionCode by remember { mutableStateOf("v2.1.2026 Pro") }
-    var notificationsList by remember { mutableStateOf<List<Map<String, String>>>(emptyList()) }
-    var isLoadingNotifications by remember { mutableStateOf(false) }
-
-    // Owner panel states
-    var showDevPanel by remember { mutableStateOf(false) }
-    var showRulesGuide by remember { mutableStateOf(false) }
-    var devTitle by remember { mutableStateOf("") }
-    var devContent by remember { mutableStateOf("") }
-    var devDate by remember { mutableStateOf("June 2026") }
-    var devVersionInput by remember { mutableStateOf("v2.1.2026 Pro") }
-    var isSendingDevNotification by remember { mutableStateOf(false) }
-    var isUpdatingDevVersion by remember { mutableStateOf(false) }
-    val clipboardManager = LocalClipboardManager.current
-
-    val refreshNotifications = {
-        isLoadingNotifications = true
-        FirebaseBroadcastManager.fetchAppVersion(context) { latest ->
-            latestVersionCode = latest
-            latestVersionInfo = "Latest: $latest"
-            devVersionInput = latest
-        }
-        FirebaseBroadcastManager.fetchNotifications(context) { list ->
-            notificationsList = list
-            isLoadingNotifications = false
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        refreshNotifications()
-    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
         ) {
             Column(
                 modifier = Modifier
@@ -1967,7 +2376,7 @@ fun PremiumSettingsDialog(
                         Icon(imageVector = Icons.Default.Close, contentDescription = "Close dialog")
                     }
                 }
-                Divider(modifier = Modifier.padding(vertical = 1.dp))
+                Divider(modifier = Modifier.padding(vertical = 4.dp))
 
                 // Firebase Active Session Display with Sign Out Action
                 currentUser?.let { user ->
@@ -2025,8 +2434,8 @@ fun PremiumSettingsDialog(
                             }
                             IconButton(
                                 onClick = {
-                                    authViewModel.logout()
                                     onDismiss()
+                                    authViewModel.logout(context)
                                 },
                                 modifier = Modifier.testTag("auth_signout_button")
                             ) {
@@ -2040,9 +2449,105 @@ fun PremiumSettingsDialog(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(8.dp))
+
+                val isSettingsAdmin = entitlement.isAdmin || AiChatRepository.isAdminEmail(currentUser?.email)
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clickable {
+                            if (isSettingsAdmin) {
+                                onOpenAdminSubscriptions()
+                            } else {
+                                onOpenUpgrade()
+                            }
+                        }
+                        .testTag("settings_subscription_card"),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (entitlement.hasFullAccess) {
+                            Color(0xFF10B981).copy(alpha = 0.14f)
+                        } else {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        }
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (entitlement.hasFullAccess) Color(0xFF10B981).copy(alpha = 0.4f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WorkspacePremium,
+                                contentDescription = null,
+                                tint = if (entitlement.hasFullAccess) Color(0xFF10B981) else MaterialTheme.colorScheme.primary
+                            )
+                            Column {
+                                Text(
+                                    text = when {
+                                        isSettingsAdmin -> "Admin • Full Feature Access"
+                                        entitlement.isProActive -> "Pro Active (${entitlement.activePlanId.uppercase()})"
+                                        else -> "Free Plan • Upgrade to Pro"
+                                    },
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = when {
+                                        isSettingsAdmin && pendingAdminCount > 0 ->
+                                            "Verify $pendingAdminCount pending OPay payment(s)"
+                                        isSettingsAdmin -> "Tap to configure OPay & verify Pro users"
+                                        entitlement.isProActive -> "Unlimited 3D Plan Sync, Live AI & Projects"
+                                        else -> "₦500/wk • ₦1,500/mo • ₦15,000/yr via Bank Transfer"
+                                    },
+                                    fontSize = 10.5.sp,
+                                    color = if (isSettingsAdmin && pendingAdminCount > 0) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null)
+                    }
+                }
+
+                if (!isSettingsAdmin) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Button(
+                        onClick = onOpenUpgrade,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("menu_subscribe_button"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WorkspacePremium,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (entitlement.isProActive) "Manage / Renew Subscription" else "Subscribe to Pro",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Premium Dark Mode toggle
+                // Dark Mode toggle (Clean title "Dark Mode" as requested)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2053,32 +2558,43 @@ fun PremiumSettingsDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(imageVector = Icons.Default.BrightnessMedium, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(text = "Engineering Dark Mode", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(text = "Dark Mode", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                     Switch(
                         checked = isDark,
                         onCheckedChange = { viewModel.toggleDarkMode() },
-                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
+                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.testTag("dark_mode_switch")
                     )
                 }
 
-                // Reference guidelines handbook handbook
+                // Reference guidelines handbook - CLICKABLE BUTTON as requested!
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .padding(vertical = 6.dp)
+                        .clickable { showHandbookDialog = true }
+                        .testTag("civil_handbook_button"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(imageVector = Icons.Default.School, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "CIVIL HANDBOOK GUIDE", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Icon(imageVector = Icons.Default.MenuBook, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(text = "CIVIL HANDBOOK", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(text = "Tap to open masonry & civil handbook specs", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HandbookLine(bullet = "•", text = "Nigeria standard block size thickness is commonly 9\", 6\" or 4\".")
-                        HandbookLine(bullet = "•", text = "This premium tool performs automatic live conversions from inches input directly to millimeters.")
-                        HandbookLine(bullet = "•", text = "Adjust prices per block, logistics, transport, and wastage percentages manually inside the Estimate screen.")
+                        Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
 
@@ -2110,7 +2626,7 @@ fun PremiumSettingsDialog(
                         if (showAboutDrawer) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Block Master is a premium suite tailored for professional masons, quantity surveyors, civil draftsmen, and builders. It facilitates live 3D block representation modeling, wall layout openings exclusions, custom thickness sizing in inches, and unified structural project sharing.",
+                                text = "Block Master is a premium civil engineering suite tailored for professional masons, quantity surveyors, civil draftsmen, and builders. It facilitates live 3D sandcrete block representation modeling, wall layout openings exclusions, custom thickness sizing in inches, and unified structural project sharing.",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 lineHeight = 15.sp
@@ -2238,518 +2754,6 @@ fun PremiumSettingsDialog(
                     }
                 }
 
-                // Expandable notifications bulletin cabinet
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable { showNotificationsDrawer = !showNotificationsDrawer },
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box {
-                                    Icon(imageVector = Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .background(Color.Red, CircleShape)
-                                            .align(Alignment.TopEnd)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = "NOTIFICATIONS & UPDATE CABINET", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Icon(
-                                imageVector = if (showNotificationsDrawer) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        if (showNotificationsDrawer) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "App Broadcast Bulletin Feed",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Current App Version: v2.1.2026 Pro. ($latestVersionInfo)",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                            
-                            if (isLoadingNotifications) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                }
-                            } else {
-                                notificationsList.forEach { notification ->
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                                    ) {
-                                        Column(modifier = Modifier.padding(10.dp)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Text(text = notification["title"] ?: "", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                                Text(text = notification["date"] ?: "", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(text = notification["content"] ?: "", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 14.sp)
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Button(
-                                onClick = {
-                                    val currentVersion = "v2.1.2026 Pro"
-                                    if (latestVersionCode == currentVersion || latestVersionCode == "Checking...") {
-                                        Toast.makeText(context, "Your app is fully up-to-date with LASUSTECH servers!", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "New Update Available! Please pull $latestVersionCode from developer channel.", Toast.LENGTH_LONG).show()
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().height(36.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("CHECK FOR UPDATES", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showUpdateCabinetGuide = !showUpdateCabinetGuide },
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                )
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("HOW UPDATES WORK (SIMPLE GUIDE)", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                        }
-                                        Icon(
-                                            imageVector = if (showUpdateCabinetGuide) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    }
-                                    if (showUpdateCabinetGuide) {
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "• Notification Bulletins: When the developer broadcasts an announcement, it posts directly to Firebase and shows in this bulletin feed on all user devices automatically.\n• App Version Updates: When a new app version is released (e.g. v2.2), updating the version in Firebase will alert all users when they check for updates or launch the app.",
-                                            fontSize = 9.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            lineHeight = 13.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // DEVELOPER LIVE BROADCAST CONTROL PANEL (Visible only to Developer)
-                val userEmailLower = currentUser?.email?.trim()?.lowercase() ?: ""
-                val isDeveloper = userEmailLower == "akinyemijoseph2947080@gmail.com" || 
-                                  userEmailLower == "demo_sandbox_user" || 
-                                  userEmailLower.contains("akinyemi")
-
-                if (isDeveloper) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f))
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showDevPanel = !showDevPanel },
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Engineering, 
-                                        contentDescription = null, 
-                                        tint = MaterialTheme.colorScheme.tertiary, 
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "DEVELOPER BROADCAST STUDIO", 
-                                        fontSize = 11.sp, 
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.tertiary
-                                    )
-                                }
-                                Icon(
-                                    imageVector = if (showDevPanel) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            
-                            if (showDevPanel) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Hello Joseph! Since you are logged in as developer ($userEmailLower), you can publish live notifications and update app versions across all user devices.",
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    lineHeight = 14.sp,
-                                    modifier = Modifier.padding(bottom = 8.dp)
-                                )
-
-                                // Division 1: Live version code update
-                                Text(
-                                    text = "1. LIVE APP VERSION CONTROL", 
-                                    fontSize = 9.sp, 
-                                    fontWeight = FontWeight.Bold, 
-                                    color = MaterialTheme.colorScheme.tertiary
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedTextField(
-                                        value = devVersionInput,
-                                        onValueChange = { devVersionInput = it },
-                                        label = { Text("Version String", fontSize = 9.sp) },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f).height(48.dp),
-                                        textStyle = TextStyle(fontSize = 11.sp),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = MaterialTheme.colorScheme.tertiary,
-                                            unfocusedBorderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
-                                        )
-                                    )
-                                    Button(
-                                        onClick = {
-                                            if (devVersionInput.trim().isEmpty()) return@Button
-                                            isUpdatingDevVersion = true
-                                            FirebaseBroadcastManager.updateAppVersion(context, devVersionInput) { success, msg ->
-                                                isUpdatingDevVersion = false
-                                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                                refreshNotifications()
-                                            }
-                                        },
-                                        modifier = Modifier.height(36.dp),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-                                    ) {
-                                        if (isUpdatingDevVersion) {
-                                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 1.5.dp, color = Color.Black)
-                                        } else {
-                                            Text("Set Update", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                                        }
-                                    }
-                                }
-                                
-                                Spacer(modifier = Modifier.height(12.dp))
-                                
-                                // Division 2: Post Notification broadcast
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "2. BROADCAST LIVE BULLETIN MESSAGE", 
-                                        fontSize = 9.sp, 
-                                        fontWeight = FontWeight.Bold, 
-                                        color = MaterialTheme.colorScheme.tertiary
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            devTitle = "Concrete Mix Ratio Guide Updated"
-                                            devContent = "LASUSTECH standard mixes (1:2:4 and 1:3:6) have been refreshed with optimal water-cement ratio recommendations for site engineers."
-                                            devDate = "June 2026"
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(24.dp)
-                                    ) {
-                                        Text("Pre-fill sample", fontSize = 9.sp, color = MaterialTheme.colorScheme.primary)
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                
-                                OutlinedTextField(
-                                    value = devTitle,
-                                    onValueChange = { devTitle = it },
-                                    label = { Text("Bulletin Title text", fontSize = 9.sp) },
-                                    placeholder = { Text("e.g. Concrete mix specs added!", fontSize = 10.sp) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    textStyle = TextStyle(fontSize = 11.sp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = MaterialTheme.colorScheme.tertiary,
-                                        unfocusedBorderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
-                                    )
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                OutlinedTextField(
-                                    value = devDate,
-                                    onValueChange = { devDate = it },
-                                    label = { Text("Display Date/Time", fontSize = 9.sp) },
-                                    placeholder = { Text("e.g. June 2026", fontSize = 10.sp) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    textStyle = TextStyle(fontSize = 11.sp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = MaterialTheme.colorScheme.tertiary,
-                                        unfocusedBorderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
-                                    )
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                OutlinedTextField(
-                                    value = devContent,
-                                    onValueChange = { devContent = it },
-                                    label = { Text("Bulletin Body Description", fontSize = 9.sp) },
-                                    placeholder = { Text("Type block or mix updates here...", fontSize = 10.sp) },
-                                    modifier = Modifier.fillMaxWidth().height(80.dp),
-                                    textStyle = TextStyle(fontSize = 11.sp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = MaterialTheme.colorScheme.tertiary,
-                                        unfocusedBorderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
-                                    )
-                                )
-                                
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Button(
-                                    onClick = {
-                                        if (devTitle.trim().isEmpty() || devContent.trim().isEmpty()) {
-                                            Toast.makeText(context, "Please enter both Title and description first.", Toast.LENGTH_SHORT).show()
-                                            return@Button
-                                        }
-                                        isSendingDevNotification = true
-                                        FirebaseBroadcastManager.publishNotification(
-                                            context = context,
-                                            title = devTitle.trim(),
-                                            content = devContent.trim(),
-                                            date = devDate.trim()
-                                        ) { success, msg ->
-                                            isSendingDevNotification = false
-                                            if (success) {
-                                                devTitle = ""
-                                                devContent = ""
-                                            }
-                                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                            refreshNotifications()
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().height(38.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-                                ) {
-                                    if (isSendingDevNotification) {
-                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 1.5.dp, color = Color.White)
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.Send, 
-                                            contentDescription = null, 
-                                            modifier = Modifier.size(14.dp), 
-                                            tint = Color.Black
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("PUBLISH BROADCAST LIVE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                // Division 3: Firebase Database Rules Quick Fix Guide
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { showRulesGuide = !showRulesGuide },
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surface
-                                    ),
-                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(Icons.Default.VpnKey, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("FIREBASE RULES HELPER (1-TAP COPY)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                            }
-                                            Icon(
-                                                imageVector = if (showRulesGuide) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                        if (showRulesGuide) {
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                            Text(
-                                                text = "If publishing ever says 'Permission Denied', your Firebase Realtime Database Rules currently block writes. Paste this rule in Firebase Console -> Realtime Database -> Rules:",
-                                                fontSize = 9.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                lineHeight = 13.sp
-                                            )
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                            Card(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                            ) {
-                                                Text(
-                                                    text = "{\n  \"rules\": {\n    \".read\": true,\n    \".write\": true\n  }\n}",
-                                                    fontSize = 10.sp,
-                                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                                    modifier = Modifier.padding(8.dp),
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                            OutlinedButton(
-                                                onClick = {
-                                                    val rulesText = "{\n  \"rules\": {\n    \".read\": true,\n    \".write\": true\n  }\n}"
-                                                    clipboardManager.setText(AnnotatedString(rulesText))
-                                                    Toast.makeText(context, "Firebase Database Rules copied to clipboard!", Toast.LENGTH_SHORT).show()
-                                                },
-                                                modifier = Modifier.fillMaxWidth().height(32.dp),
-                                                shape = RoundedCornerShape(6.dp)
-                                            ) {
-                                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(12.dp))
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("COPY RULES JSON TO CLIPBOARD", fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Expandable show other apps drawer
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable { showOtherAppsDrawer = !showOtherAppsDrawer },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(imageVector = Icons.Default.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = "UPCOMING SUITES", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Icon(
-                                imageVector = if (showOtherAppsDrawer) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        if (showOtherAppsDrawer) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Tap any upcoming module to view its scope or register on the priority beta waitlist:",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 6.dp)
-                            )
-                            
-                            // App 1: Concrete mix design assistant
-                            Card(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
-                                    Toast.makeText(context, "Concrete Mix Designer Beta starting soon! You are on the priority beta waiting list.", Toast.LENGTH_SHORT).show()
-                                },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                            ) {
-                                Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier.size(28.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Default.WaterDrop, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("Concrete Mix Designer Beta", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text("Aggregate material ratios, slump test logs, aggregate weights.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Text("UPCOMING", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(horizontal = 4.dp))
-                                }
-                            }
-
-                            // App 2: Site Quantity Estimator
-                            Card(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
-                                    Toast.makeText(context, "Rebar scheduler launches soon. Keep calculations centralized!", Toast.LENGTH_SHORT).show()
-                                },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                            ) {
-                                Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier.size(28.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Default.SquareFoot, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("Site Rebar Scheduler Pro", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text("Steel bar weight calculations, cutting lists, and shape specs.", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Text("UPCOMING", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(horizontal = 4.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // SHARE APP UTILITY SECTION
                 Text(
                     text = "SHARE APP WITH FRIENDS",
@@ -2759,7 +2763,7 @@ fun PremiumSettingsDialog(
                     modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
                 )
 
-                val appShareText = "Check out *Block Master*! The free premium civil engineering suite for 3D block hollow modeling, project estimates, concrete wastage buffer configurations, and instant WhatsApp/IG quotes! 📱🚧 https://github.com/aistudio-civil-pro"
+                val appShareText = "Check out *Block Master*! The free premium civil engineering suite for 3D sandcrete block hollow modeling, project estimates, wastage buffer configurations, and instant WhatsApp/IG quotes! 📱🚧"
 
                 Row(
                     modifier = Modifier
@@ -2822,7 +2826,583 @@ fun PremiumSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
-                    Text(text = "CLOSE HANDBOOK", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text(text = "CLOSE SETTINGS", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    if (showHandbookDialog) {
+        CivilHandbookDialog(onDismiss = { showHandbookDialog = false })
+    }
+}
+
+// ==========================================
+// CIVIL HANDBOOK DIALOG (MODAL WINDOW)
+// ==========================================
+@Composable
+fun CivilHandbookDialog(onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.School,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "CIVIL HANDBOOK",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(imageVector = Icons.Default.Close, contentDescription = "Close handbook")
+                    }
+                }
+
+                Divider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+
+                Text(
+                    text = "Masonry & Structural Standards",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                HandbookLine(bullet = "•", text = "Nigeria Standard Block Sizes: 9-inch (225mm) for structural external load-bearing walls, 6-inch (150mm) for internal partition walls, and 4-inch (100mm) for lightweight duct/corridor separation.")
+                HandbookLine(bullet = "•", text = "Standard Door Size: Standard single door opening size is 0.9m width by 2.1m height.")
+                HandbookLine(bullet = "•", text = "Unit Conversion: This tool performs automatic live conversions from inches input directly to millimeters.")
+                HandbookLine(bullet = "•", text = "Sandcrete vs Concrete: Sandcrete blocks are formed from clean sharp sand, Portland cement, and water. True concrete blocks incorporate coarse gravel aggregate.")
+                HandbookLine(bullet = "•", text = "Wastage Buffer: A 5% to 10% allowance is standard civil practice to account for transit breakages, corner cutting, and mortar bed levelling.")
+                HandbookLine(bullet = "•", text = "Mortar Joint Thickness: Standard horizontal and vertical bed joints are specified at 10mm to 12mm.")
+                HandbookLine(bullet = "•", text = "Grand Total Formula: (pricePerIndividualBlock × numberOfBlocks) + logistics + wastage.")
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text("DONE READING", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+// ==========================================
+// TOP-LEFT NOTIFICATIONS CABINET & BROADCAST STUDIO
+// ==========================================
+@Composable
+fun NotificationsCabinetDialog(
+    authViewModel: AuthViewModel,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
+    val clipboardManager = LocalClipboardManager.current
+
+    var latestVersionInfo by remember { mutableStateOf("Checking...") }
+    var latestVersionCode by remember { mutableStateOf("v2.1.2026 Pro") }
+    var notificationsList by remember { mutableStateOf<List<Map<String, String>>>(emptyList()) }
+    var isLoadingNotifications by remember { mutableStateOf(false) }
+
+    var showDevPanel by remember { mutableStateOf(false) }
+    var showRulesGuide by remember { mutableStateOf(false) }
+    var showUpdateCabinetGuide by remember { mutableStateOf(false) }
+    var devTitle by remember { mutableStateOf("") }
+    var devContent by remember { mutableStateOf("") }
+    var devDate by remember { mutableStateOf("June 2026") }
+    var devVersionInput by remember { mutableStateOf("v2.1.2026 Pro") }
+    var isSendingDevNotification by remember { mutableStateOf(false) }
+    var isUpdatingDevVersion by remember { mutableStateOf(false) }
+
+    val refreshNotifications = {
+        isLoadingNotifications = true
+        FirebaseBroadcastManager.fetchAppVersion(context) { latest ->
+            latestVersionCode = latest
+            latestVersionInfo = "Latest: $latest"
+            devVersionInput = latest
+        }
+        FirebaseBroadcastManager.fetchNotifications(context) { list ->
+            notificationsList = list
+            isLoadingNotifications = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshNotifications()
+    }
+
+    val fbUser = remember(currentUser) { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }
+    val userEmailLower = (fbUser?.email ?: currentUser?.email).orEmpty().trim().lowercase()
+    val isDeveloper = fbUser?.isEmailVerified == true &&
+        AiChatRepository.isAdminEmail(fbUser.email)
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsActive,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(Color.Red, CircleShape)
+                                    .align(Alignment.TopEnd)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "NOTIFICATIONS & UPDATES",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(imageVector = Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+
+                Divider(modifier = Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+
+                Text(
+                    text = "App Broadcast Bulletin Feed",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Current App Version: v2.1.2026 Pro ($latestVersionInfo)",
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                
+                if (isLoadingNotifications) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    }
+                } else if (notificationsList.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No bulletin messages yet.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    notificationsList.forEach { notification ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = notification["title"] ?: "",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = notification["date"] ?: "",
+                                        fontSize = 9.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = notification["content"] ?: "",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    lineHeight = 14.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = {
+                        val currentVersion = "v2.1.2026 Pro"
+                        if (latestVersionCode == currentVersion || latestVersionCode == "Checking...") {
+                            Toast.makeText(context, "Your app is fully up-to-date with LASUSTECH servers!", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "New Update Available! Please pull $latestVersionCode from developer channel.", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("CHECK FOR UPDATES", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showUpdateCabinetGuide = !showUpdateCabinetGuide },
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("HOW UPDATES WORK", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Icon(
+                                imageVector = if (showUpdateCabinetGuide) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        if (showUpdateCabinetGuide) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "• Notification Bulletins: When the developer broadcasts an announcement, it posts directly to Firebase and shows in this bulletin feed on all user devices automatically.\n• App Version Updates: When a new app version is released, updating the version in Firebase will alert all users when they check for updates or launch the app.",
+                                fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 13.sp
+                            )
+                        }
+                    }
+                }
+
+                // DEVELOPER LIVE BROADCAST STUDIO (Only visible to Developer)
+                if (isDeveloper) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f))
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showDevPanel = !showDevPanel },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Engineering, 
+                                        contentDescription = null, 
+                                        tint = MaterialTheme.colorScheme.tertiary, 
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "DEVELOPER BROADCAST STUDIO", 
+                                        fontSize = 11.sp, 
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (showDevPanel) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            
+                            if (showDevPanel) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Hello Joseph! You are logged in as developer ($userEmailLower). You can broadcast notifications and update app versions across all user devices.",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    lineHeight = 14.sp,
+                                    modifier = Modifier.padding(bottom = 8.dp)
+                                )
+
+                                Text(
+                                    text = "1. LIVE APP VERSION CONTROL", 
+                                    fontSize = 9.sp, 
+                                    fontWeight = FontWeight.Bold, 
+                                    color = MaterialTheme.colorScheme.tertiary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = devVersionInput,
+                                        onValueChange = { devVersionInput = it },
+                                        label = { Text("Version String", fontSize = 9.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f).height(48.dp),
+                                        textStyle = TextStyle(fontSize = 11.sp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = MaterialTheme.colorScheme.tertiary,
+                                            unfocusedBorderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
+                                        )
+                                    )
+                                    Button(
+                                        onClick = {
+                                            if (devVersionInput.trim().isEmpty()) return@Button
+                                            isUpdatingDevVersion = true
+                                            FirebaseBroadcastManager.updateAppVersion(context, devVersionInput) { _, msg ->
+                                                isUpdatingDevVersion = false
+                                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                refreshNotifications()
+                                            }
+                                        },
+                                        modifier = Modifier.height(36.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                                    ) {
+                                        if (isUpdatingDevVersion) {
+                                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 1.5.dp, color = Color.Black)
+                                        } else {
+                                            Text("Set Update", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                        }
+                                    }
+                                }
+                                
+                                Spacer(modifier = Modifier.height(12.dp))
+                                
+                                Text(
+                                    text = "2. BROADCAST LIVE BULLETIN MESSAGE", 
+                                    fontSize = 9.sp, 
+                                    fontWeight = FontWeight.Bold, 
+                                    color = MaterialTheme.colorScheme.tertiary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                
+                                OutlinedTextField(
+                                    value = devTitle,
+                                    onValueChange = { devTitle = it },
+                                    label = { Text("Bulletin Title", fontSize = 9.sp) },
+                                    placeholder = { Text("e.g. Sandcrete mix ratio update", fontSize = 10.sp) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    textStyle = TextStyle(fontSize = 11.sp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = MaterialTheme.colorScheme.tertiary,
+                                        unfocusedBorderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                OutlinedTextField(
+                                    value = devDate,
+                                    onValueChange = { devDate = it },
+                                    label = { Text("Display Date", fontSize = 9.sp) },
+                                    placeholder = { Text("e.g. June 2026", fontSize = 10.sp) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    textStyle = TextStyle(fontSize = 11.sp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = MaterialTheme.colorScheme.tertiary,
+                                        unfocusedBorderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                OutlinedTextField(
+                                    value = devContent,
+                                    onValueChange = { devContent = it },
+                                    label = { Text("Bulletin Description", fontSize = 9.sp) },
+                                    placeholder = { Text("Type block or mix updates here...", fontSize = 10.sp) },
+                                    modifier = Modifier.fillMaxWidth().height(80.dp),
+                                    textStyle = TextStyle(fontSize = 11.sp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = MaterialTheme.colorScheme.tertiary,
+                                        unfocusedBorderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)
+                                    )
+                                )
+                                
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Button(
+                                    onClick = {
+                                        if (devTitle.trim().isEmpty() || devContent.trim().isEmpty()) {
+                                            Toast.makeText(context, "Please enter both Title and description first.", Toast.LENGTH_SHORT).show()
+                                            return@Button
+                                        }
+                                        isSendingDevNotification = true
+                                        FirebaseBroadcastManager.publishNotification(
+                                            context = context,
+                                            title = devTitle.trim(),
+                                            content = devContent.trim(),
+                                            date = devDate.trim()
+                                        ) { success, msg ->
+                                            isSendingDevNotification = false
+                                            if (success) {
+                                                devTitle = ""
+                                                devContent = ""
+                                            }
+                                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                            refreshNotifications()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                                ) {
+                                    if (isSendingDevNotification) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 1.5.dp, color = Color.White)
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Send, 
+                                            contentDescription = null, 
+                                            modifier = Modifier.size(14.dp), 
+                                            tint = Color.Black
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("PUBLISH BROADCAST LIVE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showRulesGuide = !showRulesGuide },
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Default.VpnKey, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("FIREBASE RULES HELPER (1-TAP COPY)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                            }
+                                            Icon(
+                                                imageVector = if (showRulesGuide) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                        if (showRulesGuide) {
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = "Paste this rule in Firebase Console -> Realtime Database -> Rules:",
+                                                fontSize = 9.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                lineHeight = 13.sp
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Card(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                            ) {
+                                                Text(
+                                                    text = "{\n  \"rules\": {\n    \".read\": true,\n    \".write\": true\n  }\n}",
+                                                    fontSize = 10.sp,
+                                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                                    modifier = Modifier.padding(8.dp),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val rulesText = "{\n  \"rules\": {\n    \".read\": true,\n    \".write\": true\n  }\n}"
+                                                    clipboardManager.setText(AnnotatedString(rulesText))
+                                                    Toast.makeText(context, "Firebase Database Rules copied to clipboard!", Toast.LENGTH_SHORT).show()
+                                                },
+                                                modifier = Modifier.fillMaxWidth().height(32.dp),
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(12.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("COPY RULES JSON TO CLIPBOARD", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text(text = "CLOSE CABINET", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
             }
         }

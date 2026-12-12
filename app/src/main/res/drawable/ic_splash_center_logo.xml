@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+
+    <!-- Centered rounded card kept cleanly inside Android 12+ splash icon circle safe-zone -->
+    <path
+        android:fillColor="#1E2022"
+        android:strokeColor="#5560A5FA"
+        android:strokeWidth="2"
+        android:pathData="M116,92 H172 A24,24 0 0 1 196,116 V172 A24,24 0 0 1 172,196 H116 A24,24 0 0 1 92,172 V116 A24,24 0 0 1 116,92 Z" />
+
+    <!-- Isometric 3D Block Master icon -->
+    <path
+        android:fillColor="#FFC107"
+        android:pathData="M144,116 L174,131 L144,146 L114,131 Z" />
+    <path
+        android:fillColor="#FFA000"
+        android:pathData="M114,131 L144,146 L144,172 L114,157 Z" />
+    <path
+        android:fillColor="#FF8F00"
+        android:pathData="M144,146 L174,131 L174,157 L144,172 Z" />
+
+    <!-- Architectural measurement accents -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:pathData="M107,135 L107,161 L114,157" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:pathData="M181,135 L181,161 L174,157" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:strokeAlpha="0.85"
+        android:pathData="M129,171 L144,179 L159,171" />
+</vector>

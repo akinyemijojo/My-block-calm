@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
@@ -21,6 +23,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -31,13 +34,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.example.R
 import com.example.ui.viewmodel.AuthState
 import com.example.ui.viewmodel.AuthViewModel
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
-import com.google.android.gms.common.api.ApiException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,44 +55,41 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val textToolbar = LocalTextToolbar.current
     val authState by authViewModel.authState.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    var isGoogleLoading by remember { mutableStateOf(false) }
 
-    val gso = remember {
-        try {
-            val webClientIdResId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-            val webClientId = if (webClientIdResId != 0) context.getString(webClientIdResId) else "751288838716-u23q5n1b009s7p6vkkr7pfcit3uip49u.apps.googleusercontent.com"
-            GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                .requestIdToken(webClientId)
-                .requestEmail()
-                .build()
-        } catch (e: Exception) {
-            null
+    DisposableEffect(Unit) {
+        onDispose {
+            textToolbar.hide()
         }
     }
 
-    val googleSignInClient = remember(gso) {
-        gso?.let { GoogleSignIn.getClient(context, it) }
-    }
-
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+    LaunchedEffect(Unit) {
+        val activityContext = context as? Activity ?: return@LaunchedEffect
+        val clientId = try {
+            context.getString(R.string.default_web_client_id)
+        } catch (_: Exception) {
+            return@LaunchedEffect
+        }
         try {
-            val account = task.getResult(ApiException::class.java)
-            val idToken = account.idToken
-            if (idToken != null) {
-                authViewModel.signInWithGoogle(idToken)
-            } else {
-                Toast.makeText(context, "Google Sign-In succeeded, but ID token is null.", Toast.LENGTH_LONG).show()
+            val googleIdOption = GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(true)
+                .setServerClientId(clientId)
+                .setAutoSelectEnabled(true)
+                .build()
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(googleIdOption)
+                .build()
+            val credential = credentialManager.getCredential(activityContext, request).credential
+            if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                authViewModel.signInWithGoogle(token)
             }
-        } catch (e: ApiException) {
-            val errorMessage = if (e.statusCode == 10) {
-                "Google Sign-In failed: developer error (status 10). This usually means the SHA-1 fingerprint of the build is not configured in the Firebase Console under this app's settings."
-            } else {
-                "Google Sign-In failed: ${e.statusCode}. Message: ${e.localizedMessage}"
-            }
-            Toast.makeText(context, errorMessage, Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            // Ignore silent auto sign-in failures; user can sign in interactively
         }
     }
 
@@ -106,6 +111,28 @@ fun AuthScreen(
             alertMessage = (authState as AuthState.Error).message
             authViewModel.clearError()
         }
+    }
+
+    // Check if we need to show the Email Verification Screen
+    if (authState is AuthState.NeedsVerification) {
+        val verificationEmail = (authState as AuthState.NeedsVerification).email
+        EmailVerificationScreen(
+            emailAddress = verificationEmail,
+            onLoginClick = {
+                authViewModel.backToLogin()
+                isLoginMode = true
+            },
+            onResendClick = {
+                authViewModel.resendVerificationEmail(verificationEmail) { success, msg ->
+                    if (success) {
+                        Toast.makeText(context, "Verification email resent! Please check your inbox and spam folder.", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(context, msg ?: "Could not resend email. Please try logging in.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        )
+        return
     }
 
     // Modal dialogue for password resets
@@ -298,7 +325,7 @@ fun AuthScreen(
                             value = fullName,
                             onValueChange = { fullName = it },
                             label = { Text("Full Name") },
-                            placeholder = { Text("Joseph Akinyemi") },
+                            placeholder = { Text("Name") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Text,
@@ -448,6 +475,7 @@ fun AuthScreen(
                     val isLoading = authState is AuthState.Loading
                     Button(
                         onClick = {
+                            textToolbar.hide()
                             focusManager.clearFocus()
                             if (isLoginMode) {
                                 authViewModel.login(email.trim(), password)
@@ -530,16 +558,43 @@ fun AuthScreen(
 
             OutlinedButton(
                 onClick = {
-                    if (googleSignInClient != null) {
+                    if (isGoogleLoading) return@OutlinedButton
+                    textToolbar.hide()
+                    focusManager.clearFocus()
+                    val activityContext = context as? Activity
+                    if (activityContext == null) {
+                        Toast.makeText(context, "Unable to open Google Sign-In from this context.", Toast.LENGTH_LONG).show()
+                        return@OutlinedButton
+                    }
+                    val clientId = try {
+                        context.getString(R.string.default_web_client_id)
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Google Sign-In configuration missing: default_web_client_id not found.", Toast.LENGTH_LONG).show()
+                        return@OutlinedButton
+                    }
+                    isGoogleLoading = true
+                    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+                    val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
+                    coroutineScope.launch {
                         try {
-                            launcher.launch(googleSignInClient.signInIntent)
+                            val credential = credentialManager.getCredential(activityContext, request).credential
+                            if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                                val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                                authViewModel.signInWithGoogle(token)
+                            } else {
+                                Toast.makeText(context, "Unexpected credential type returned.", Toast.LENGTH_LONG).show()
+                            }
+                        } catch (e: GetCredentialCancellationException) {
+                            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Failed to launch Google Sign-In intent: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                            Log.e("Auth", "Google Sign-In failed", e)
+                            Toast.makeText(context, e.localizedMessage ?: "Google Sign-In failed.", Toast.LENGTH_LONG).show()
+                        } finally {
+                            isGoogleLoading = false
                         }
-                    } else {
-                        Toast.makeText(context, "Google Sign-In is not initialized. Check your Firebase Google services setup.", Toast.LENGTH_LONG).show()
                     }
                 },
+                enabled = !isGoogleLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -551,19 +606,25 @@ fun AuthScreen(
                 ),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                // Customized EXACT Google Icon
-                Icon(
-                    imageVector = GoogleIcon,
-                    contentDescription = "Google Logo",
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Continue with Google",
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp
-                )
+                if (isGoogleLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = GoogleIcon,
+                        contentDescription = "Google Logo",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Continue with Google",
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -628,4 +689,133 @@ val GoogleIcon: ImageVector
         }.build()
         return _googleIcon!!
     }
+
+@Composable
+fun EmailVerificationScreen(
+    emailAddress: String,
+    onLoginClick: () -> Unit,
+    onResendClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+                    )
+                )
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            ),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            shape = CircleShape
+                        )
+                        .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MarkEmailRead,
+                        contentDescription = "Email verification icon",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+
+                Text(
+                    text = "Verify Your Email",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = "We have sent you a verification email to $emailAddress. Verify it and login",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 22.sp
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Login button
+                Button(
+                    onClick = onLoginClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("login_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Login,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Log In",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                // Resend button
+                OutlinedButton(
+                    onClick = onResendClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("resend_verification_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Resend Verification Email",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
+}
 

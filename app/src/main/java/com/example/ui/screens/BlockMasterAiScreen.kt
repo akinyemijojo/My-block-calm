@@ -1,0 +1,1289 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AddComment
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.HourglassBottom
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.BuildConfig
+import com.example.R
+import com.example.data.local.entity.BlockProject
+import com.example.ui.viewmodel.AiChatMessage
+import com.example.ui.viewmodel.AiChatUiState
+import com.example.ui.viewmodel.AiChatViewModel
+import com.example.ui.viewmodel.AiConversationSummary
+import com.example.utils.getDebugAppCheckSecret
+import com.example.utils.resolveDebugAppCheckSecret
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.max
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun BlockMasterAiScreen(
+    aiViewModel: AiChatViewModel,
+    onBack: () -> Unit,
+    onApplyPlanToCalculator: (BlockProject) -> Unit = {},
+    onRequestUpgrade: (String) -> Unit = {}
+) {
+    val messages by aiViewModel.messages.collectAsStateWithLifecycle()
+    val conversations by aiViewModel.conversations.collectAsStateWithLifecycle()
+    val activeConversationId by aiViewModel.activeConversationId.collectAsStateWithLifecycle()
+    val uiState by aiViewModel.uiState.collectAsStateWithLifecycle()
+    val quotaStatus by aiViewModel.quotaStatus.collectAsStateWithLifecycle()
+    val isExtractingPlan by aiViewModel.isExtractingPlan.collectAsStateWithLifecycle()
+    val activePlanBitmap by aiViewModel.activePlanBitmap.collectAsStateWithLifecycle()
+
+    var inputText by remember { mutableStateOf("") }
+    var attachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var showLiveVoiceOverlay by remember { mutableStateOf(false) }
+
+    val listState = rememberLazyListState()
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val coroutineScope = rememberCoroutineScope()
+
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+    val focusManager = LocalFocusManager.current
+    val textToolbar = LocalTextToolbar.current
+
+    val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            textToolbar.hide()
+            focusManager.clearFocus(force = true)
+            showLiveVoiceOverlay = true
+        } else {
+            Toast.makeText(
+                context,
+                "Microphone permission is required for Live Voice chat.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    val hasFullProAccess = quotaStatus.hasFullAccess
+
+    val openLiveVoiceChat = {
+        if (!hasFullProAccess) {
+            onRequestUpgrade("Live Voice AI Chat is a Pro feature. Subscribe (from ₦500/week) to talk hands-free on site.")
+        } else {
+            val hasMicPerm = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasMicPerm) {
+                textToolbar.hide()
+                focusManager.clearFocus(force = true)
+                showLiveVoiceOverlay = true
+            } else {
+                recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            coroutineScope.launch {
+                val decoded = loadScaledBitmapFromUri(context, uri, maxDimensionPx = 1536)
+                if (decoded != null) {
+                    attachedBitmap = decoded
+                } else {
+                    Toast.makeText(
+                        context,
+                        "Could not load that image. Please try another picture.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    val dismissEditorAndNavigateBack = {
+        showLiveVoiceOverlay = false
+        textToolbar.hide()
+        focusManager.clearFocus(force = true)
+        aiViewModel.startNewChat()
+        onBack()
+    }
+
+    BackHandler {
+        when {
+            showLiveVoiceOverlay -> showLiveVoiceOverlay = false
+            drawerState.isOpen -> coroutineScope.launch { drawerState.close() }
+            else -> dismissEditorAndNavigateBack()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            textToolbar.hide()
+        }
+    }
+
+    val isBusy = uiState is AiChatUiState.Loading || uiState is AiChatUiState.Streaming || isExtractingPlan
+    val isQuotaBlocked = quotaStatus.isLimitReached
+    val canSend = (inputText.isNotBlank() || attachedBitmap != null) && !isBusy && !isQuotaBlocked
+
+    val sendCurrentMessage = {
+        if (canSend) {
+            textToolbar.hide()
+            val textToSend = inputText
+            val imageToSend = attachedBitmap
+            inputText = ""
+            attachedBitmap = null
+            aiViewModel.sendMessage(textToSend, imageToSend)
+        }
+    }
+
+    val showCalculatorCta = (messages.any { !it.isUser } || activePlanBitmap != null) && !isBusy && !isQuotaBlocked
+
+    LaunchedEffect(messages.size, uiState, showCalculatorCta) {
+        val totalItems = messages.size + (if (showCalculatorCta) 1 else 0) + (if (isBusy) 1 else 0)
+        if (totalItems > 0) {
+            listState.animateScrollToItem(totalItems - 1)
+        }
+    }
+
+    if (showLiveVoiceOverlay) {
+        LiveVoiceChatOverlay(
+            aiViewModel = aiViewModel,
+            pendingPlanBitmap = attachedBitmap,
+            onClose = { showLiveVoiceOverlay = false }
+        )
+        return
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            AiHistoryDrawerSheet(
+                conversations = conversations,
+                activeConversationId = activeConversationId,
+                onNewChat = {
+                    aiViewModel.startNewChat()
+                    attachedBitmap = null
+                    coroutineScope.launch { drawerState.close() }
+                },
+                onSelectConversation = { convId ->
+                    aiViewModel.selectConversation(convId)
+                    coroutineScope.launch { drawerState.close() }
+                },
+                onDeleteConversation = { convId ->
+                    aiViewModel.deleteConversation(convId)
+                }
+            )
+        }
+    ) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(
+                            onClick = {
+                                textToolbar.hide()
+                                focusManager.clearFocus()
+                                coroutineScope.launch { drawerState.open() }
+                            },
+                            modifier = Modifier.testTag("ai_history_menu_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = stringResource(R.string.ai_menu_history_cd),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SmartToy,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.blockmaster_ai_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val subtitleText = when {
+                                    quotaStatus.isAdmin -> stringResource(R.string.blockmaster_ai_admin_badge)
+                                    quotaStatus.isProActive -> "Pro • Unlimited AI requests"
+                                    else -> "${quotaStatus.remainingToday} of ${quotaStatus.dailyLimit} free requests left today"
+                                }
+                                Text(
+                                    text = subtitleText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (isQuotaBlocked) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        if (messages.isNotEmpty() || activeConversationId != null) {
+                            IconButton(
+                                onClick = {
+                                    textToolbar.hide()
+                                    attachedBitmap = null
+                                    aiViewModel.startNewChat()
+                                },
+                                modifier = Modifier.testTag("ai_top_new_chat_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AddComment,
+                                    contentDescription = stringResource(R.string.ai_new_chat_cd),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = dismissEditorAndNavigateBack,
+                            modifier = Modifier.testTag("ai_chat_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.ai_back_cd),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
+                )
+            },
+            bottomBar = {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 4.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val previewBitmap = attachedBitmap
+                        if (previewBitmap != null) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("ai_attached_image_preview")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Image(
+                                        bitmap = previewBitmap.asImageBitmap(),
+                                        contentDescription = stringResource(R.string.ai_attach_image_cd),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(52.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.ai_image_attached_badge),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    IconButton(
+                                        onClick = { attachedBitmap = null },
+                                        modifier = Modifier.testTag("ai_remove_image_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = stringResource(R.string.ai_remove_image_cd),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (isExtractingPlan) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.ai_extracting_plan),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    if (!isQuotaBlocked) {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(
+                                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                                            )
+                                        )
+                                    }
+                                },
+                                enabled = !isQuotaBlocked && !isBusy,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("ai_attach_image_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AddPhotoAlternate,
+                                    contentDescription = stringResource(R.string.ai_attach_image_cd),
+                                    tint = if (!isQuotaBlocked && !isBusy) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                    }
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = inputText,
+                                onValueChange = { inputText = it },
+                                placeholder = {
+                                    Text(
+                                        text = if (isQuotaBlocked) {
+                                            stringResource(R.string.blockmaster_ai_quota_limit_reached)
+                                        } else {
+                                            stringResource(R.string.blockmaster_ai_input_hint)
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                maxLines = 4,
+                                enabled = !isQuotaBlocked,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(
+                                    onSend = { sendCurrentMessage() }
+                                ),
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("ai_chat_input")
+                            )
+
+                            FilledTonalIconButton(
+                                onClick = {
+                                    if (!isQuotaBlocked && !isBusy) {
+                                        openLiveVoiceChat()
+                                    }
+                                },
+                                enabled = !isQuotaBlocked && !isBusy,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("ai_mic_button"),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.GraphicEq,
+                                    contentDescription = stringResource(R.string.ai_live_voice_cd),
+                                    tint = if (!isQuotaBlocked && !isBusy) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                    }
+                                )
+                            }
+
+                            FilledIconButton(
+                                onClick = { sendCurrentMessage() },
+                                enabled = canSend,
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .testTag("ai_chat_send_button"),
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = "Send Message"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (isQuotaBlocked) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .testTag("ai_quota_limit_banner"),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.HourglassBottom,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = stringResource(R.string.blockmaster_ai_quota_limit_reached),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = {
+                                    onRequestUpgrade("Free limit of 3 AI requests/day reached. Upgrade to Pro for unlimited AI chats.")
+                                }
+                            ) {
+                                Text("Upgrade", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+
+                if (uiState is AiChatUiState.Error) {
+                    val errMsg = (uiState as AiChatUiState.Error).message
+                    val isAppCheckError = errMsg.contains("app check", ignoreCase = true) ||
+                        errMsg.contains("appcheck", ignoreCase = true) ||
+                        errMsg.contains("attestation", ignoreCase = true) ||
+                        errMsg.contains("403", ignoreCase = true)
+                    var debugSecret by remember(errMsg) {
+                        mutableStateOf(
+                            if (isAppCheckError && BuildConfig.DEBUG) getDebugAppCheckSecret(context) else null
+                        )
+                    }
+                    LaunchedEffect(isAppCheckError, errMsg) {
+                        if (isAppCheckError && BuildConfig.DEBUG && debugSecret.isNullOrBlank()) {
+                            resolveDebugAppCheckSecret(context) { resolved ->
+                                if (!resolved.isNullOrBlank()) {
+                                    debugSecret = resolved
+                                }
+                            }
+                        }
+                    }
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                                val displayErrMsg = if (isAppCheckError && !quotaStatus.isAdmin) {
+                                    "BlockMaster AI verification could not be completed on this build right now. Please update to the latest APK or contact blockmaster3dbyajo@gmail.com."
+                                } else {
+                                    errMsg
+                                }
+                                Text(
+                                    text = displayErrMsg,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { aiViewModel.dismissError() }) {
+                                    Text("Dismiss", fontSize = 12.sp)
+                                }
+                            }
+
+                            if (isAppCheckError && BuildConfig.DEBUG && quotaStatus.isAdmin) {
+                                Text(
+                                    text = "Admin tip: Save your 1 registered Firebase App Check debug token under FIREBASE_APPCHECK_DEBUG_TOKEN in AI Studio Secrets (or Firebase Console → App Check → Manage debug tokens) so all APK users work automatically:",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                val tokenToShow = debugSecret
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    SelectionContainer {
+                                        Text(
+                                            text = tokenToShow ?: "Fetching phone debug token...",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp,
+                                            color = if (tokenToShow != null) {
+                                                MaterialTheme.colorScheme.onSurface
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val latestSecret = debugSecret ?: getDebugAppCheckSecret(context)
+                                        if (!latestSecret.isNullOrBlank()) {
+                                            debugSecret = latestSecret
+                                            clipboardManager.setText(AnnotatedString(latestSecret))
+                                            Toast.makeText(
+                                                context,
+                                                "Debug token copied! Add it in Firebase Console → App Check → Manage debug tokens.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            resolveDebugAppCheckSecret(context) { resolved ->
+                                                if (!resolved.isNullOrBlank()) {
+                                                    debugSecret = resolved
+                                                    clipboardManager.setText(AnnotatedString(resolved))
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Debug token copied! Add it in Firebase Console → App Check → Manage debug tokens.",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Debug token not generated yet. Try sending a prompt once more.",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("copy_app_check_debug_token_button"),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ContentCopy,
+                                        contentDescription = "Copy Phone Debug Token",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Copy Phone Debug Token", fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (messages.isEmpty() && !isBusy) {
+                    AiWelcomeState(
+                        promptsEnabled = !isQuotaBlocked,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        onPromptSelected = { prompt ->
+                            aiViewModel.sendMessage(prompt)
+                        },
+                        onUploadPlanClicked = {
+                            if (!isQuotaBlocked) {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                                    )
+                                )
+                            }
+                        },
+                        onStartLiveVoice = {
+                            openLiveVoiceChat()
+                        }
+                    )
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(messages, key = { it.id }) { msg ->
+                            ChatBubble(message = msg)
+                        }
+
+                        val hasAssistantReply = messages.any { !it.isUser }
+                        if ((hasAssistantReply || activePlanBitmap != null) && !isBusy && !isQuotaBlocked) {
+                            item(key = "send_to_calculator_cta") {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ai_send_to_calculator_button")
+                                        .clickable {
+                                            if (!hasFullProAccess) {
+                                                onRequestUpgrade("2D Drawing-to-3D Wall Sync is a Pro feature. Subscribe from ₦500/week to send plans directly to the 3D Calculator.")
+                                            } else {
+                                                aiViewModel.extractPlanToCalculator(
+                                                    pendingBitmap = attachedBitmap,
+                                                    onExtracted = onApplyPlanToCalculator
+                                                )
+                                            }
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Calculate,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (hasFullProAccess) {
+                                                    stringResource(R.string.ai_send_to_calculator)
+                                                } else {
+                                                    "Send to 3D Block Calculator (PRO)"
+                                                },
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Text(
+                                                text = if (hasFullProAccess) {
+                                                    "Calculate blocks, estimate cost & share BOQ"
+                                                } else {
+                                                    "Tap to unlock 2D Drawing-to-3D Sync (from ₦500/wk)"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        when (val state = uiState) {
+                            is AiChatUiState.Loading -> {
+                                item(key = "ai_loading") {
+                                    AssistantTypingBubble(text = "BlockMaster AI is thinking...")
+                                }
+                            }
+                            is AiChatUiState.Streaming -> {
+                                item(key = "ai_streaming") {
+                                    ChatBubble(
+                                        message = AiChatMessage(
+                                            id = "streaming",
+                                            text = state.partialText,
+                                            isUser = false
+                                        )
+                                    )
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private suspend fun loadScaledBitmapFromUri(
+    context: Context,
+    uri: Uri,
+    maxDimensionPx: Int
+): Bitmap? = withContext(Dispatchers.IO) {
+    try {
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, boundsOpts)
+        }
+        val origW = boundsOpts.outWidth
+        val origH = boundsOpts.outHeight
+        if (origW <= 0 || origH <= 0) return@withContext null
+
+        var sampleSize = 1
+        while (max(origW / sampleSize, origH / sampleSize) > maxDimensionPx * 2) {
+            sampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOpts)
+        } ?: return@withContext null
+
+        val longest = max(raw.width, raw.height)
+        if (longest <= maxDimensionPx) {
+            raw
+        } else {
+            val scale = maxDimensionPx.toFloat() / longest.toFloat()
+            val targetW = (raw.width * scale).toInt().coerceAtLeast(1)
+            val targetH = (raw.height * scale).toInt().coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(raw, targetW, targetH, true)
+            if (scaled != raw) raw.recycle()
+            scaled
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+@Composable
+private fun AiHistoryDrawerSheet(
+    conversations: List<AiConversationSummary>,
+    activeConversationId: String?,
+    onNewChat: () -> Unit,
+    onSelectConversation: (String) -> Unit,
+    onDeleteConversation: (String) -> Unit
+) {
+    ModalDrawerSheet(
+        modifier = Modifier
+            .widthIn(max = 320.dp)
+            .testTag("ai_history_drawer"),
+        drawerContainerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(bottom = 16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.ai_history_drawer_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Button(
+                onClick = onNewChat,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("ai_new_chat_button"),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    contentColor = MaterialTheme.colorScheme.primary
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AddComment,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.ai_new_chat_label),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = stringResource(R.string.ai_recent_chats_header),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 0.8.sp,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+
+            if (conversations.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ChatBubbleOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.ai_no_history_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.ai_no_history_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(conversations, key = { it.id }) { conv ->
+                        val isSelected = conv.id == activeConversationId
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                            },
+                            border = if (isSelected) {
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                            } else {
+                                null
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_history_item_${conv.id}")
+                                .clickable { onSelectConversation(conv.id) }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ChatBubbleOutline,
+                                    contentDescription = null,
+                                    tint = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = conv.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = formatHistoryTimestamp(conv.updatedAtMs),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onDeleteConversation(conv.id) },
+                                    modifier = Modifier.testTag("ai_history_delete_${conv.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = "Delete chat",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatHistoryTimestamp(epochMs: Long): String {
+    if (epochMs <= 0L) return "Just now"
+    val now = Calendar.getInstance()
+    val target = Calendar.getInstance().apply { timeInMillis = epochMs }
+    val sameDay = now.get(Calendar.YEAR) == target.get(Calendar.YEAR) &&
+        now.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR)
+    val pattern = if (sameDay) "h:mm a" else "MMM d"
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(epochMs))
+}
+
+@Composable
+private fun AiWelcomeState(
+    promptsEnabled: Boolean,
+    modifier: Modifier = Modifier,
+    onPromptSelected: (String) -> Unit,
+    onUploadPlanClicked: () -> Unit,
+    onStartLiveVoice: () -> Unit
+) {
+    val starterPrompts = listOf(
+        "How many 9-inch blocks are needed for a 10m x 3m wall?",
+        "What is the recommended cement and sharp sand ratio for block laying?",
+        "How much wastage buffer should I include on site?"
+    )
+
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.AutoAwesome,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.blockmaster_ai_title),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.blockmaster_ai_welcome_desc_v2),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = promptsEnabled) { onUploadPlanClicked() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AddPhotoAlternate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Upload architectural / structural plan to analyze",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = promptsEnabled) { onStartLiveVoice() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Talk live with BlockMaster AI (Voice Conversation)",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            starterPrompts.forEach { prompt ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = promptsEnabled) { onPromptSelected(prompt) }
+                ) {
+                    Text(
+                        text = prompt,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatBubble(message: AiChatMessage) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
+    ) {
+        Surface(
+            shape = RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
+                bottomStart = if (message.isUser) 16.dp else 4.dp,
+                bottomEnd = if (message.isUser) 4.dp else 16.dp
+            ),
+            color = if (message.isUser) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+            modifier = Modifier.widthIn(max = 310.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val bmp = message.imageBitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = stringResource(R.string.ai_attach_image_cd),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    )
+                }
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (message.isUser) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssistantTypingBubble(text: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Start
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}

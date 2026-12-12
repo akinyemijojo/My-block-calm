@@ -1,0 +1,162 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User workspace profile metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Authenticated Firebase user UID." },
+        "email": { "type": "string", "description": "User email address." },
+        "name": { "type": "string", "description": "User display name." }
+      },
+      "required": ["uid"]
+    },
+    "BlockProject": {
+      "title": "BlockProject",
+      "description": "Saved sandcrete block estimation project.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Project title." }
+      },
+      "required": ["name"]
+    },
+    "BillingConfig": {
+      "title": "BillingConfig",
+      "description": "AES-256-GCM encrypted OPay receiving account details managed solely by verified admin.",
+      "type": "object",
+      "properties": {
+        "bankName": { "type": "string" },
+        "maskedAccount": { "type": "string" },
+        "encryptedPayload": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bankName", "maskedAccount", "encryptedPayload", "updatedAt"]
+    },
+    "UserEntitlement": {
+      "title": "UserEntitlement",
+      "description": "Admin-managed Pro subscription entitlement for weekly/monthly/yearly Naira plans (no admin privileges).",
+      "type": "object",
+      "properties": {
+        "planId": { "type": "string", "enum": ["weekly", "monthly", "yearly"] },
+        "amountNaira": { "type": "integer", "enum": [500, 1500, 15000] },
+        "expiresAtMs": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["opay_transfer", "admin_grant"] },
+        "paymentRef": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["planId", "amountNaira", "expiresAtMs", "paymentMethod", "paymentRef", "createdAt", "updatedAt"]
+    },
+    "SubscriptionRequest": {
+      "title": "SubscriptionRequest",
+      "description": "OPay bank transfer proof submitted by a signed-in user for admin verification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "senderName": { "type": "string" },
+        "planId": { "type": "string", "enum": ["weekly", "monthly", "yearly"] },
+        "amountNaira": { "type": "integer", "enum": [500, 1500, 15000] },
+        "paymentMethod": { "type": "string", "enum": ["opay_transfer"] },
+        "paymentRef": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "senderName", "planId", "amountNaira", "paymentMethod", "paymentRef", "status", "createdAt", "updatedAt"]
+    },
+    "AiConversation": {
+      "title": "AiConversation",
+      "description": "Metadata summary for a persisted BlockMaster AI chat session.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "previewText": { "type": "string" },
+        "seqTimeMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "previewText", "seqTimeMs", "createdAt", "updatedAt"]
+    },
+    "AiChatMessage": {
+      "title": "AiChatMessage",
+      "description": "Persisted BlockMaster AI chat message.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "seqTimeMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "text", "seqTimeMs", "createdAt"]
+    },
+    "AiDailyQuota": {
+      "title": "AiDailyQuota",
+      "description": "Daily AI request counter per user. Free users capped at 3/day; Pro subscribers and verified Admin unlimited.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string" },
+        "requestCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "requestCount", "createdAt", "updatedAt"]
+    },
+    "WaitlistEntry": {
+      "title": "WaitlistEntry",
+      "description": "Public early-access waitlist signup.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "contact": { "type": "string" },
+        "contactType": { "type": "string", "enum": ["email", "whatsapp"] },
+        "role": { "type": "string" },
+        "source": { "type": "string", "enum": ["landing_page"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "contact", "contactType", "role", "source", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/app_config/billing": {
+      "schema": { "$ref": "#/entities/BillingConfig" },
+      "description": "OPay transfer account info configured by verified admin and readable by signed-in users."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Root user profile document owned by userId."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/BlockProject" },
+      "description": "Saved block calculation projects owned by userId."
+    },
+    "/users/{userId}/entitlement/current": {
+      "schema": { "$ref": "#/entities/UserEntitlement" },
+      "description": "Active Pro subscription status for userId, readable by owner/admin and writable only by verified admin."
+    },
+    "/users/{userId}/ai_conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/AiConversation" },
+      "description": "Persisted BlockMaster AI chat sessions."
+    },
+    "/users/{userId}/ai_conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiChatMessage" },
+      "description": "Ordered turns inside a specific BlockMaster AI chat session."
+    },
+    "/users/{userId}/ai_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiChatMessage" },
+      "description": "Legacy AI chat messages."
+    },
+    "/users/{userId}/ai_quota/{dateKey}": {
+      "schema": { "$ref": "#/entities/AiDailyQuota" },
+      "description": "Daily AI request usage quota document."
+    },
+    "/subscription_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRequest" },
+      "description": "OPay transfer proof submissions for admin verification."
+    },
+    "/waitlist/{entryId}": {
+      "schema": { "$ref": "#/entities/WaitlistEntry" },
+      "description": "Early-access landing page waitlist signups."
+    }
+  }
+}

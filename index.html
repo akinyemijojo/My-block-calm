@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Block Master — 3D Block Calculator &amp; AI Site Assistant | by AJO</title>
+  <meta name="description" content="Calculate 9-inch, 6-inch &amp; 4-inch sandcrete blocks, generate Naira BOQs, convert 2D drawings to 3D walls, and talk hands-free with BlockMaster AI." />
+  <meta property="og:title" content="Block Master — 3D Block Calculator + Live AI Site Assistant" />
+  <meta property="og:description" content="Download the Android APK free. Start with the offline block &amp; BOQ calculator, or unlock 2D-to-3D plan sync and Live Voice AI from ₦500/week via easy transfer from any bank." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#06080D" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --black-void: #06080D;
+      --black-ink: #0B0F17;
+      --black-panel: #111723;
+      --grey-900: #18202F;
+      --grey-800: #1F2937;
+      --grey-700: #334155;
+      --grey-600: #475569;
+      --grey-500: #64748B;
+      --grey-400: #94A3B8;
+      --grey-300: #CBD5E1;
+      --grey-200: #E2E8F0;
+      --grey-100: #F1F5F9;
+      --grey-50: #F8FAFC;
+      --white: #FFFFFF;
+      --blue-700: #1D4ED8;
+      --blue-600: #2563EB;
+      --blue-500: #3B82F6;
+      --blue-400: #60A5FA;
+      --blue-100: #DBEAFE;
+      --blue-50: #EFF6FF;
+      --emerald-500: #10B981;
+      --emerald-400: #34D399;
+      --blue-glow: rgba(37, 99, 235, 0.28);
+      --border-dark: rgba(148, 163, 184, 0.16);
+      --border-light: #E2E8F0;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-xl: 28px;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--black-void);
+      color: var(--white);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4, .brand-font {
+      font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+      letter-spacing: -0.025em;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    [data-reveal] {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s var(--ease-out), transform 0.6s var(--ease-out);
+    }
+    [data-reveal].revealed { opacity: 1; transform: translateY(0); }
+
+    /* Sticky Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 80;
+      background: rgba(6, 8, 13, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 72px;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--blue-600), var(--blue-500));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px var(--blue-glow);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .brand-name {
+      display: block;
+      font-weight: 700;
+      font-size: 15.5px;
+      letter-spacing: 0.04em;
+      color: var(--white);
+    }
+
+    .brand-sub {
+      display: block;
+      font-size: 11px;
+      color: var(--grey-400);
+      font-weight: 500;
+    }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: 24px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--grey-300);
+    }
+
+    .nav-links a:hover { color: var(--white); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-download-btn { display: none; }
+
+    .mobile-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: var(--black-panel);
+      border: 1px solid var(--border-dark);
+      color: var(--white);
+      cursor: pointer;
+    }
+
+    .mobile-drawer {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px 20px 22px;
+      background: var(--black-ink);
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .mobile-drawer.open { display: flex; }
+
+    .mobile-drawer a {
+      padding: 10px 14px;
+      border-radius: 10px;
+      color: var(--grey-200);
+      font-weight: 600;
+      font-size: 14px;
+      background: var(--black-panel);
+      border: 1px solid var(--border-dark);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 11px 18px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.2s var(--ease-out), box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .btn-blue {
+      background: linear-gradient(135deg, var(--blue-600), var(--blue-500));
+      color: var(--white);
+      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.34);
+    }
+    .btn-blue:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(59, 130, 246, 0.45); }
+
+    .btn-outline-dark {
+      background: rgba(24, 32, 47, 0.72);
+      color: var(--grey-100);
+      border-color: var(--border-dark);
+    }
+    .btn-outline-dark:hover { border-color: var(--blue-500); background: var(--grey-900); transform: translateY(-2px); }
+
+    .btn-white {
+      background: var(--white);
+      color: var(--black-void);
+      border-color: var(--grey-200);
+    }
+    .btn-white:hover { background: var(--grey-100); transform: translateY(-2px); }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      padding: 58px 0 76px;
+      background-color: var(--black-void);
+      background-image:
+        radial-gradient(circle at 78% 20%, rgba(37, 99, 235, 0.22), transparent 44%),
+        linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+      background-size: 100% 100%, 44px 44px, 44px 44px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 40px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background: rgba(37, 99, 235, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      color: var(--grey-100);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--blue-400);
+      box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.25);
+    }
+
+    .hero h1 {
+      font-size: clamp(32px, 4.5vw, 50px);
+      line-height: 1.09;
+      font-weight: 700;
+      color: var(--white);
+      margin-bottom: 18px;
+    }
+
+    .hero h1 .accent-blue {
+      background: linear-gradient(90deg, var(--blue-400), #93C5FD, var(--white));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      font-size: clamp(15.5px, 1.75vw, 17.5px);
+      color: var(--grey-300);
+      margin-bottom: 26px;
+      max-width: 570px;
+    }
+
+    .hero-sub strong { color: var(--white); }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .hero-cta-row .btn { padding: 14px 22px; font-size: 14.5px; }
+
+    .device-support-note {
+      font-size: 12.5px;
+      color: var(--grey-400);
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    .device-support-note a {
+      color: var(--blue-400);
+      text-decoration: underline;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .trust-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-size: 13px;
+      color: var(--grey-400);
+    }
+
+    .trust-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .trust-check {
+      color: var(--blue-400);
+      font-weight: 800;
+    }
+
+    /* Interactive Demo Card */
+    .demo-shell {
+      background: linear-gradient(160deg, var(--black-panel), var(--black-ink));
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .demo-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .demo-badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--blue-400);
+    }
+
+    .demo-tabs { display: flex; gap: 6px; }
+
+    .demo-tab {
+      background: var(--grey-900);
+      color: var(--grey-400);
+      border: 1px solid var(--border-dark);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .demo-tab.active {
+      background: var(--blue-600);
+      color: var(--white);
+      border-color: var(--blue-400);
+    }
+
+    .demo-screen {
+      background: var(--black-void);
+      border: 1px solid var(--border-dark);
+      border-radius: 18px;
+      padding: 18px;
+      min-height: 295px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .wall-blueprint {
+      background: rgba(37, 99, 235, 0.09);
+      border: 1px dashed rgba(96, 165, 250, 0.45);
+      border-radius: 14px;
+      padding: 13px;
+    }
+
+    .wall-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+      margin-top: 10px;
+    }
+
+    .block-cell {
+      height: 15px;
+      background: rgba(59, 130, 246, 0.36);
+      border: 1px solid rgba(147, 197, 253, 0.45);
+      border-radius: 3px;
+    }
+
+    .block-cell.opening {
+      background: rgba(148, 163, 184, 0.14);
+      border: 1px dashed rgba(203, 213, 225, 0.55);
+    }
+
+    .mini-slider-box {
+      background: var(--grey-900);
+      border: 1px solid var(--border-dark);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--grey-300);
+    }
+
+    .mini-slider-box input[type="range"] {
+      flex: 1;
+      accent-color: var(--blue-500);
+      cursor: pointer;
+    }
+
+    .metric-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .metric-box {
+      background: var(--black-panel);
+      border: 1px solid var(--border-dark);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .metric-label { font-size: 11px; color: var(--grey-400); }
+    .metric-value { font-size: 17px; font-weight: 800; color: var(--white); margin-top: 2px; }
+    .metric-value.blue { color: var(--blue-400); }
+
+    .ai-bubble-user {
+      align-self: flex-end;
+      background: var(--blue-600);
+      color: var(--white);
+      font-size: 12.5px;
+      padding: 10px 13px;
+      border-radius: 14px 14px 4px 14px;
+      max-width: 88%;
+    }
+
+    .ai-bubble-bot {
+      align-self: flex-start;
+      background: var(--grey-900);
+      border: 1px solid var(--border-dark);
+      color: var(--grey-200);
+      font-size: 12.5px;
+      padding: 12px;
+      border-radius: 14px 14px 14px 4px;
+    }
+
+    /* Section Headers */
+    .section-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 42px;
+    }
+
+    .section-kicker {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--blue-600);
+      margin-bottom: 10px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(25px, 3.3vw, 36px);
+      line-height: 1.15;
+      margin-bottom: 10px;
+    }
+
+    /* Crisp White Band: Features */
+    .white-band {
+      background: var(--white);
+      color: var(--black-void);
+      padding: 76px 0;
+    }
+
+    .white-band .section-head p { color: var(--grey-600); font-size: 15.5px; }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    .feature-card {
+      background: var(--grey-50);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 26px 22px;
+      transition: transform 0.2s var(--ease-out), border-color 0.2s ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--blue-500);
+    }
+
+    .feature-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .tag-free { background: #DCFCE7; color: #166534; }
+    .tag-pro { background: var(--blue-100); color: var(--blue-700); }
+
+    .feature-card h3 {
+      font-size: 18.5px;
+      margin-bottom: 8px;
+      color: var(--black-void);
+    }
+
+    .feature-card p {
+      font-size: 14px;
+      color: var(--grey-600);
+    }
+
+    /* Pricing Section */
+    .pricing-band {
+      background: var(--grey-100);
+      color: var(--black-void);
+      padding: 78px 0;
+      border-top: 1px solid var(--border-light);
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .pricing-band .section-head p { color: var(--grey-600); font-size: 15.5px; }
+
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .price-card {
+      background: var(--white);
+      border: 1.5px solid var(--border-light);
+      border-radius: var(--radius-xl);
+      padding: 30px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 22px;
+    }
+
+    .price-card.featured {
+      background: var(--black-void);
+      color: var(--white);
+      border-color: var(--blue-500);
+      box-shadow: 0 24px 56px rgba(15, 23, 42, 0.24);
+    }
+
+    .price-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--blue-100);
+      color: var(--blue-700);
+      margin-bottom: 12px;
+    }
+
+    .price-card.featured .price-pill {
+      background: rgba(16, 185, 129, 0.22);
+      color: var(--emerald-400);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+    }
+
+    .billing-cycle-switch {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--black-panel);
+      border: 1px solid var(--border-dark);
+      padding: 5px;
+      border-radius: 12px;
+      margin: 14px 0 8px;
+    }
+
+    .cycle-btn {
+      background: transparent;
+      color: var(--grey-400);
+      border: none;
+      padding: 9px 8px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .cycle-btn.active {
+      background: var(--blue-600);
+      color: var(--white);
+      box-shadow: 0 4px 12px var(--blue-glow);
+    }
+
+    .price-amount {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 38px;
+      font-weight: 700;
+      line-height: 1.1;
+      margin: 8px 0 6px;
+    }
+
+    .price-period { font-size: 14px; font-weight: 500; color: var(--grey-500); }
+    .price-card.featured .price-period { color: var(--grey-400); }
+
+    .price-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+      font-size: 14px;
+    }
+
+    .price-list li { display: flex; align-items: flex-start; gap: 9px; }
+
+    .check-dot {
+      color: var(--emerald-500);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .transfer-note {
+      text-align: center;
+      font-size: 13px;
+      color: var(--grey-600);
+      margin-top: 22px;
+      max-width: 720px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* Waitlist Section */
+    .waitlist-band {
+      background: linear-gradient(180deg, var(--black-void) 0%, var(--black-ink) 100%);
+      padding: 76px 0;
+    }
+
+    .waitlist-card {
+      background: var(--white);
+      color: var(--black-void);
+      border-radius: var(--radius-xl);
+      padding: 34px 24px;
+      max-width: 680px;
+      margin: 0 auto;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .waitlist-card h2 { font-size: clamp(24px, 3vw, 32px); margin-bottom: 8px; }
+    .waitlist-card > p { color: var(--grey-600); font-size: 14.5px; margin-bottom: 20px; }
+
+    .contact-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--grey-100);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+      margin-bottom: 14px;
+    }
+
+    .toggle-btn {
+      background: transparent;
+      color: var(--grey-600);
+      border: none;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+
+    .toggle-btn.active { background: var(--black-void); color: var(--white); }
+
+    .form-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--grey-800); margin-bottom: 5px; }
+
+    .field input,
+    .field select {
+      width: 100%;
+      background: var(--grey-50);
+      border: 1.5px solid var(--grey-200);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: var(--black-void);
+      font-family: inherit;
+      font-size: 14.5px;
+      outline: none;
+    }
+
+    .field input:focus, .field select:focus {
+      background: var(--white);
+      border-color: var(--blue-600);
+    }
+
+    .form-status {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      display: none;
+    }
+
+    .form-status.error { display: block; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
+    .form-status.success { display: block; background: var(--blue-50); border: 1px solid var(--blue-100); color: var(--black-ink); }
+
+    .share-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+    .share-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--grey-200);
+      background: var(--white);
+      color: var(--black-void);
+      cursor: pointer;
+    }
+
+    /* FAQ Section */
+    .faq-band {
+      background: var(--white);
+      color: var(--black-void);
+      padding: 72px 0;
+    }
+
+    .faq-list { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+
+    .faq-item {
+      border: 1px solid var(--border-light);
+      border-radius: 14px;
+      background: var(--grey-50);
+      overflow: hidden;
+    }
+
+    .faq-trigger {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      padding: 16px 18px;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--black-void);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .faq-body {
+      display: none;
+      padding: 0 18px 16px;
+      font-size: 14px;
+      color: var(--grey-600);
+    }
+
+    .faq-item.open .faq-body { display: block; }
+    .faq-item.open .faq-chevron { transform: rotate(180deg); }
+    .faq-chevron { transition: transform 0.2s ease; flex-shrink: 0; }
+
+    /* Contact & Footer */
+    .contact-band {
+      background: var(--black-ink);
+      border-top: 1px solid var(--border-dark);
+      padding: 68px 0;
+    }
+
+    .contact-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    .contact-card {
+      background: var(--black-panel);
+      border: 1px solid var(--border-dark);
+      border-radius: var(--radius-lg);
+      padding: 26px;
+    }
+
+    .contact-card h3 { font-size: 19px; margin-bottom: 8px; }
+    .contact-card p { font-size: 14px; color: var(--grey-400); }
+
+    .contact-links {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .contact-link-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--black-void);
+      border: 1px solid var(--border-dark);
+      border-radius: 12px;
+      padding: 13px 15px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--white);
+      cursor: pointer;
+    }
+
+    .footer {
+      background: var(--black-void);
+      border-top: 1px solid var(--border-dark);
+      padding: 40px 0 32px;
+      font-size: 13px;
+      color: var(--grey-400);
+    }
+
+    .footer-social-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 22px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .footer-social-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--grey-300);
+    }
+
+    .footer-social-icons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .social-icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: var(--black-panel);
+      border: 1px solid var(--border-dark);
+      color: var(--grey-300);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .social-icon-btn:hover {
+      background: var(--blue-600);
+      border-color: var(--blue-500);
+      color: var(--white);
+      transform: translateY(-2px);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .footer-legal {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-legal button {
+      background: none;
+      border: none;
+      color: var(--grey-300);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .footer-legal button:hover { color: var(--white); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(6, 8, 13, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      background: var(--white);
+      color: var(--black-void);
+      border-radius: 22px;
+      max-width: 520px;
+      width: 100%;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 26px 24px;
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-close {
+      background: var(--grey-100);
+      border: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .modal-content p, .modal-content li {
+      font-size: 14px;
+      color: var(--grey-700);
+      line-height: 1.65;
+      margin-bottom: 10px;
+    }
+
+    .install-steps {
+      background: var(--grey-50);
+      border: 1px solid var(--border-light);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin: 14px 0;
+    }
+
+    .install-steps ol { padding-left: 18px; }
+
+    .transfer-box {
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin: 12px 0;
+      color: #064E3B;
+    }
+
+    .toast-pill {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--black-panel);
+      color: var(--white);
+      border: 1px solid var(--blue-500);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 150;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast-pill.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (min-width: 760px) {
+      .nav-links { display: flex; }
+      .nav-download-btn { display: inline-flex; }
+      .mobile-menu-btn { display: none; }
+      .hero-grid { grid-template-columns: 1.05fr 0.95fr; gap: 48px; }
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .pricing-grid { grid-template-columns: repeat(2, 1fr); }
+      .form-grid.two-col { grid-template-columns: 1fr 1fr; }
+      .contact-grid { grid-template-columns: 1.1fr 0.9fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1">
+            <path d="M12 2L20 6.5V17.5L12 22L4 17.5V6.5L12 2Z" />
+            <path d="M12 22V12M20 6.5L12 12L4 6.5" />
+          </svg>
+        </span>
+        <span>
+          <span class="brand-name">BLOCK MASTER</span>
+          <span class="brand-sub">from AJO</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+        <a href="#contact">Contact</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="btn btn-blue js-apk-download" onclick="handleApkDownload(event)">
+          Download APK
+        </button>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-expanded="false" aria-label="Toggle menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobileDrawer">
+      <a href="#features" onclick="closeMobileMenu()">Features (Free vs Pro)</a>
+      <a href="#pricing" onclick="closeMobileMenu()">Subscription Plans</a>
+      <a href="#faq" onclick="closeMobileMenu()">FAQ</a>
+      <a href="#contact" onclick="closeMobileMenu()">Contact Support</a>
+      <button type="button" class="js-apk-download" onclick="closeMobileMenu(); handleApkDownload(event);" style="background:var(--blue-600);color:#fff;border:none;border-radius:10px;padding:12px 14px;font:inherit;font-weight:700;text-align:left;cursor:pointer;">Download Android APK</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Free Android APK &bull; Pro Plans from &#8358;500
+          </div>
+          <h1>
+            Calculate Blocks, View 3D Plans &amp; <span class="accent-blue">Price Site BOQs</span> in 30 Seconds
+          </h1>
+          <p class="hero-sub">
+            Built for site engineers, contractors, and builders. Download the free Android APK for instant masonry takeoffs, 3D walls, and Naira BOQs, or upgrade inside the app for <strong>Pro AI</strong>.
+          </p>
+          <div class="hero-cta-row">
+            <button type="button" class="btn btn-blue js-apk-download" onclick="handleApkDownload(event)">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Download Android APK
+            </button>
+            <a href="#pricing" class="btn btn-outline-dark">View Plans</a>
+          </div>
+          <p class="device-support-note">
+            For Android phones: tap <strong>Download Android APK</strong> above. Using an iPhone or laptop? Tap Download to save or get quick transfer/install steps, and use the live preview card beside this text.
+          </p>
+          <div class="trust-strip">
+            <span class="trust-item"><span class="trust-check">&#10003;</span>Free 9&quot;, 6&quot; &amp; 4&quot; Calculator</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>2D Drawing-to-3D Wall Sync (Pro)</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>Easy Transfer From Any Bank</span>
+          </div>
+        </div>
+
+        <!-- Single Simple Live App Preview -->
+        <div class="demo-shell">
+          <div class="demo-top">
+            <span class="demo-badge">Live App Preview</span>
+            <div class="demo-tabs" role="tablist" aria-label="App preview tabs">
+              <button class="demo-tab active" type="button" onclick="setDemoStep(0, this)">1. Wall</button>
+              <button class="demo-tab" type="button" onclick="setDemoStep(1, this)">2. &#8358; BOQ</button>
+              <button class="demo-tab" type="button" onclick="setDemoStep(2, this)">3. AI Help</button>
+            </div>
+          </div>
+          <div id="demo-screen" class="demo-screen"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features -->
+    <section id="features" class="white-band">
+      <div class="container">
+        <div class="section-head" data-reveal="true">
+          <div class="section-kicker">Simple &amp; Practical</div>
+          <h2>Everything Needed on Site — Nothing Extra</h2>
+          <p>Start immediately with the free block calculator in the Android APK, and upgrade with an easy transfer from any bank whenever your site projects need full Pro speed.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card" data-reveal="true">
+            <span class="feature-tag tag-free">Free Forever</span>
+            <h3>9&quot;, 6&quot; &amp; 4&quot; Block + Mortar Calculator</h3>
+            <p>Auto-deduct doors &amp; windows, include 5%&ndash;10% wastage buffer, calculate Naira material costs, and save up to 2 projects offline or in your account.</p>
+          </article>
+
+          <article class="feature-card" data-reveal="true">
+            <span class="feature-tag tag-pro">Pro Feature</span>
+            <h3>2D Architectural Plan to 3D Sync</h3>
+            <p>Snap or upload a floor plan in BlockMaster AI, then send the exact wall layout, room partitions, doors, and windows straight into the 3D Visualizer.</p>
+          </article>
+
+          <article class="feature-card" data-reveal="true">
+            <span class="feature-tag tag-free">3 Free / Day &bull; Unlimited Pro</span>
+            <h3>BlockMaster AI &amp; Live Voice Chat</h3>
+            <p>Get instant cement bag and sharp sand estimates by text (3 free AI requests daily), or upgrade to Pro for unlimited AI chats and hands-free Live Voice on scaffolding.</p>
+          </article>
+
+          <article class="feature-card" data-reveal="true">
+            <span class="feature-tag tag-free">Free Export &bull; Unlimited Save on Pro</span>
+            <h3>Shareable &#8358; BOQ &amp; Project History</h3>
+            <p>Send itemized Naira Bills of Quantities straight to clients and suppliers via WhatsApp or PDF, with unlimited saved site projects on Pro.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Subscription Plans -->
+    <section id="pricing" class="pricing-band">
+      <div class="container">
+        <div class="section-head" data-reveal="true">
+          <div class="section-kicker">Subscription Plans</div>
+          <h2>Start Free. Upgrade Weekly, Monthly, or Yearly.</h2>
+          <p>Download the APK and start free right away. Upgrade anytime via easy transfer from any bank or wallet to unlock Pro features on your account.</p>
+        </div>
+
+        <div class="pricing-grid">
+          <div class="price-card" data-reveal="true">
+            <div>
+              <span class="price-pill">Free Tier</span>
+              <h3 style="font-size:23px;">Site Essential</h3>
+              <div class="price-amount">&#8358;0 <span class="price-period">/ forever</span></div>
+              <p style="font-size:14px;color:var(--grey-600);">Great for quick block estimates, BOQ exports, and trying BlockMaster AI.</p>
+              <ul class="price-list">
+                <li><span class="check-dot">&#10003;</span>Full 9&quot;, 6&quot; &amp; 4&quot; block calculator + &#8358; BOQ</li>
+                <li><span class="check-dot">&#10003;</span>Up to <strong>3 BlockMaster AI chats per day</strong></li>
+                <li><span class="check-dot">&#10003;</span>Save up to <strong>2 projects</strong></li>
+                <li><span style="color:var(--grey-400);font-weight:800;">&times;</span><span style="color:var(--grey-500);">2D Drawing-to-3D Sync (Pro)</span></li>
+                <li><span style="color:var(--grey-400);font-weight:800;">&times;</span><span style="color:var(--grey-500);">Live Voice AI Chat (Pro)</span></li>
+              </ul>
+            </div>
+            <button type="button" class="btn btn-white js-apk-download" style="width:100%;" onclick="handleApkDownload(event)">Download Free APK</button>
+          </div>
+
+          <div class="price-card featured" data-reveal="true">
+            <div>
+              <span class="price-pill">Easy Transfer From Any Bank</span>
+              <h3 style="font-size:23px;color:var(--white);">Block Master Pro</h3>
+
+              <div class="billing-cycle-switch" role="group" aria-label="Select Pro billing cycle">
+                <button type="button" class="cycle-btn" data-plan="weekly" onclick="selectBillingPlan('weekly', this)">Weekly</button>
+                <button type="button" class="cycle-btn active" data-plan="monthly" onclick="selectBillingPlan('monthly', this)">Monthly</button>
+                <button type="button" class="cycle-btn" data-plan="yearly" onclick="selectBillingPlan('yearly', this)">Yearly</button>
+              </div>
+
+              <div class="price-amount" style="color:var(--white);">
+                <span id="proPriceDisplay">&#8358;1,500</span>
+                <span class="price-period" id="proPeriodDisplay">/ month</span>
+              </div>
+              <p style="font-size:14px;color:var(--grey-300);" id="proTagline">Popular plan for active site engineers &amp; contractors.</p>
+
+              <ul class="price-list" style="color:var(--grey-100);">
+                <li><span class="check-dot">&#10003;</span><strong>Unlimited</strong> BlockMaster AI chats every day</li>
+                <li><span class="check-dot">&#10003;</span><strong>2D Drawing to Exact 3D Model Sync</strong></li>
+                <li><span class="check-dot">&#10003;</span><strong>Hands-Free Live Voice AI Chat</strong></li>
+                <li><span class="check-dot">&#10003;</span><strong>Unlimited saved projects</strong> &amp; cloud sync</li>
+              </ul>
+            </div>
+            <button type="button" id="subscribeProBtn" class="btn btn-blue" style="width:100%;" onclick="openSubscriptionModal()">
+              Subscribe to Pro (&#8358;1,500)
+            </button>
+          </div>
+        </div>
+
+        <p class="transfer-note">
+          Inside the Android app, open <strong>Settings &rarr; Upgrade to Block Master Pro</strong> to view encrypted receiving details (protected until sign-in), make an easy transfer from <strong>any Nigerian bank or mobile wallet</strong>, and submit your transfer reference so your Pro subscription activates smoothly.
+        </p>
+      </div>
+    </section>
+
+    <!-- Waitlist -->
+    <section id="waitlist" class="waitlist-band">
+      <div class="container">
+        <div class="waitlist-card" data-reveal="true">
+          <h2>Join Early Access &amp; Updates</h2>
+          <p>
+            Leave your WhatsApp or email to get APK updates, new Naira material rate templates, and launch news.
+          </p>
+
+          <div class="contact-toggle" role="group" aria-label="Preferred contact method">
+            <button type="button" id="toggle-whatsapp" class="toggle-btn active" onclick="setContactType('whatsapp')">WhatsApp Number</button>
+            <button type="button" id="toggle-email" class="toggle-btn" onclick="setContactType('email')">Email Address</button>
+          </div>
+
+          <form id="waitlist-form" novalidate>
+            <div class="form-grid two-col">
+              <div class="field">
+                <label for="fullName">Full Name</label>
+                <input id="fullName" name="fullName" type="text" placeholder="e.g. Engr. Tunde Balogun" required minlength="2" maxlength="100" />
+              </div>
+              <div class="field">
+                <label for="role">Your Role</label>
+                <select id="role" name="role" required>
+                  <option value="Site Engineer">Site Engineer</option>
+                  <option value="Quantity Surveyor">Quantity Surveyor</option>
+                  <option value="Builder / Contractor">Builder / Contractor</option>
+                  <option value="Civil Engineering Student">Civil Engineering Student</option>
+                  <option value="Client / Property Owner">Client / Property Owner</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid" style="margin-top:12px;">
+              <div class="field">
+                <label id="contactLabel" for="contact">WhatsApp Number</label>
+                <input id="contact" name="contact" type="tel" placeholder="e.g. +234 803 123 4567" required minlength="5" maxlength="150" />
+              </div>
+              <button id="submitBtn" type="submit" class="btn btn-blue" style="width:100%;padding:14px;">
+                Join Updates Waitlist
+              </button>
+            </div>
+          </form>
+
+          <div id="formStatus" class="form-status" role="status" aria-live="polite"></div>
+          <div class="share-buttons" id="globalShareButtons"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Concise FAQ -->
+    <section id="faq" class="faq-band">
+      <div class="container">
+        <div class="section-head" data-reveal="true">
+          <div class="section-kicker">Quick Answers</div>
+          <h2>Frequently Asked Questions</h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item open">
+            <button type="button" class="faq-trigger" onclick="toggleFaq(this)">
+              What is free vs Pro after I download the APK?
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-body">
+              All downloaded users get the full block &amp; Naira BOQ calculator for free, plus 3 AI chats/day and up to 2 saved projects. Upgrading to Pro (&#8358;500/wk, &#8358;1,500/mo, or &#8358;15,000/yr) unlocks unlimited AI chats, 2D Drawing-to-3D Sync, Live Voice AI, and unlimited saved projects.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" onclick="toggleFaq(this)">
+              How do I subscribe and get verified?
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-body">
+              Inside the app go to <strong>Settings &rarr; Upgrade to Block Master Pro</strong>, pick Weekly (&#8358;500), Monthly (&#8358;1,500), or Yearly (&#8358;15,000), make an easy transfer from any bank or mobile wallet using the encrypted account shown inside the signed-in app, then enter your bank name, sender name, and transaction reference. Once confirmed, your Pro plan activates automatically.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" onclick="toggleFaq(this)">
+              How do I install the Android APK after tapping Download?
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-body">
+              Tapping Download Android APK downloads <code>BlockMaster.apk</code> straight to your Android device. Open the downloaded file, allow Install from Unknown Sources if prompted, and tap Install.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="contact-band">
+      <div class="container contact-grid">
+        <div class="contact-card">
+          <h3>Created by AJO Studio</h3>
+          <p style="margin-top:8px;">
+            Built by <strong>AJO Studio</strong> (Civil &amp; Construction Engineering, LASUSTECH) to give builders accurate block counts, Naira BOQs, and AI plan tools anywhere on site.
+          </p>
+        </div>
+
+        <div class="contact-card">
+          <h3>Contact &amp; Support</h3>
+          <div class="contact-links">
+            <a class="contact-link-pill" href="mailto:blockmaster3dbyajo@gmail.com?subject=Block%20Master%20Support">
+              <span>blockmaster3dbyajo@gmail.com</span>
+              <span style="color:var(--blue-400);">Email &rarr;</span>
+            </a>
+            <a class="contact-link-pill" href="https://wa.me/?text=Hello%20AJO%2C%20I%20would%20like%20help%20with%20Block%20Master%20APK%20and%20Pro%20Subscription." target="_blank" rel="noopener noreferrer">
+              <span>WhatsApp Support &amp; Subscription Help</span>
+              <span style="color:var(--emerald-400);">Chat &rarr;</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-social-bar">
+        <span class="footer-social-title">Connect with Block Master by AJO</span>
+        <div class="footer-social-icons" role="group" aria-label="Social media profiles">
+          <button type="button" class="social-icon-btn" onclick="handleSocialClick('x', this)" aria-label="Block Master on X (Twitter)" title="X (Twitter)">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2H21.5l-7.11 8.126L22.75 22h-6.544l-5.124-6.7L5.22 22H1.96l7.606-8.693L1.5 2h6.71l4.632 6.122L18.244 2Zm-1.142 18h1.804L7.232 3.896H5.296L17.102 20Z"/></svg>
+          </button>
+          <button type="button" class="social-icon-btn" onclick="handleSocialClick('instagram', this)" aria-label="Block Master on Instagram" title="Instagram">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+          </button>
+          <button type="button" class="social-icon-btn" onclick="handleSocialClick('linkedin', this)" aria-label="Block Master on LinkedIn" title="LinkedIn">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>
+          </button>
+          <button type="button" class="social-icon-btn" onclick="handleSocialClick('facebook', this)" aria-label="Block Master on Facebook" title="Facebook">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+          </button>
+          <button type="button" class="social-icon-btn" onclick="handleSocialClick('youtube', this)" aria-label="Block Master on YouTube" title="YouTube">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/></svg>
+          </button>
+          <button type="button" class="social-icon-btn" onclick="handleSocialClick('tiktok', this)" aria-label="Block Master on TikTok" title="TikTok">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="footer-inner">
+        <div>&copy; <span id="yearNow">2026</span> <strong>AJO Studio</strong> &bull; Block Master. Support: blockmaster3dbyajo@gmail.com</div>
+        <div class="footer-legal">
+          <button type="button" onclick="openLegalModal('privacy')">Privacy Policy</button>
+          <button type="button" onclick="openLegalModal('terms')">Terms</button>
+          <button type="button" onclick="openLegalModal('disclaimer')">Engineering Disclaimer</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Universal Device-Aware APK Download & Install Modal -->
+  <div class="modal-backdrop" id="apkInstallModal" role="dialog" aria-modal="true" aria-labelledby="apkModalTitle" onclick="if(event.target===this) closeApkModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="apkModalTitle" style="font-size:20px;">Downloading Block Master APK...</h3>
+        <button type="button" class="modal-close" onclick="closeApkModal()" aria-label="Close download guide">&times;</button>
+      </div>
+      <div class="modal-content">
+        <p id="apkModalStatusMsg">Preparing <strong>BlockMaster.apk</strong>...</p>
+        <div class="install-steps" id="apkModalSteps"></div>
+        <div id="apkModalActions" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legal & Easy Transfer Subscription Modal -->
+  <div class="modal-backdrop" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle" onclick="if(event.target===this) closeLegalModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="legalModalTitle" style="font-size:20px;">Information</h3>
+        <button type="button" class="modal-close" onclick="closeLegalModal()" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-content" id="legalModalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-pill" id="toastPill">Copied!</div>
+
+  <script>
+    // 1. APK FILE PATH (already paired in the same web_server folder as this page):
+    const APK_DOWNLOAD_URL = "./app-debug.apk";
+
+    // 2. SOCIAL MEDIA LINKS (leave empty "" until your official accounts are ready):
+    const SOCIAL_LINKS = {
+      x: "",
+      instagram: "",
+      linkedin: "",
+      facebook: "",
+      youtube: "",
+      tiktok: ""
+    };
+
+    const FIREBASE_PROJECT_ID = "block-60f36";
+    const FIRESTORE_DB_ID = "ai-studio-android-blockmas-b5a6aa20-c56e-4fba-a695-fbdad94e422b";
+    const FIREBASE_WEB_API_KEY = "AIzaSyBxH-y_Qaqfy8GLB9AW72ObsHFr6cj1EcY";
+    const SUPPORT_EMAIL = "blockmaster3dbyajo@gmail.com";
+
+    const PRO_PLANS = {
+      weekly: { label: "Weekly Pro", priceText: "₦500", period: "/ week (7 days)", tagline: "Great for quick 7-day site takeoff sprints." },
+      monthly: { label: "Monthly Pro", priceText: "₦1,500", period: "/ month (30 days)", tagline: "Popular plan for active site engineers & contractors." },
+      yearly: { label: "Yearly Pro", priceText: "₦15,000", period: "/ year (365 days)", tagline: "Save ₦3,000/year — uninterrupted Pro access all year." }
+    };
+
+    let selectedBillingPlan = "monthly";
+    let selectedContactType = "whatsapp";
+    let demoWallLength = 10;
+
+    document.getElementById("yearNow").textContent = new Date().getFullYear();
+
+    function showToast(message) {
+      const toast = document.getElementById("toastPill");
+      toast.textContent = message;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function detectDeviceType() {
+      const ua = navigator.userAgent || "";
+      const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(ua);
+      if (isIos) return "ios";
+      if (isAndroid) return "android";
+      return "desktop";
+    }
+
+    function triggerDownloadFromUrl(url, filename) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename || "BlockMaster.apk";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    async function resolveHostedApkUrl() {
+      const isHttp = window.location.protocol.startsWith("http");
+      if (isHttp && /^https?:\/\//i.test(APK_DOWNLOAD_URL) && !APK_DOWNLOAD_URL.startsWith(window.location.origin)) {
+        return { ok: true, mode: "external", url: APK_DOWNLOAD_URL };
+      }
+
+      const candidates = Array.from(new Set([
+        APK_DOWNLOAD_URL,
+        "./app-debug.apk",
+        "/app-debug.apk",
+        "./BlockMaster.apk",
+        "/BlockMaster.apk"
+      ]));
+
+      if (!isHttp) {
+        // Offline file:// or content:// preview: try fetch -> Blob safely so Chrome NEVER hits ERR_FILE_NOT_FOUND
+        for (const candidate of candidates) {
+          if (candidate.startsWith("/") && !candidate.startsWith("./")) continue;
+          try {
+            const res = await fetch(candidate);
+            if (res.ok) {
+              const blob = await res.blob();
+              if (blob && blob.size > 1024 && !(blob.type || "").includes("text/html")) {
+                const blobUrl = URL.createObjectURL(blob);
+                return { ok: true, mode: "blob", url: blobUrl };
+              }
+            }
+          } catch (_) {
+            // Browser sandbox blocks reading sibling files on content:// or file://
+          }
+        }
+        return { ok: false, mode: "offline_blocked", url: "" };
+      }
+
+      for (const candidate of candidates) {
+        try {
+          const res = await fetch(candidate, { method: "HEAD" });
+          const contentType = (res.headers.get("content-type") || "").toLowerCase();
+          if (res.ok && !contentType.includes("text/html")) {
+            return { ok: true, mode: "http", url: candidate };
+          }
+        } catch (_) {
+          // Ignore and check next candidate
+        }
+      }
+      return { ok: false, mode: "not_found", url: "" };
+    }
+
+    async function handleApkDownload(event) {
+      if (event) event.preventDefault();
+      const device = detectDeviceType();
+      const titleEl = document.getElementById("apkModalTitle");
+      const msgEl = document.getElementById("apkModalStatusMsg");
+      const stepsEl = document.getElementById("apkModalSteps");
+      const actionsEl = document.getElementById("apkModalActions");
+
+      if (device === "ios") {
+        titleEl.textContent = "Using an iPhone / iPad";
+        msgEl.innerHTML = "Android <code>.apk</code> installer files only run on Android devices — open this page on an Android phone to install <strong>BlockMaster.apk</strong> right away.";
+        stepsEl.innerHTML = `
+          <ol>
+            <li>Copy or share this link to an Android device and tap <strong>Download Android APK</strong>.</li>
+            <li>Join the <strong>Updates Waitlist</strong> below to get notified of future releases.</li>
+          </ol>
+        `;
+        actionsEl.innerHTML = `
+          <button type="button" onclick="copyTextToClipboard(window.location.href.split('#')[0], 'Link copied!')" class="btn btn-blue" style="flex:1;">Copy Link for Android</button>
+          <a href="#waitlist" onclick="closeApkModal()" class="btn btn-white" style="flex:1;">Join Waitlist</a>
+        `;
+        document.getElementById("apkInstallModal").classList.add("open");
+        return;
+      }
+
+      titleEl.textContent = "Checking APK Download...";
+      msgEl.innerHTML = "Preparing <strong>BlockMaster.apk</strong>...";
+      stepsEl.innerHTML = "";
+      actionsEl.innerHTML = "";
+      document.getElementById("apkInstallModal").classList.add("open");
+
+      const resolved = await resolveHostedApkUrl();
+
+      if (!resolved.ok) {
+        if (resolved.mode === "offline_blocked") {
+          titleEl.textContent = "Install Block Master on Android";
+          msgEl.innerHTML = "You opened this landing page as an offline file saved on your device, so your browser blocks it from pulling the <code>.apk</code> file automatically.";
+          stepsEl.innerHTML = `
+            <ol>
+              <li>Open your phone&apos;s <strong>Files</strong> or <strong>Downloads</strong> app and tap the saved <strong>Block Master APK</strong> file directly to install right away.</li>
+              <li>When this <code>web_server</code> folder is opened via a web link, tapping Download downloads the APK directly with no errors.</li>
+            </ol>
+          `;
+        } else {
+          titleEl.textContent = "APK File Not Found on Server";
+          msgEl.innerHTML = "The server hosting this page does not currently have <code>app-debug.apk</code> beside <code>index.html</code>.";
+          stepsEl.innerHTML = `
+            <ol>
+              <li>Ensure both <code>index.html</code> and <code>app-debug.apk</code> from the <code>web_server/</code> folder are uploaded together.</li>
+              <li>Or contact support at <a href="mailto:${SUPPORT_EMAIL}" style="color:#2563EB;font-weight:700;">${SUPPORT_EMAIL}</a> for the direct installer link.</li>
+            </ol>
+          `;
+        }
+        actionsEl.innerHTML = `
+          <button type="button" class="btn btn-blue" style="flex:1;" onclick="closeApkModal()">Got It</button>
+          <a href="#waitlist" onclick="closeApkModal()" class="btn btn-white" style="flex:1;">Join Updates Waitlist</a>
+        `;
+        return;
+      }
+
+      triggerDownloadFromUrl(resolved.url, "BlockMaster.apk");
+      if (resolved.mode === "blob") {
+        setTimeout(() => URL.revokeObjectURL(resolved.url), 60000);
+      }
+
+      if (device === "desktop") {
+        titleEl.textContent = "Downloading BlockMaster.apk";
+        msgEl.innerHTML = "<strong>BlockMaster.apk</strong> is downloading to your computer now. To install on your Android phone:";
+        stepsEl.innerHTML = `
+          <ol>
+            <li>Send the downloaded <code>BlockMaster.apk</code> file to your Android phone via <strong>WhatsApp, Telegram, Email, or USB</strong>.</li>
+            <li>Open the file on your phone, allow <strong>Install from Unknown Sources</strong> once, and tap <strong>Install</strong>.</li>
+            <li>On Windows/Mac, you can also open it inside an Android emulator (e.g. BlueStacks or Android Studio).</li>
+          </ol>
+        `;
+        actionsEl.innerHTML = `
+          <button type="button" class="btn btn-blue" style="flex:1;" onclick="handleApkDownload(event)">Download Again</button>
+          <button type="button" class="btn btn-white" style="flex:1;" onclick="closeApkModal()">Done</button>
+        `;
+      } else {
+        titleEl.textContent = "Downloading Block Master APK...";
+        msgEl.innerHTML = "Your download of <strong>BlockMaster.apk</strong> has started. Follow these 3 quick steps when finished:";
+        stepsEl.innerHTML = `
+          <ol>
+            <li>Tap <strong>BlockMaster.apk</strong> in your Android Downloads notification bar.</li>
+            <li>Tap <strong>Settings &rarr; Allow from this source</strong> if Android asks once.</li>
+            <li>Tap <strong>Install</strong>, sign in with Google, and start calculating.</li>
+          </ol>
+        `;
+        actionsEl.innerHTML = `
+          <button type="button" class="btn btn-blue" style="flex:1;" onclick="handleApkDownload(event)">Download Again</button>
+          <a href="./app-debug.apk" download="BlockMaster.apk" class="btn btn-white" style="flex:1;">Direct APK Link</a>
+        `;
+      }
+    }
+
+    function handleSocialClick(platform, _btn) {
+      const rawUrl = (SOCIAL_LINKS[platform] || "").trim();
+      if (/^https?:\/\/[^\s]+$/i.test(rawUrl)) {
+        window.open(rawUrl, "_blank", "noopener,noreferrer");
+      } else {
+        showToast("Social account coming soon — stay tuned for Block Master by AJO!");
+      }
+    }
+
+    function closeApkModal() {
+      document.getElementById("apkInstallModal").classList.remove("open");
+    }
+
+    /* Subscription Plan Cycle Switcher & Easy Bank Transfer Modal */
+    function selectBillingPlan(planKey, btn) {
+      selectedBillingPlan = planKey;
+      document.querySelectorAll(".cycle-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const plan = PRO_PLANS[planKey];
+      document.getElementById("proPriceDisplay").textContent = plan.priceText;
+      document.getElementById("proPeriodDisplay").textContent = plan.period;
+      document.getElementById("proTagline").textContent = plan.tagline;
+      document.getElementById("subscribeProBtn").textContent = `Subscribe to Pro (${plan.priceText})`;
+    }
+
+    function copyTextToClipboard(val, feedback) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(val).catch(() => {});
+      }
+      showToast(feedback);
+    }
+
+    function openSubscriptionModal() {
+      const plan = PRO_PLANS[selectedBillingPlan];
+      const subject = encodeURIComponent(`Pro Subscription Proof — Block Master ${plan.label} (${plan.priceText})`);
+      const body = encodeURIComponent(`Hello AJO,\n\nI just sent ${plan.priceText} for Block Master ${plan.label}.\nMy Google sign-in email is: \nBank / Wallet I sent from: \nSender Account Name: \nTransaction Reference / Session ID: `);
+      document.getElementById("legalModalTitle").textContent = `Subscribe to Pro — ${plan.label} (${plan.priceText})`;
+      document.getElementById("legalModalBody").innerHTML = `
+        <p><strong>Easy Transfer From Any Bank or Mobile Wallet:</strong></p>
+        <div class="transfer-box">
+          <div><strong>Encrypted Receiving Account:</strong> To protect privacy and prevent tampering, receiving bank details are <strong>AES-256 encrypted</strong> and revealed only after you sign in with Google inside the Android app under <strong>Settings &rarr; Upgrade to Block Master Pro</strong>.</div>
+          <div style="margin-top:6px;"><strong>Supported Senders:</strong> Transfer easily from any Nigerian bank or mobile wallet app once signed in.</div>
+        </div>
+        <p><strong>Verify &amp; Unlock Pro:</strong> Submit your Bank Used, Sender Name, and Transfer Reference / Session ID inside the app (or tap below). Verified subscribers unlock <strong>Pro features only</strong> (never admin access).</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+          <a href="mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}" class="btn btn-blue" style="flex:1;">Email Proof (${SUPPORT_EMAIL})</a>
+          <a href="https://wa.me/?text=${body}" target="_blank" rel="noopener noreferrer" class="btn btn-white" style="flex:1;">Send on WhatsApp</a>
+        </div>
+      `;
+      document.getElementById("legalModal").classList.add("open");
+    }
+
+    /* Interactive Demo Card */
+    function computeWallMetrics(lengthM) {
+      const grossArea = lengthM * 3.0;
+      const netArea = Math.max(1, grossArea - (0.9 * 2.1 + 1.2 * 1.2));
+      const blocks = Math.ceil(netArea * 10 * 1.1);
+      const boqBlocksCost = blocks * 750;
+      const wastageCost = Math.round(boqBlocksCost * 0.1);
+      const logistics = 25000;
+      return {
+        lengthStr: lengthM.toFixed(1),
+        netAreaStr: netArea.toFixed(2),
+        blocks,
+        boqBlocksCost,
+        wastageCost,
+        logistics,
+        grandTotal: boqBlocksCost + logistics + wastageCost
+      };
+    }
+
+    function formatNaira(amount) {
+      return "&#8358;" + Number(amount).toLocaleString("en-NG");
+    }
+
+    function renderDemoScreen(stepIndex) {
+      const m = computeWallMetrics(demoWallLength);
+      if (stepIndex === 0) {
+        return `
+          <div class="wall-blueprint">
+            <div style="display:flex;justify-content:space-between;font-size:12px;">
+              <strong style="color:#fff;">External Wall &bull; 9&quot; (225mm)</strong>
+              <span style="color:#60A5FA;font-weight:700;">${m.lengthStr}m &times; 3.0m</span>
+            </div>
+            <div class="wall-grid" aria-hidden="true">
+              <div class="block-cell"></div><div class="block-cell"></div><div class="block-cell"></div><div class="block-cell"></div>
+              <div class="block-cell"></div><div class="block-cell"></div><div class="block-cell"></div><div class="block-cell"></div>
+              <div class="block-cell"></div><div class="block-cell opening"></div><div class="block-cell opening"></div><div class="block-cell"></div>
+              <div class="block-cell"></div><div class="block-cell opening"></div><div class="block-cell"></div><div class="block-cell"></div>
+            </div>
+            <div style="margin-top:8px;font-size:11px;color:#CBD5E1;">Deducted: 1 Door + 1 Window (+10% wastage)</div>
+          </div>
+          <div class="mini-slider-box">
+            <span>Wall Length: <strong style="color:#fff;">${m.lengthStr}m</strong></span>
+            <input type="range" min="5" max="25" step="0.5" value="${demoWallLength}" aria-label="Wall length slider" oninput="updateDemoWallLength(this.value)" />
+          </div>
+          <div class="metric-row">
+            <div class="metric-box"><div class="metric-label">Net Wall Area</div><div class="metric-value">${m.netAreaStr} m&sup2;</div></div>
+            <div class="metric-box"><div class="metric-label">Blocks Needed</div><div class="metric-value blue">${m.blocks}</div></div>
+          </div>
+        `;
+      }
+      if (stepIndex === 1) {
+        return `
+          <div class="wall-blueprint">
+            <div style="font-size:12.5px;font-weight:700;color:#fff;margin-bottom:8px;">Instant Naira BOQ</div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#CBD5E1;margin-bottom:5px;">
+              <span>${m.blocks} &times; 9&quot; Blocks (@ &#8358;750)</span><strong style="color:#fff;">${formatNaira(m.boqBlocksCost)}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#CBD5E1;margin-bottom:5px;">
+              <span>Delivery &amp; Wastage Allowance</span><strong style="color:#fff;">${formatNaira(m.logistics + m.wastageCost)}</strong>
+            </div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-box"><div class="metric-label">Estimated Total</div><div class="metric-value blue">${formatNaira(m.grandTotal)}</div></div>
+            <div class="metric-box"><div class="metric-label">Export Format</div><div class="metric-value" style="font-size:14px;">WhatsApp / PDF</div></div>
+          </div>
+        `;
+      }
+      return `
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="ai-bubble-user">Convert my attached 2-bedroom plan to 3D and estimate cement bags.</div>
+          <div class="ai-bubble-bot">
+            <strong style="color:#fff;">BlockMaster AI:</strong> Detected 7 walls, 4 doors &amp; 5 windows. Synced to 3D View with ~22 bags of 50kg cement (1:6 mortar).
+          </div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Free: 3 AI/day &bull; Pro: Unlimited</div>
+          <div class="metric-value blue" style="font-size:14px;">2D-to-3D Sync + Live Voice</div>
+        </div>
+      `;
+    }
+
+    function updateDemoWallLength(val) {
+      demoWallLength = parseFloat(val) || 10;
+      document.getElementById("demo-screen").innerHTML = renderDemoScreen(0);
+    }
+
+    function setDemoStep(idx) {
+      document.querySelectorAll(".demo-tab").forEach((b, i) => b.classList.toggle("active", i === idx));
+      document.getElementById("demo-screen").innerHTML = renderDemoScreen(idx);
+    }
+
+    /* Legal Modal */
+    const LEGAL_DOCS = {
+      privacy: {
+        title: "Privacy Policy — Block Master (AJO)",
+        html: `
+          <p><strong>1. Account &amp; Waitlist Data:</strong> We only store your sign-in info, saved projects, transfer verification submissions, and waitlist details you submit.</p>
+          <p><strong>2. Drawings &amp; AI Chats:</strong> Architectural photos and voice prompts are processed solely to return block calculations and 3D layouts.</p>
+          <p><strong>3. Contact:</strong> Email <a href="mailto:${SUPPORT_EMAIL}" style="color:#2563EB;font-weight:700;">${SUPPORT_EMAIL}</a> for support or deletion requests.</p>
+        `
+      },
+      terms: {
+        title: "Terms of Service — Block Master (AJO)",
+        html: `
+          <p><strong>1. Free &amp; Pro Subscriptions:</strong> Core block calculation is free. Free users receive 3 daily AI requests and up to 2 saved projects. Weekly (&#8358;500), Monthly (&#8358;1,500), and Yearly (&#8358;15,000) Pro subscriptions verified via easy bank transfer unlock unlimited AI, Live Voice, 2D-to-3D sync, and unlimited saved projects.</p>
+          <p><strong>2. Fair Use:</strong> Users agree not to abuse APIs or bypass authentication/quota rules.</p>
+        `
+      },
+      disclaimer: {
+        title: "Engineering & BOQ Disclaimer",
+        html: `
+          <p>Block Master provides estimation aids based on standard masonry formulas and AI plan interpretation. Always confirm site dimensions, reinforcement, and live vendor pricing with a registered Civil/Structural Engineer or Quantity Surveyor before construction.</p>
+        `
+      }
+    };
+
+    function openLegalModal(key) {
+      const doc = LEGAL_DOCS[key] || LEGAL_DOCS.disclaimer;
+      document.getElementById("legalModalTitle").innerHTML = doc.title;
+      document.getElementById("legalModalBody").innerHTML = doc.html;
+      document.getElementById("legalModal").classList.add("open");
+    }
+
+    function closeLegalModal() {
+      document.getElementById("legalModal").classList.remove("open");
+    }
+
+    /* Waitlist Form Logic */
+    function setContactType(type) {
+      selectedContactType = type;
+      const input = document.getElementById("contact");
+      const label = document.getElementById("contactLabel");
+      document.getElementById("toggle-whatsapp").classList.toggle("active", type === "whatsapp");
+      document.getElementById("toggle-email").classList.toggle("active", type === "email");
+      label.textContent = type === "whatsapp" ? "WhatsApp Number" : "Email Address";
+      input.type = type === "whatsapp" ? "tel" : "email";
+      input.placeholder = type === "whatsapp" ? "e.g. +234 803 123 4567" : "e.g. engineer@company.com";
+      input.value = "";
+    }
+
+    function showStatus(type, html) {
+      const box = document.getElementById("formStatus");
+      box.className = type ? "form-status " + type : "form-status";
+      box.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function buildShareButtonsMarkup() {
+      const hasHttp = window.location.protocol.startsWith("http");
+      const url = hasHttp ? window.location.href.split("#")[0] : "";
+      const msg = "Try Block Master by AJO — 3D block calculator, BOQ pricing, and AI plan scanner:";
+      const encText = encodeURIComponent(url ? `${msg} ${url}` : msg);
+      return `
+        <a class="share-btn" href="https://wa.me/?text=${encText}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+        <button type="button" class="share-btn" onclick="copyTextToClipboard(window.location.href.split('#')[0], 'Link copied!')">Copy Link</button>
+      `;
+    }
+
+    async function submitWaitlist(event) {
+      event.preventDefault();
+      const fullName = document.getElementById("fullName").value.trim();
+      const contact = document.getElementById("contact").value.trim();
+      const role = document.getElementById("role").value.trim();
+      const submitBtn = document.getElementById("submitBtn");
+
+      if (fullName.length < 2) {
+        showStatus("error", "Please enter your full name.");
+        return;
+      }
+
+      const effectiveType = contact.includes("@") ? "email" : selectedContactType;
+      if (effectiveType === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
+        showStatus("error", "Please enter a valid email address.");
+        return;
+      }
+      if (effectiveType === "whatsapp" && contact.replace(/\D/g, "").length < 7) {
+        showStatus("error", "Please enter a valid WhatsApp phone number.");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Saving...";
+      showStatus("", "");
+
+      const entryId = "wl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+      const docPath = `projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents/waitlist/${entryId}`;
+      const commitUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents:commit?key=${FIREBASE_WEB_API_KEY}`;
+
+      try {
+        const res = await fetch(commitUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            writes: [{
+              update: {
+                name: docPath,
+                fields: {
+                  fullName: { stringValue: fullName },
+                  contact: { stringValue: contact },
+                  contactType: { stringValue: effectiveType },
+                  role: { stringValue: role },
+                  source: { stringValue: "landing_page" }
+                }
+              },
+              currentDocument: { exists: false },
+              updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }]
+            }]
+          })
+        });
+
+        if (!res.ok) throw new Error("Unable to save right now. Please try again.");
+        document.getElementById("waitlist-form").reset();
+        showStatus("success", `<strong>You&apos;re on the list, ${escapeHtml(fullName)}!</strong> You can also <button type="button" onclick="handleApkDownload(event)" style="background:none;border:none;padding:0;color:#1D4ED8;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;">download the APK now</button>.`);
+      } catch (err) {
+        showStatus("error", escapeHtml(err.message || "Network error."));
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Join Updates Waitlist";
+      }
+    }
+
+    function toggleFaq(btn) {
+      btn.closest(".faq-item").classList.toggle("open");
+    }
+
+    function closeMobileMenu() {
+      document.getElementById("mobileDrawer").classList.remove("open");
+      document.getElementById("mobileMenuBtn").setAttribute("aria-expanded", "false");
+    }
+
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+      const drawer = document.getElementById("mobileDrawer");
+      const open = drawer.classList.toggle("open");
+      document.getElementById("mobileMenuBtn").setAttribute("aria-expanded", open ? "true" : "false");
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeLegalModal();
+        closeApkModal();
+      }
+    });
+
+    function initReveal() {
+      const els = document.querySelectorAll("[data-reveal]");
+      if ("IntersectionObserver" in window) {
+        const obs = new IntersectionObserver((entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add("revealed");
+              obs.unobserve(e.target);
+            }
+          });
+        }, { threshold: 0.12 });
+        els.forEach((el) => obs.observe(el));
+      } else {
+        els.forEach((el) => el.classList.add("revealed"));
+      }
+    }
+
+    document.getElementById("waitlist-form").addEventListener("submit", submitWaitlist);
+    document.getElementById("globalShareButtons").innerHTML = buildShareButtonsMarkup();
+    setDemoStep(0);
+    initReveal();
+  </script>
+</body>
+</html>

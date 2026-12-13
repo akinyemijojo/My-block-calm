@@ -69,10 +69,26 @@ import com.example.ui.viewmodel.AiChatViewModel
 import com.example.ui.viewmodel.AuthViewModel
 import com.example.ui.viewmodel.BlockViewModel
 import com.example.ui.viewmodel.SubscriptionViewModel
+import com.example.utils.ExportedDocumentResult
+import com.example.utils.ReportProjectEntry
+import com.example.utils.buildEmailSubject
+import com.example.utils.buildNeatShareableReport
 import com.example.utils.configureAppCheck
+import com.example.utils.exportReportToPdf
+import com.example.utils.exportReportToWord
+import com.example.utils.openFileUri
 import com.example.utils.safeToDoubleOrNull
+import com.example.utils.shareFileUri
+import com.example.utils.shareTextReport
+import com.example.utils.shareToEmailReport
+import com.example.utils.shareToInstagramReport
+import com.example.utils.shareToWhatsAppReport
+import com.example.utils.shareToXReport
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.*
@@ -339,7 +355,7 @@ fun MainAppLayout(
                     },
                     label = { Text("Dashboard", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.Black,
+                        selectedIconColor = Color.White,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
                         indicatorColor = MaterialTheme.colorScheme.primary
                     ),
@@ -419,11 +435,12 @@ fun MainAppLayout(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                // Animated screen transition
+                // Snappy screen transition
                 AnimatedContent(
                     targetState = currentTab,
                     transitionSpec = {
-                        fadeIn(animationSpec = spring()) togetherWith fadeOut(animationSpec = spring())
+                        fadeIn(animationSpec = tween(durationMillis = 160)) togetherWith
+                            fadeOut(animationSpec = tween(durationMillis = 120))
                     },
                     label = "TabTransitions"
                 ) { targetTab ->
@@ -771,7 +788,7 @@ fun DashboardScreen(
         ) {
             PresetCard(width = "9 inch", mm = "225mm size", desc = "Main load bearing", modifier = Modifier.weight(1f))
             PresetCard(width = "6 inch", mm = "150mm size", desc = "Partitioning wall", modifier = Modifier.weight(1f))
-            PresetCard(width = "4 inch", mm = "100mm size", desc = "Hurd / Light wall", modifier = Modifier.weight(1f))
+            PresetCard(width = "4 inch", mm = "100mm size", desc = "Partition light wall", modifier = Modifier.weight(1f))
         }
 
         // History list & project tracker
@@ -783,7 +800,7 @@ fun DashboardScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "HISTORIAL SAVED ESTIMATIONS",
+                text = "SAVED ESTIMATIONS",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -839,12 +856,16 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = onStartCalculation,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White
+                        )
                     ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = Color.Black)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Create Estimate Now", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null, tint = Color.White)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Create Estimate Now", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1298,7 +1319,7 @@ fun CalculatorScreen(
                                             text = "${idx + 1}",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.Black
+                                            color = Color.White
                                         )
                                     }
                                 }
@@ -1605,18 +1626,21 @@ fun CalculatorScreen(
                 .fillMaxWidth()
                 .height(52.dp)
                 .testTag("save_project_button"),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.White
+            )
         ) {
             Icon(
                 imageVector = Icons.Default.Save,
                 contentDescription = null,
-                tint = Color.Black,
+                tint = Color.White,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "SAVE CALCULATION TO PROJECTS",
-                color = Color.Black,
+                color = Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp
             )
@@ -1635,10 +1659,10 @@ fun BlockTypeSelectBtn(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (selected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant
+            contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
         ),
         shape = RoundedCornerShape(8.dp),
-        modifier = modifier.height(44.dp),
+        modifier = modifier.heightIn(min = 48.dp),
         border = if (!selected) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)) else null
     ) {
         Text(
@@ -1820,11 +1844,14 @@ fun EstimationScreen(
                 .fillMaxWidth()
                 .height(52.dp)
                 .testTag("save_estimation_finish"),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.White
+            )
         ) {
-            Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = Color.Black)
+            Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = Color.White)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("SAVE ESTIMATION & ARCHIVE PROJECT", color = Color.Black, fontWeight = FontWeight.Bold)
+            Text("SAVE ESTIMATION & ARCHIVE PROJECT", color = Color.White, fontWeight = FontWeight.Bold)
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -1905,25 +1932,28 @@ fun ShareScreen(
     currency: String
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val selectedIds by viewModel.selectedShares.collectAsStateWithLifecycle()
 
-    // Aggregate values for all currently selected projects to export as combined report
-    val selectedProjects = allProjects.filter { selectedIds.contains(it.id) }
-    
-    var totalBlocksCombined = 0
-    var totalCostCombined = 0.0
-    var totalNetAreaCombined = 0.0
-    var totalCementBags = 0
-    var totalSandTons = 0.0
-
-    selectedProjects.forEach { proj ->
-        val metrics = viewModel.calculateProjectMetrics(proj)
-        totalBlocksCombined += metrics.finalBlockCount
-        totalCostCombined += metrics.totalBoqCost
-        totalNetAreaCombined += metrics.netWallAreaM2
-        totalCementBags += metrics.cementBagsCount
-        totalSandTons += metrics.sandTonnes
+    val selectedProjects = remember(allProjects, selectedIds) {
+        allProjects.filter { selectedIds.contains(it.id) }
     }
+    val reportEntries = remember(selectedProjects) {
+        selectedProjects.map { proj ->
+            ReportProjectEntry(proj, viewModel.calculateProjectMetrics(proj))
+        }
+    }
+
+    val totalBlocksCombined = reportEntries.sumOf { it.metrics.finalBlockCount }
+    val totalCostCombined = reportEntries.sumOf { it.metrics.totalBoqCost }
+    val totalNetAreaCombined = reportEntries.sumOf { it.metrics.netWallAreaM2 }
+    val totalCementBags = reportEntries.sumOf { it.metrics.cementBagsCount }
+    val totalSandTons = reportEntries.sumOf { it.metrics.sandTonnes }
+    val totalTransportCost = selectedProjects.sumOf { it.transportationCostNaira }
+
+    var isExportingPdf by remember { mutableStateOf(false) }
+    var isExportingWord by remember { mutableStateOf(false) }
+    var lastExportedDoc by remember(selectedIds) { mutableStateOf<ExportedDocumentResult?>(null) }
 
     Column(
         modifier = Modifier
@@ -1931,29 +1961,28 @@ fun ShareScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        // High Contrast Exporter card
+        // Header card
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Text(
-                    text = "COMBINED PROJECT MASONRY EXPORT",
+                    text = "SHARE & DOCUMENT EXPORT",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Choose which saved structures you want to aggregate. Generate a clean social media statement for WhatsApp details or Email quotes instantly.",
+                    text = "Select saved calculations to share cleanly on WhatsApp, Email, or X, or export a formatted PDF or Word (.docx) document.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Select All toggle
+                Spacer(modifier = Modifier.height(14.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1966,10 +1995,12 @@ fun ShareScreen(
                     )
                     TextButton(
                         onClick = { viewModel.selectAllForShare(allProjects.map { it.id }) },
-                        modifier = Modifier.testTag("select_all_share_toggle")
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("select_all_share_toggle")
                     ) {
                         Text(
-                            text = if (selectedIds.size == allProjects.size) "Deselect All" else "Select All",
+                            text = if (selectedIds.size == allProjects.size && allProjects.isNotEmpty()) "Deselect All" else "Select All",
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
@@ -1978,7 +2009,7 @@ fun ShareScreen(
             }
         }
 
-        // List of history checkable rows
+        // Selectable saved project list
         if (allProjects.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -2030,7 +2061,7 @@ fun ShareScreen(
                                     fontSize = 14.sp
                                 )
                                 Text(
-                                    text = "${project.wallLengthM}m × ${project.wallHeightM}m • ${project.blockWidthInches.toInt()}\" Blocks",
+                                    text = "${project.wallLengthM}m × ${project.wallHeightM}m • ${project.blockWidthInches.toInt()}\" Blocks • ${project.wallCount} wall(s)",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2041,10 +2072,9 @@ fun ShareScreen(
             }
         }
 
-        // Aggregate BOQ statement
-        if (selectedProjects.isNotEmpty()) {
+        if (reportEntries.isNotEmpty()) {
             Text(
-                text = "COMBINED REPORT SUMMARY STATEMENT",
+                text = "COMPLETE REPORT SUMMARY",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -2054,111 +2084,353 @@ fun ShareScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    .padding(bottom = 20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Aggregated Estimates Quote",
+                        text = "Aggregated Masonry & Cost Quote",
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleSmall
                     )
-                    Divider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                    
-                    SummaryLineMetric(label = "Aggregate Net Wall Area:", value = String.format("%.2f m²", totalNetAreaCombined))
-                    SummaryLineMetric(label = "Combined Hollow Blocks Qty:", value = "$totalBlocksCombined pcs")
-                    val totalTransportCost = selectedProjects.sumOf { it.transportationCostNaira }
-                    SummaryLineMetric(label = "Combined Logistics Fees:", value = formatCurrency(totalTransportCost, currency))
-                    
-                    Divider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+
+                    SummaryLineMetric(label = "Net Wall Surface Area:", value = String.format(Locale.US, "%.2f m²", totalNetAreaCombined))
+                    SummaryLineMetric(label = "Total Hollow Blocks:", value = "$totalBlocksCombined pcs")
+                    SummaryLineMetric(label = "Estimated Cement (1:6):", value = "$totalCementBags bag(s)")
+                    SummaryLineMetric(label = "Estimated Sharp Sand:", value = String.format(Locale.US, "%.2f tonnes", totalSandTons))
+                    SummaryLineMetric(label = "Logistics & Delivery:", value = formatCurrency(totalTransportCost, currency))
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.surfaceVariant)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "Combined Grand Total Invoice:", fontWeight = FontWeight.Black)
+                        Text(text = "Grand Total Estimate:", fontWeight = FontWeight.Black)
                         Text(
                             text = formatCurrency(totalCostCombined, currency),
                             fontWeight = FontWeight.Black,
+                            fontSize = 17.sp,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
             }
 
-            // Quick Social Shortcuts & Intent Exporters
+            val reportText = remember(reportEntries, currency) {
+                buildNeatShareableReport(reportEntries, currency)
+            }
+            val emailSubject = remember(reportEntries) {
+                buildEmailSubject(reportEntries)
+            }
+
+            // First 3 Primary Channels: WhatsApp, Email, X
             Text(
-                text = "QUICK SOCIAL EXPORT",
+                text = "QUICK SHARE (WHATSAPP • EMAIL • X)",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            val reportText = buildShareableTextReport(
-                selectedProjects,
-                totalBlocksCombined,
-                0,
-                0.0,
-                totalCostCombined,
-                currency
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { shareToWhatsAppReport(context, reportText) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_whatsapp_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF16A34A),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("WhatsApp", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                }
+
+                Button(
+                    onClick = { shareToEmailReport(context, emailSubject, reportText) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_email_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Email, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Email", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                }
+
+                Button(
+                    onClick = { shareToXReport(context, reportText) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_x_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF1E293B),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
+                ) {
+                    Text("X", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Post", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                }
+            }
+
+            // Document Export Section: PDF & Word (.docx)
+            Text(
+                text = "SAVE OR SHARE DOCUMENT (PDF / WORD)",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 8.dp)
             )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // WhatsApp button
                 Button(
-                    onClick = { shareToWhatsApp(context, reportText) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                    onClick = {
+                        if (isExportingPdf) return@Button
+                        isExportingPdf = true
+                        scope.launch {
+                            try {
+                                val res = withContext(Dispatchers.IO) {
+                                    exportReportToPdf(context, reportEntries, currency)
+                                }
+                                lastExportedDoc = res
+                                Toast.makeText(context, res.savedLocationMessage, Toast.LENGTH_LONG).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Could not save PDF: ${e.message}", Toast.LENGTH_SHORT).show()
+                            } finally {
+                                isExportingPdf = false
+                            }
+                        }
+                    },
+                    enabled = !isExportingPdf,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("save_pdf_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                 ) {
-                    Text("WhatsApp", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    if (isExportingPdf) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else {
+                        Icon(imageVector = Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(17.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save PDF", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
 
-                // Instagram button
-                Button(
-                    onClick = { shareToInstagram(context, reportText) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE1306C)),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                OutlinedButton(
+                    onClick = {
+                        if (isExportingPdf) return@OutlinedButton
+                        isExportingPdf = true
+                        scope.launch {
+                            try {
+                                val res = withContext(Dispatchers.IO) {
+                                    exportReportToPdf(context, reportEntries, currency)
+                                }
+                                lastExportedDoc = res
+                                shareFileUri(context, res.shareUri, res.mimeType, emailSubject)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Could not share PDF: ${e.message}", Toast.LENGTH_SHORT).show()
+                            } finally {
+                                isExportingPdf = false
+                            }
+                        }
+                    },
+                    enabled = !isExportingPdf,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_pdf_button"),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFFDC2626))
                 ) {
-                    Text("Instagram", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                }
-
-                // X (Twitter) Button
-                Button(
-                    onClick = { shareToX(context, reportText) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1DA1F2)),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-                ) {
-                    Text("X (Twitter)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFFDC2626))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Share PDF", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
 
-            // Export Statement Action
-            Button(
-                onClick = {
-                    shareTextIntent(context, reportText)
-                },
-                shape = RoundedCornerShape(10.dp),
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("share_summary_report"),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = Color.Black)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("SHARE REPORT TO OTHER CHANNELS", color = Color.Black, fontWeight = FontWeight.Bold)
+                Button(
+                    onClick = {
+                        if (isExportingWord) return@Button
+                        isExportingWord = true
+                        scope.launch {
+                            try {
+                                val res = withContext(Dispatchers.IO) {
+                                    exportReportToWord(context, reportEntries, currency)
+                                }
+                                lastExportedDoc = res
+                                Toast.makeText(context, res.savedLocationMessage, Toast.LENGTH_LONG).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Could not save Word file: ${e.message}", Toast.LENGTH_SHORT).show()
+                            } finally {
+                                isExportingWord = false
+                            }
+                        }
+                    },
+                    enabled = !isExportingWord,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("save_word_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF1D4ED8),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                ) {
+                    if (isExportingWord) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else {
+                        Icon(imageVector = Icons.Default.Description, contentDescription = null, modifier = Modifier.size(17.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save Word", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        if (isExportingWord) return@OutlinedButton
+                        isExportingWord = true
+                        scope.launch {
+                            try {
+                                val res = withContext(Dispatchers.IO) {
+                                    exportReportToWord(context, reportEntries, currency)
+                                }
+                                lastExportedDoc = res
+                                shareFileUri(context, res.shareUri, res.mimeType, emailSubject)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Could not share Word file: ${e.message}", Toast.LENGTH_SHORT).show()
+                            } finally {
+                                isExportingWord = false
+                            }
+                        }
+                    },
+                    enabled = !isExportingWord,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_word_button"),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFF1D4ED8))
+                ) {
+                    Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF1D4ED8))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Share Word", color = Color(0xFF1D4ED8), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
             }
+
+            lastExportedDoc?.let { exported ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF10B981).copy(alpha = 0.12f)),
+                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = exported.savedLocationMessage,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { openFileUri(context, exported.shareUri, exported.mimeType) }) {
+                                Text("Open", fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                            }
+                            TextButton(onClick = { shareToEmailReport(context, emailSubject, reportText, exported.shareUri, exported.mimeType) }) {
+                                Text("Email File", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { shareToInstagramReport(context, reportText) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_instagram_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFE1306C),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Instagram", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+
+                OutlinedButton(
+                    onClick = { shareTextReport(context, reportText) },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_summary_report"),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                ) {
+                    Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("More Channels", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -2175,154 +2447,6 @@ fun SummaryLineMetric(label: String, value: String) {
         Text(text = label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text = value, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
-}
-
-private fun buildShareableTextReport(
-    projects: List<BlockProject>,
-    totalBlocks: Int,
-    cementBags: Int,
-    sandTonnes: Double,
-    totalBoq: Double,
-    currencySymbol: String
-): String {
-    val totalLogistics = projects.sumOf { it.transportationCostNaira }
-    var totalNetArea = 0.0
-    val sb = java.lang.StringBuilder()
-    sb.append("🚧 *CIVIL & CONSTRUCTION SANDCRETE BLOCK ESTIMATES REPORT* 🚧\n")
-    sb.append("=========================================\n\n")
-    sb.append("*Selected Project Estimates Count:* ${projects.size}\n\n")
-    
-    projects.forEachIndexed { idx, p ->
-        val walls = p.getParsedWalls(p.wallCount)
-        val grossArea = walls.sumOf { it.length * it.height }
-        val openingsArea = walls.sumOf { w ->
-            (w.doorCount * p.doorHeightM * p.doorWidthM) + (w.windowCount * p.windowHeightM * p.windowWidthM)
-        }
-        val netArea = (grossArea - openingsArea).coerceAtLeast(0.0)
-        totalNetArea += netArea
-        val totalDoors = walls.sumOf { it.doorCount }
-        val totalWindows = walls.sumOf { it.windowCount }
-        val totalWallLength = walls.sumOf { it.length }
-        val avgHeight = if (walls.isNotEmpty()) walls.map { it.height }.average() else p.wallHeightM
-        val unitPrice = p.pricePerBlockNaira
-        val wastage = p.wastageFactorPercent
-        val logistics = p.transportationCostNaira
-        
-        sb.append("${idx + 1}. *${p.name.uppercase()}*\n")
-        sb.append("   • Walls: ${walls.size} wall(s) • Total Length: ${String.format(Locale.US, "%.1f", totalWallLength)}m × ${String.format(Locale.US, "%.1f", avgHeight)}m H\n")
-        sb.append("   • Net Wall Surface Area: ${String.format(Locale.US, "%.2f", netArea)} m²\n")
-        sb.append("   • Block Specification: ${String.format(Locale.US, "%.1f", p.blockWidthInches)}\" Sandcrete Hollow Block\n")
-        sb.append("   • Cost per Individual Block: ${formatCurrency(unitPrice, currencySymbol)}\n")
-        sb.append("   • Wastage Factor Buffer: ${wastage.toInt()}%\n")
-        sb.append("   • Logistics / Delivery Fee: ${formatCurrency(logistics, currencySymbol)}\n")
-        sb.append("   • Openings: $totalDoors Door(s) (${p.doorWidthM}m×${p.doorHeightM}m), $totalWindows Window(s)\n\n")
-    }
-
-    sb.append("-----------------------------------------\n")
-    sb.append("📊 *AGGREGATE MATERIALS & LOGISTICS QUOTE:*\n")
-    sb.append("-----------------------------------------\n")
-    sb.append("• *Total Net Wall Surface Area:* ${String.format(Locale.US, "%.2f", totalNetArea)} m²\n")
-    sb.append("• *Total Sandcrete Hollow Blocks:* $totalBlocks pcs\n")
-    sb.append("• *Total Logistics & Delivery Fees:* ${formatCurrency(totalLogistics, currencySymbol)}\n")
-    sb.append("-----------------------------------------\n")
-    sb.append("💰 *GRAND TOTAL ESTIMATE:* ${formatCurrency(totalBoq, currencySymbol)}\n")
-    sb.append("_(Formula: [Price/Block × Blocks] + Logistics + Wastage)_\n\n")
-    sb.append("_Generated instantly via Block Master Professional Mobile App_ 📱")
-    return sb.toString()
-}
-
-private fun shareToWhatsApp(context: Context, text: String) {
-    try {
-        val escapedText = java.net.URLEncoder.encode(text, "UTF-8")
-        val webUri = android.net.Uri.parse("https://api.whatsapp.com/send?text=$escapedText")
-        
-        // Try native package intent first
-        val waIntent = Intent(Intent.ACTION_VIEW).apply {
-            data = webUri
-            `package` = "com.whatsapp"
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            context.startActivity(waIntent)
-        } catch (e: Exception) {
-            // Try WhatsApp Business package
-            val waBusinessIntent = Intent(Intent.ACTION_VIEW).apply {
-                data = webUri
-                `package` = "com.whatsapp.w4b"
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            try {
-                context.startActivity(waBusinessIntent)
-            } catch (ex: Exception) {
-                // Try opening standard browser
-                val browserIntent = Intent(Intent.ACTION_VIEW, webUri).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(browserIntent)
-            }
-        }
-    } catch (e: Exception) {
-        shareTextIntent(context, text)
-    }
-}
-
-private fun shareToX(context: Context, text: String) {
-    try {
-        val escapedText = java.net.URLEncoder.encode(text, "UTF-8")
-        val webUri = android.net.Uri.parse("https://twitter.com/intent/tweet?text=$escapedText")
-        
-        val xIntent = Intent(Intent.ACTION_VIEW).apply {
-            data = webUri
-            `package` = "com.twitter.android"
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            context.startActivity(xIntent)
-        } catch (e: Exception) {
-            val browserIntent = Intent(Intent.ACTION_VIEW, webUri).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(browserIntent)
-        }
-    } catch (e: Exception) {
-        shareTextIntent(context, text)
-    }
-}
-
-private fun shareToInstagram(context: Context, text: String) {
-    try {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        val clip = android.content.ClipData.newPlainText("Masonry Report", text)
-        clipboard.setPrimaryClip(clip)
-        
-        Toast.makeText(context, "Masonry Quote copied! Opening Instagram...", Toast.LENGTH_SHORT).show()
-
-        val pm = context.packageManager
-        val igIntent = pm.getLaunchIntentForPackage("com.instagram.android") 
-            ?: pm.getLaunchIntentForPackage("com.instagram.lite")
-            
-        if (igIntent != null) {
-            igIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(igIntent)
-        } else {
-            Toast.makeText(context, "Instagram app not found. Opening standard share...", Toast.LENGTH_LONG).show()
-            shareTextIntent(context, text)
-        }
-    } catch (e: Exception) {
-        shareTextIntent(context, text)
-    }
-}
-
-private fun shareTextIntent(context: Context, text: String) {
-    val intent = Intent().apply {
-        action = Intent.ACTION_SEND
-        putExtra(Intent.EXTRA_TEXT, text)
-        type = "text/plain"
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    val chooser = Intent.createChooser(intent, "Share Masonry Quote Report")
-    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    context.startActivity(chooser)
 }
 
 // ==========================================
@@ -2773,9 +2897,9 @@ fun PremiumSettingsDialog(
                 ) {
                     // WhatsApp Share App
                     Button(
-                        onClick = { shareToWhatsApp(context, appShareText) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
+                        onClick = { shareToWhatsAppReport(context, appShareText) },
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                     ) {
@@ -2784,8 +2908,8 @@ fun PremiumSettingsDialog(
 
                     // Instagram Share App
                     Button(
-                        onClick = { shareToInstagram(context, appShareText) },
-                        modifier = Modifier.weight(1f),
+                        onClick = { shareToInstagramReport(context, appShareText) },
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE1306C)),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
@@ -2795,9 +2919,9 @@ fun PremiumSettingsDialog(
 
                     // X Twitter Share App
                     Button(
-                        onClick = { shareToX(context, appShareText) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1DA1F2)),
+                        onClick = { shareToXReport(context, appShareText) },
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                     ) {
@@ -2807,7 +2931,7 @@ fun PremiumSettingsDialog(
 
                 // Generic General Share System Button
                 OutlinedButton(
-                    onClick = { shareTextIntent(context, appShareText) },
+                    onClick = { shareTextReport(context, appShareText) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 6.dp),
@@ -2823,10 +2947,13 @@ fun PremiumSettingsDialog(
                 Button(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.White
+                    )
                 ) {
-                    Text(text = "CLOSE SETTINGS", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text(text = "CLOSE SETTINGS", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2904,10 +3031,13 @@ fun CivilHandbookDialog(onDismiss: () -> Unit) {
                 Button(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.White
+                    )
                 ) {
-                    Text("DONE READING", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("DONE READING", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -3085,18 +3215,21 @@ fun NotificationsCabinetDialog(
                     onClick = {
                         val currentVersion = "v2.1.2026 Pro"
                         if (latestVersionCode == currentVersion || latestVersionCode == "Checking...") {
-                            Toast.makeText(context, "Your app is fully up-to-date with LASUSTECH servers!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Your app is fully up-to-date with Block Master servers!", Toast.LENGTH_SHORT).show()
                         } else {
                             Toast.makeText(context, "New Update Available! Please pull $latestVersionCode from developer channel.", Toast.LENGTH_LONG).show()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.White
+                    )
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.Black)
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("CHECK FOR UPDATES", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    Text("CHECK FOR UPDATES", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -3399,10 +3532,13 @@ fun NotificationsCabinetDialog(
                 Button(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.White
+                    )
                 ) {
-                    Text(text = "CLOSE CABINET", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text(text = "CLOSE CABINET", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }

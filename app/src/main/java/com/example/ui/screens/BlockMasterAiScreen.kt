@@ -5,12 +5,20 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -39,6 +47,9 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -46,7 +57,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -74,8 +87,10 @@ import com.example.ui.viewmodel.AiConversationSummary
 import com.example.utils.getDebugAppCheckSecret
 import com.example.utils.resolveDebugAppCheckSecret
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -102,6 +117,15 @@ fun BlockMasterAiScreen(
     var attachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showLiveVoiceOverlay by remember { mutableStateOf(false) }
 
+    // WhatsApp-style Voice Note recording & playback state
+    var isRecordingVoiceNote by remember { mutableStateOf(false) }
+    var recordingElapsedSec by remember { mutableIntStateOf(0) }
+    var recordingFile by remember { mutableStateOf<File?>(null) }
+    var mediaRecorderRef by remember { mutableStateOf<MediaRecorder?>(null) }
+    var pendingMicAction by remember { mutableStateOf<String?>(null) } // "live" or "note"
+    var playingVoiceNoteId by remember { mutableStateOf<String?>(null) }
+    var voiceMediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
     val listState = rememberLazyListState()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
@@ -111,17 +135,170 @@ fun BlockMasterAiScreen(
     val focusManager = LocalFocusManager.current
     val textToolbar = LocalTextToolbar.current
 
+    fun stopVoicePlayback() {
+        try {
+            voiceMediaPlayer?.stop()
+            voiceMediaPlayer?.release()
+        } catch (_: Exception) {
+        }
+        voiceMediaPlayer = null
+        playingVoiceNoteId = null
+    }
+
+    fun toggleVoicePlayback(msgId: String, filePath: String) {
+        if (playingVoiceNoteId == msgId) {
+            stopVoicePlayback()
+            return
+        }
+        stopVoicePlayback()
+        try {
+            val player = MediaPlayer().apply {
+                setDataSource(filePath)
+                prepare()
+                setOnCompletionListener {
+                    playingVoiceNoteId = null
+                    try { it.release() } catch (_: Exception) {}
+                    if (voiceMediaPlayer === it) voiceMediaPlayer = null
+                }
+                start()
+            }
+            voiceMediaPlayer = player
+            playingVoiceNoteId = msgId
+        } catch (_: Exception) {
+            Toast.makeText(context, "Unable to play voice note.", Toast.LENGTH_SHORT).show()
+            stopVoicePlayback()
+        }
+    }
+
+    fun cancelVoiceNoteRecording() {
+        try {
+            mediaRecorderRef?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            mediaRecorderRef?.release()
+        } catch (_: Exception) {
+        }
+        mediaRecorderRef = null
+        isRecordingVoiceNote = false
+        recordingElapsedSec = 0
+        recordingFile?.delete()
+        recordingFile = null
+    }
+
+    fun beginVoiceNoteRecording() {
+        if (isRecordingVoiceNote) return
+        stopVoicePlayback()
+        textToolbar.hide()
+        focusManager.clearFocus(force = true)
+        try {
+            val dir = File(context.cacheDir, "voice_notes").apply { mkdirs() }
+            val outFile = File(dir, "vn_${System.currentTimeMillis()}.m4a")
+            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                MediaRecorder(context)
+            } else {
+                @Suppress("DEPRECATION")
+                MediaRecorder()
+            }
+            recorder.apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioSamplingRate(16_000)
+                setAudioEncodingBitRate(32_000)
+                setAudioChannels(1)
+                setOutputFile(outFile.absolutePath)
+                prepare()
+                start()
+            }
+            mediaRecorderRef = recorder
+            recordingFile = outFile
+            recordingElapsedSec = 0
+            isRecordingVoiceNote = true
+        } catch (e: Exception) {
+            mediaRecorderRef?.release()
+            mediaRecorderRef = null
+            isRecordingVoiceNote = false
+            Toast.makeText(
+                context,
+                e.localizedMessage ?: "Unable to access microphone for voice note.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    fun sendRecordedVoiceNote() {
+        if (!isRecordingVoiceNote) return
+        val file = recordingFile
+        val duration = recordingElapsedSec.coerceAtLeast(1)
+        try {
+            mediaRecorderRef?.stop()
+        } catch (_: Exception) {
+            // Short tap stop may throw RuntimeException if < ~200ms
+            cancelVoiceNoteRecording()
+            Toast.makeText(context, "Voice note too short — hold or speak a second longer.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            mediaRecorderRef?.release()
+        } catch (_: Exception) {
+        }
+        mediaRecorderRef = null
+        isRecordingVoiceNote = false
+        recordingElapsedSec = 0
+        recordingFile = null
+
+        if (file == null || !file.exists() || file.length() < 512L) {
+            file?.delete()
+            Toast.makeText(context, "No audio captured. Please try speaking again.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val imageToSend = attachedBitmap
+        attachedBitmap = null
+        coroutineScope.launch {
+            val bytes = withContext(Dispatchers.IO) { file.readBytes() }
+            if (bytes.size > 15 * 1024 * 1024) {
+                Toast.makeText(context, "Voice note is too large. Keep it under 2 minutes.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            aiViewModel.sendVoiceNote(
+                audioFilePath = file.absolutePath,
+                audioBytes = bytes,
+                durationSec = duration,
+                attachedImage = imageToSend
+            )
+        }
+    }
+
+    LaunchedEffect(isRecordingVoiceNote) {
+        while (isRecordingVoiceNote) {
+            delay(1_000L)
+            recordingElapsedSec += 1
+            if (recordingElapsedSec >= 120) {
+                sendRecordedVoiceNote()
+                break
+            }
+        }
+    }
+
     val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        val action = pendingMicAction
+        pendingMicAction = null
         if (granted) {
             textToolbar.hide()
             focusManager.clearFocus(force = true)
-            showLiveVoiceOverlay = true
+            if (action == "note") {
+                beginVoiceNoteRecording()
+            } else {
+                showLiveVoiceOverlay = true
+            }
         } else {
             Toast.makeText(
                 context,
-                "Microphone permission is required for Live Voice chat.",
+                "Microphone permission is required for voice chat & voice notes.",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -133,6 +310,8 @@ fun BlockMasterAiScreen(
         if (!hasFullProAccess) {
             onRequestUpgrade("Live Voice AI Chat is a Pro feature. Subscribe (from ₦500/week) to talk hands-free on site.")
         } else {
+            cancelVoiceNoteRecording()
+            stopVoicePlayback()
             val hasMicPerm = ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.RECORD_AUDIO
@@ -142,8 +321,22 @@ fun BlockMasterAiScreen(
                 focusManager.clearFocus(force = true)
                 showLiveVoiceOverlay = true
             } else {
+                pendingMicAction = "live"
                 recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
+        }
+    }
+
+    val startVoiceNoteFlow = {
+        val hasMicPerm = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasMicPerm) {
+            beginVoiceNoteRecording()
+        } else {
+            pendingMicAction = "note"
+            recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -167,6 +360,8 @@ fun BlockMasterAiScreen(
     }
 
     val dismissEditorAndNavigateBack = {
+        cancelVoiceNoteRecording()
+        stopVoicePlayback()
         showLiveVoiceOverlay = false
         textToolbar.hide()
         focusManager.clearFocus(force = true)
@@ -176,6 +371,7 @@ fun BlockMasterAiScreen(
 
     BackHandler {
         when {
+            isRecordingVoiceNote -> cancelVoiceNoteRecording()
             showLiveVoiceOverlay -> showLiveVoiceOverlay = false
             drawerState.isOpen -> coroutineScope.launch { drawerState.close() }
             else -> dismissEditorAndNavigateBack()
@@ -184,6 +380,8 @@ fun BlockMasterAiScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            cancelVoiceNoteRecording()
+            stopVoicePlayback()
             textToolbar.hide()
         }
     }
@@ -309,9 +507,32 @@ fun BlockMasterAiScreen(
                         }
                     },
                     actions = {
+                        FilledTonalIconButton(
+                            onClick = {
+                                if (!isQuotaBlocked && !isBusy) {
+                                    openLiveVoiceChat()
+                                }
+                            },
+                            enabled = !isQuotaBlocked && !isBusy,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .testTag("ai_live_voice_button"),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.GraphicEq,
+                                contentDescription = stringResource(R.string.ai_live_voice_cd),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         if (messages.isNotEmpty() || activeConversationId != null) {
                             IconButton(
                                 onClick = {
+                                    cancelVoiceNoteRecording()
+                                    stopVoicePlayback()
                                     textToolbar.hide()
                                     attachedBitmap = null
                                     aiViewModel.startNewChat()
@@ -428,103 +649,205 @@ fun BlockMasterAiScreen(
                             }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    if (!isQuotaBlocked) {
-                                        photoPickerLauncher.launch(
-                                            PickVisualMediaRequest(
-                                                ActivityResultContracts.PickVisualMedia.ImageOnly
-                                            )
+                        if (isRecordingVoiceNote) {
+                            // WhatsApp-style active voice note recording bar
+                            val recPulse = rememberInfiniteTransition(label = "RecDot")
+                            val dotAlpha by recPulse.animateFloat(
+                                initialValue = 1f,
+                                targetValue = 0.25f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(durationMillis = 550),
+                                    repeatMode = RepeatMode.Reverse
+                                ),
+                                label = "RecAlpha"
+                            )
+                            val durFormatted = String.format(
+                                Locale.US,
+                                "%d:%02d",
+                                recordingElapsedSec / 60,
+                                recordingElapsedSec % 60
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("ai_voice_note_recording_bar"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalIconButton(
+                                    onClick = { cancelVoiceNoteRecording() },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("ai_voice_note_cancel_button"),
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = "Cancel voice note",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(24.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .alpha(dotAlpha)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.error)
+                                        )
+                                        Text(
+                                            text = durFormatted,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Recording voice note…",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                },
-                                enabled = !isQuotaBlocked && !isBusy,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .testTag("ai_attach_image_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.AddPhotoAlternate,
-                                    contentDescription = stringResource(R.string.ai_attach_image_cd),
-                                    tint = if (!isQuotaBlocked && !isBusy) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                    }
-                                )
-                            }
+                                }
 
-                            OutlinedTextField(
-                                value = inputText,
-                                onValueChange = { inputText = it },
-                                placeholder = {
-                                    Text(
-                                        text = if (isQuotaBlocked) {
-                                            stringResource(R.string.blockmaster_ai_quota_limit_reached)
-                                        } else {
-                                            stringResource(R.string.blockmaster_ai_input_hint)
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                FilledIconButton(
+                                    onClick = { sendRecordedVoiceNote() },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("ai_voice_note_send_button"),
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = Color(0xFF10B981),
+                                        contentColor = Color.White
                                     )
-                                },
-                                maxLines = 4,
-                                enabled = !isQuotaBlocked,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(
-                                    onSend = { sendCurrentMessage() }
-                                ),
-                                shape = RoundedCornerShape(24.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("ai_chat_input")
-                            )
-
-                            FilledTonalIconButton(
-                                onClick = {
-                                    if (!isQuotaBlocked && !isBusy) {
-                                        openLiveVoiceChat()
-                                    }
-                                },
-                                enabled = !isQuotaBlocked && !isBusy,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .testTag("ai_mic_button"),
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.GraphicEq,
-                                    contentDescription = stringResource(R.string.ai_live_voice_cd),
-                                    tint = if (!isQuotaBlocked && !isBusy) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                    }
-                                )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Send,
+                                        contentDescription = "Send voice note"
+                                    )
+                                }
                             }
-
-                            FilledIconButton(
-                                onClick = { sendCurrentMessage() },
-                                enabled = canSend,
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .testTag("ai_chat_send_button"),
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                )
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = "Send Message"
+                                IconButton(
+                                    onClick = {
+                                        if (!isQuotaBlocked) {
+                                            photoPickerLauncher.launch(
+                                                PickVisualMediaRequest(
+                                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                                )
+                                            )
+                                        }
+                                    },
+                                    enabled = !isQuotaBlocked && !isBusy,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("ai_attach_image_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AddPhotoAlternate,
+                                        contentDescription = stringResource(R.string.ai_attach_image_cd),
+                                        tint = if (!isQuotaBlocked && !isBusy) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                        }
+                                    )
+                                }
+
+                                OutlinedTextField(
+                                    value = inputText,
+                                    onValueChange = { inputText = it },
+                                    placeholder = {
+                                        Text(
+                                            text = if (isQuotaBlocked) {
+                                                stringResource(R.string.blockmaster_ai_quota_limit_reached)
+                                            } else {
+                                                stringResource(R.string.blockmaster_ai_input_hint)
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    maxLines = 4,
+                                    enabled = !isQuotaBlocked,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                    keyboardActions = KeyboardActions(
+                                        onSend = { sendCurrentMessage() }
+                                    ),
+                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("ai_chat_input")
                                 )
+
+                                // Workable WhatsApp-style Microphone Voice Note button
+                                if (inputText.isBlank()) {
+                                    FilledTonalIconButton(
+                                        onClick = {
+                                            if (!isQuotaBlocked && !isBusy) {
+                                                startVoiceNoteFlow()
+                                            }
+                                        },
+                                        enabled = !isQuotaBlocked && !isBusy,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("ai_mic_button"),
+                                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                            containerColor = Color(0xFF10B981).copy(alpha = 0.16f)
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Mic,
+                                            contentDescription = "Record voice note",
+                                            tint = if (!isQuotaBlocked && !isBusy) {
+                                                Color(0xFF10B981)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                            }
+                                        )
+                                    }
+                                }
+
+                                if (inputText.isNotBlank() || attachedBitmap != null) {
+                                    FilledIconButton(
+                                        onClick = { sendCurrentMessage() },
+                                        enabled = canSend,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("ai_chat_send_button"),
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Send,
+                                            contentDescription = "Send Message"
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -745,7 +1068,11 @@ fun BlockMasterAiScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(messages, key = { it.id }) { msg ->
-                            ChatBubble(message = msg)
+                            ChatBubble(
+                                message = msg,
+                                isPlayingVoiceNote = playingVoiceNoteId == msg.id,
+                                onTogglePlayVoiceNote = { path -> toggleVoicePlayback(msg.id, path) }
+                            )
                         }
 
                         val hasAssistantReply = messages.any { !it.isUser }
@@ -1209,7 +1536,11 @@ private fun AiWelcomeState(
 }
 
 @Composable
-private fun ChatBubble(message: AiChatMessage) {
+private fun ChatBubble(
+    message: AiChatMessage,
+    isPlayingVoiceNote: Boolean = false,
+    onTogglePlayVoiceNote: (String) -> Unit = {}
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
@@ -1244,15 +1575,73 @@ private fun ChatBubble(message: AiChatMessage) {
                             .clip(RoundedCornerShape(10.dp))
                     )
                 }
-                Text(
-                    text = message.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (message.isUser) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
+
+                val localVoicePath = message.voiceNotePath
+                if (localVoicePath != null && File(localVoicePath).exists()) {
+                    val durLabel = String.format(
+                        Locale.US,
+                        "%d:%02d",
+                        message.voiceNoteDurationSec / 60,
+                        message.voiceNoteDurationSec % 60
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.Black.copy(alpha = 0.22f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onTogglePlayVoiceNote(localVoicePath) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.92f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlayingVoiceNote) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = if (isPlayingVoiceNote) "Pause voice note" else "Play voice note",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isPlayingVoiceNote) "Playing Voice Note…" else "Voice Note",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = durLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.GraphicEq,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.9f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
-                )
+                } else {
+                    Text(
+                        text = message.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (message.isUser) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                }
             }
         }
     }

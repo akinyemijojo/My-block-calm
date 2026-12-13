@@ -53,6 +53,7 @@
     }
 
     html { scroll-behavior: smooth; }
+    section[id] { scroll-margin-top: 84px; }
 
     body {
       background-color: var(--black-void);
@@ -61,6 +62,7 @@
       line-height: 1.6;
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeSpeed;
     }
 
     h1, h2, h3, h4, .brand-font {
@@ -70,6 +72,10 @@
 
     a { color: inherit; text-decoration: none; }
     button { font-family: inherit; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--blue-400);
+      outline-offset: 2px;
+    }
 
     .container {
       width: 100%;
@@ -80,10 +86,23 @@
 
     [data-reveal] {
       opacity: 0;
-      transform: translateY(20px);
-      transition: opacity 0.6s var(--ease-out), transform 0.6s var(--ease-out);
+      transform: translateY(10px);
+      transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
     }
     [data-reveal].revealed { opacity: 1; transform: translateY(0); }
+
+    @keyframes demoFade {
+      from { opacity: 0.45; transform: translateY(3px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .demo-fade-in { animation: demoFade 0.18s ease-out; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      [data-reveal] { opacity: 1; transform: none; transition: none; }
+      .demo-fade-in { animation: none; }
+      * { transition-duration: 0.01ms !important; }
+    }
 
     /* Sticky Navbar */
     .navbar {
@@ -141,13 +160,21 @@
     .nav-links {
       display: none;
       align-items: center;
-      gap: 24px;
+      gap: 6px;
       font-size: 13.5px;
       font-weight: 600;
       color: var(--grey-300);
     }
 
-    .nav-links a:hover { color: var(--white); }
+    .nav-links a {
+      padding: 7px 12px;
+      border-radius: 9px;
+      transition: color 0.16s ease, background 0.16s ease;
+    }
+    .nav-links a:hover {
+      color: var(--white);
+      background: rgba(148, 163, 184, 0.12);
+    }
 
     .nav-actions {
       display: flex;
@@ -361,17 +388,18 @@
       color: var(--blue-400);
     }
 
-    .demo-tabs { display: flex; gap: 6px; }
+    .demo-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
 
     .demo-tab {
       background: var(--grey-900);
       color: var(--grey-400);
       border: 1px solid var(--border-dark);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 6px 11px;
+      padding: 6px 10px;
       border-radius: 9px;
       cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }
 
     .demo-tab.active {
@@ -384,30 +412,63 @@
       background: var(--black-void);
       border: 1px solid var(--border-dark);
       border-radius: 18px;
-      padding: 18px;
-      min-height: 295px;
+      padding: 16px;
+      min-height: 325px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
+    }
+
+    .demo-controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .demo-chip-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .demo-mini-chip {
+      background: var(--grey-900);
+      color: var(--grey-300);
+      border: 1px solid var(--border-dark);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .demo-mini-chip:hover { color: var(--white); border-color: rgba(96, 165, 250, 0.45); }
+
+    .demo-mini-chip.active {
+      background: rgba(37, 99, 235, 0.28);
+      color: #93C5FD;
+      border-color: var(--blue-500);
     }
 
     .wall-blueprint {
       background: rgba(37, 99, 235, 0.09);
       border: 1px dashed rgba(96, 165, 250, 0.45);
       border-radius: 14px;
-      padding: 13px;
+      padding: 12px;
     }
 
     .wall-grid {
       display: grid;
       grid-template-columns: repeat(8, 1fr);
       gap: 4px;
-      margin-top: 10px;
+      margin-top: 9px;
     }
 
     .block-cell {
-      height: 15px;
+      height: 14px;
       background: rgba(59, 130, 246, 0.36);
       border: 1px solid rgba(147, 197, 253, 0.45);
       border-radius: 3px;
@@ -418,17 +479,139 @@
       border: 1px dashed rgba(203, 213, 225, 0.55);
     }
 
+    .cad-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .cad-btn-group {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .cad-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cad-btn.active {
+      background: var(--blue-600);
+      border-color: var(--blue-400);
+    }
+
+    .cad-viewport {
+      position: relative;
+      width: 100%;
+      height: 240px;
+      background: #0F172A;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .cad-viewport:active {
+      cursor: grabbing;
+    }
+
+    .cad-viewport canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .cad-hint {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      font-size: 10px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.68);
+      background: rgba(15, 23, 42, 0.72);
+      padding: 3px 8px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .cad-zoom-stack {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .cad-zoom-btn {
+      width: 28px;
+      height: 26px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cad-zoom-btn:last-child { border-bottom: none; }
+    .cad-zoom-btn:hover { background: rgba(56, 189, 248, 0.18); }
+
+    .cad-legend {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.88);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cad-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cad-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
     .mini-slider-box {
       background: var(--grey-900);
       border: 1px solid var(--border-dark);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 9px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       font-size: 12px;
       color: var(--grey-300);
+      font-variant-numeric: tabular-nums;
     }
 
     .mini-slider-box input[type="range"] {
@@ -440,28 +623,28 @@
     .metric-row {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
+      gap: 8px;
     }
 
     .metric-box {
       background: var(--black-panel);
       border: 1px solid var(--border-dark);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 9px 11px;
     }
 
-    .metric-label { font-size: 11px; color: var(--grey-400); }
-    .metric-value { font-size: 17px; font-weight: 800; color: var(--white); margin-top: 2px; }
+    .metric-label { font-size: 10.5px; color: var(--grey-400); }
+    .metric-value { font-size: 15.5px; font-weight: 800; color: var(--white); margin-top: 2px; font-variant-numeric: tabular-nums; }
     .metric-value.blue { color: var(--blue-400); }
 
     .ai-bubble-user {
       align-self: flex-end;
       background: var(--blue-600);
       color: var(--white);
-      font-size: 12.5px;
-      padding: 10px 13px;
+      font-size: 12px;
+      padding: 9px 12px;
       border-radius: 14px 14px 4px 14px;
-      max-width: 88%;
+      max-width: 90%;
     }
 
     .ai-bubble-bot {
@@ -469,9 +652,51 @@
       background: var(--grey-900);
       border: 1px solid var(--border-dark);
       color: var(--grey-200);
-      font-size: 12.5px;
-      padding: 12px;
+      font-size: 12px;
+      padding: 10px 12px;
       border-radius: 14px 14px 14px 4px;
+    }
+
+    .voice-note-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      background: rgba(15, 23, 42, 0.45);
+      border-radius: 9px;
+      padding: 6px 9px;
+      font-size: 11px;
+    }
+
+    .voice-bars {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 14px;
+    }
+
+    .voice-bars span {
+      display: block;
+      width: 3px;
+      border-radius: 2px;
+      background: #93C5FD;
+    }
+
+    .export-pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .export-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 7px;
+      color: #fff;
+      background: #1E293B;
+      border: 1px solid rgba(148, 163, 184, 0.25);
     }
 
     /* Section Headers */
@@ -517,12 +742,34 @@
       border: 1px solid var(--border-light);
       border-radius: var(--radius-lg);
       padding: 26px 22px;
-      transition: transform 0.2s var(--ease-out), border-color 0.2s ease;
+      transition: transform 0.18s var(--ease-out), border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
     .feature-card:hover {
-      transform: translateY(-3px);
+      transform: translateY(-2px);
       border-color: var(--blue-500);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+    }
+
+    .feature-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .feature-icon-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--white);
+      border: 1px solid var(--border-light);
+      color: var(--blue-600);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
 
     .feature-tag {
@@ -533,7 +780,6 @@
       letter-spacing: 0.06em;
       padding: 4px 10px;
       border-radius: 999px;
-      margin-bottom: 12px;
     }
 
     .tag-free { background: #DCFCE7; color: #166534; }
@@ -748,12 +994,21 @@
     .form-status.error { display: block; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
     .form-status.success { display: block; background: var(--blue-50); border: 1px solid var(--blue-100); color: var(--black-ink); }
 
-    .share-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .share-label {
+      width: 100%;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--grey-600);
+      margin-bottom: 2px;
+    }
+
+    .share-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
     .share-btn {
       display: inline-flex;
       align-items: center;
-      padding: 8px 12px;
+      gap: 6px;
+      padding: 9px 13px;
       border-radius: 9px;
       font-size: 12px;
       font-weight: 700;
@@ -761,7 +1016,17 @@
       background: var(--white);
       color: var(--black-void);
       cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.15s ease, opacity 0.15s ease;
     }
+
+    .share-btn:hover { transform: translateY(-1px); opacity: 0.94; }
+    .share-btn.wa { background: #16A34A; color: #fff; border-color: #16A34A; }
+    .share-btn.x-post { background: #0F172A; color: #fff; border-color: #0F172A; }
+    .share-btn.fb { background: #1877F2; color: #fff; border-color: #1877F2; }
+    .share-btn.li { background: #0A66C2; color: #fff; border-color: #0A66C2; }
+    .share-btn.tg { background: #0088CC; color: #fff; border-color: #0088CC; }
+    .share-btn.em { background: var(--blue-600); color: #fff; border-color: var(--blue-600); }
 
     /* FAQ Section */
     .faq-band {
@@ -777,6 +1042,11 @@
       border-radius: 14px;
       background: var(--grey-50);
       overflow: hidden;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+    .faq-item.open {
+      background: var(--white);
+      border-color: rgba(37, 99, 235, 0.35);
     }
 
     .faq-trigger {
@@ -795,14 +1065,28 @@
       cursor: pointer;
     }
 
-    .faq-body {
-      display: none;
-      padding: 0 18px 16px;
-      font-size: 14px;
-      color: var(--grey-600);
+    .faq-body-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.24s var(--ease-out);
+    }
+    .faq-item.open .faq-body-wrap {
+      grid-template-rows: 1fr;
     }
 
-    .faq-item.open .faq-body { display: block; }
+    .faq-body {
+      overflow: hidden;
+      padding: 0 18px;
+      font-size: 14px;
+      color: var(--grey-600);
+      transition: padding-bottom 0.24s var(--ease-out), opacity 0.2s ease;
+      opacity: 0;
+    }
+
+    .faq-item.open .faq-body {
+      padding-bottom: 16px;
+      opacity: 1;
+    }
     .faq-item.open .faq-chevron { transform: rotate(180deg); }
     .faq-chevron { transition: transform 0.2s ease; flex-shrink: 0; }
 
@@ -849,6 +1133,11 @@
       font-weight: 600;
       color: var(--white);
       cursor: pointer;
+      transition: border-color 0.16s ease, transform 0.16s var(--ease-out);
+    }
+    .contact-link-pill:hover {
+      border-color: var(--blue-500);
+      transform: translateY(-1px);
     }
 
     .footer {
@@ -1111,14 +1400,15 @@
           </div>
         </div>
 
-        <!-- Single Simple Live App Preview -->
+        <!-- Interactive Live App Preview -->
         <div class="demo-shell">
           <div class="demo-top">
             <span class="demo-badge">Live App Preview</span>
             <div class="demo-tabs" role="tablist" aria-label="App preview tabs">
-              <button class="demo-tab active" type="button" onclick="setDemoStep(0, this)">1. Wall</button>
-              <button class="demo-tab" type="button" onclick="setDemoStep(1, this)">2. &#8358; BOQ</button>
-              <button class="demo-tab" type="button" onclick="setDemoStep(2, this)">3. AI Help</button>
+              <button class="demo-tab active" type="button" onclick="setDemoStep(0, this)">1. 3D View</button>
+              <button class="demo-tab" type="button" onclick="setDemoStep(1, this)">2. &#8358; BOQ &amp; Docs</button>
+              <button class="demo-tab" type="button" onclick="setDemoStep(2, this)">3. AI &amp; Voice Note</button>
+              <button class="demo-tab" type="button" onclick="setDemoStep(3, this)">4. Live Voice</button>
             </div>
           </div>
           <div id="demo-screen" class="demo-screen"></div>
@@ -1137,27 +1427,47 @@
 
         <div class="features-grid">
           <article class="feature-card" data-reveal="true">
-            <span class="feature-tag tag-free">Free Forever</span>
+            <div class="feature-head-row">
+              <span class="feature-icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 20 6.5v11L12 22 4 17.5v-11z"/><path d="M12 22V12"/><path d="m20 6.5-8 5.5-8-5.5"/></svg>
+              </span>
+              <span class="feature-tag tag-free">Free Forever</span>
+            </div>
             <h3>9&quot;, 6&quot; &amp; 4&quot; Block + Mortar Calculator</h3>
-            <p>Auto-deduct doors &amp; windows, include 5%&ndash;10% wastage buffer, calculate Naira material costs, and save up to 2 projects offline or in your account.</p>
+            <p>Auto-deduct doors &amp; windows, include 5%&ndash;10% wastage buffer, see cement bags &amp; sharp sand tonnage, and view live 3D wall block layouts.</p>
           </article>
 
           <article class="feature-card" data-reveal="true">
-            <span class="feature-tag tag-pro">Pro Feature</span>
+            <div class="feature-head-row">
+              <span class="feature-icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+              </span>
+              <span class="feature-tag tag-pro">Pro Feature</span>
+            </div>
             <h3>2D Architectural Plan to 3D Sync</h3>
             <p>Snap or upload a floor plan in BlockMaster AI, then send the exact wall layout, room partitions, doors, and windows straight into the 3D Visualizer.</p>
           </article>
 
           <article class="feature-card" data-reveal="true">
-            <span class="feature-tag tag-free">3 Free / Day &bull; Unlimited Pro</span>
-            <h3>BlockMaster AI &amp; Live Voice Chat</h3>
-            <p>Get instant cement bag and sharp sand estimates by text (3 free AI requests daily), or upgrade to Pro for unlimited AI chats and hands-free Live Voice on scaffolding.</p>
+            <div class="feature-head-row">
+              <span class="feature-icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              </span>
+              <span class="feature-tag tag-free">Voice Notes &bull; Fast Live AI</span>
+            </div>
+            <h3>BlockMaster AI, Voice Notes &amp; Live Voice</h3>
+            <p>Send WhatsApp-style voice notes right inside AI chat, or launch fast hands-free Live Voice on scaffolding with your choice of Male or Female natural AI voice.</p>
           </article>
 
           <article class="feature-card" data-reveal="true">
-            <span class="feature-tag tag-free">Free Export &bull; Unlimited Save on Pro</span>
-            <h3>Shareable &#8358; BOQ &amp; Project History</h3>
-            <p>Send itemized Naira Bills of Quantities straight to clients and suppliers via WhatsApp or PDF, with unlimited saved site projects on Pro.</p>
+            <div class="feature-head-row">
+              <span class="feature-icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </span>
+              <span class="feature-tag tag-free">PDF &bull; Word &bull; Email &bull; WhatsApp</span>
+            </div>
+            <h3>Shareable &#8358; BOQ, PDF &amp; Word Reports</h3>
+            <p>Send neat, itemized masonry and Naira BOQ statements directly to WhatsApp, Email, or X, or save/share polished PDF (<code>.pdf</code>) and Word (<code>.docx</code>) reports in one tap.</p>
           </article>
         </div>
       </div>
@@ -1236,8 +1546,8 @@
           </p>
 
           <div class="contact-toggle" role="group" aria-label="Preferred contact method">
-            <button type="button" id="toggle-whatsapp" class="toggle-btn active" onclick="setContactType('whatsapp')">WhatsApp Number</button>
-            <button type="button" id="toggle-email" class="toggle-btn" onclick="setContactType('email')">Email Address</button>
+            <button type="button" id="toggle-email" class="toggle-btn active" aria-pressed="true" onclick="setContactType('email')">Email Address</button>
+            <button type="button" id="toggle-whatsapp" class="toggle-btn" aria-pressed="false" onclick="setContactType('whatsapp')">WhatsApp Number</button>
           </div>
 
           <form id="waitlist-form" novalidate>
@@ -1260,8 +1570,8 @@
 
             <div class="form-grid" style="margin-top:12px;">
               <div class="field">
-                <label id="contactLabel" for="contact">WhatsApp Number</label>
-                <input id="contact" name="contact" type="tel" placeholder="e.g. +234 803 123 4567" required minlength="5" maxlength="150" />
+                <label id="contactLabel" for="contact">Email Address</label>
+                <input id="contact" name="contact" type="email" placeholder="e.g. engineer@company.com" required minlength="5" maxlength="150" />
               </div>
               <button id="submitBtn" type="submit" class="btn btn-blue" style="width:100%;padding:14px;">
                 Join Updates Waitlist
@@ -1285,32 +1595,38 @@
 
         <div class="faq-list">
           <div class="faq-item open">
-            <button type="button" class="faq-trigger" onclick="toggleFaq(this)">
+            <button type="button" class="faq-trigger" aria-expanded="true" onclick="toggleFaq(this)">
               What is free vs Pro after I download the APK?
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
-            <div class="faq-body">
-              All downloaded users get the full block &amp; Naira BOQ calculator for free, plus 3 AI chats/day and up to 2 saved projects. Upgrading to Pro (&#8358;500/wk, &#8358;1,500/mo, or &#8358;15,000/yr) unlocks unlimited AI chats, 2D Drawing-to-3D Sync, Live Voice AI, and unlimited saved projects.
+            <div class="faq-body-wrap">
+              <div class="faq-body">
+                All downloaded users get the full block &amp; Naira BOQ calculator for free, plus 3 AI chats/day and up to 2 saved projects. Upgrading to Pro (&#8358;500/wk, &#8358;1,500/mo, or &#8358;15,000/yr) unlocks unlimited AI chats, 2D Drawing-to-3D Sync, Live Voice AI, and unlimited saved projects.
+              </div>
             </div>
           </div>
 
           <div class="faq-item">
-            <button type="button" class="faq-trigger" onclick="toggleFaq(this)">
+            <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
               How do I subscribe and get verified?
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
-            <div class="faq-body">
-              Inside the app go to <strong>Settings &rarr; Upgrade to Block Master Pro</strong>, pick Weekly (&#8358;500), Monthly (&#8358;1,500), or Yearly (&#8358;15,000), make an easy transfer from any bank or mobile wallet using the encrypted account shown inside the signed-in app, then enter your bank name, sender name, and transaction reference. Once confirmed, your Pro plan activates automatically.
+            <div class="faq-body-wrap">
+              <div class="faq-body">
+                Inside the app go to <strong>Settings &rarr; Upgrade to Block Master Pro</strong>, pick Weekly (&#8358;500), Monthly (&#8358;1,500), or Yearly (&#8358;15,000), make an easy transfer from any bank or mobile wallet using the encrypted account shown inside the signed-in app, then enter your bank name, sender name, and transaction reference. Once confirmed, your Pro plan activates automatically.
+              </div>
             </div>
           </div>
 
           <div class="faq-item">
-            <button type="button" class="faq-trigger" onclick="toggleFaq(this)">
+            <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
               How do I install the Android APK after tapping Download?
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
-            <div class="faq-body">
-              Tapping Download Android APK downloads <code>BlockMaster.apk</code> straight to your Android device. Open the downloaded file, allow Install from Unknown Sources if prompted, and tap Install.
+            <div class="faq-body-wrap">
+              <div class="faq-body">
+                Tapping Download Android APK downloads <code>BlockMaster.apk</code> straight to your Android device. Open the downloaded file, allow Install from Unknown Sources if prompted, and tap Install.
+              </div>
             </div>
           </div>
         </div>
@@ -1323,7 +1639,7 @@
         <div class="contact-card">
           <h3>Created by AJO Studio</h3>
           <p style="margin-top:8px;">
-            Built by <strong>AJO Studio</strong> (Civil &amp; Construction Engineering, LASUSTECH) to give builders accurate block counts, Naira BOQs, and AI plan tools anywhere on site.
+            Built by <strong>AJO Studio</strong> to give builders, engineers, and contractors accurate block counts, Naira BOQs, PDF/Word reports, and AI plan tools anywhere on site.
           </p>
         </div>
 
@@ -1334,7 +1650,7 @@
               <span>blockmaster3dbyajo@gmail.com</span>
               <span style="color:var(--blue-400);">Email &rarr;</span>
             </a>
-            <a class="contact-link-pill" href="https://wa.me/?text=Hello%20AJO%2C%20I%20would%20like%20help%20with%20Block%20Master%20APK%20and%20Pro%20Subscription." target="_blank" rel="noopener noreferrer">
+            <a class="contact-link-pill" href="https://wa.me/2349018028139?text=Hello%20AJO%2C%20I%20would%20like%20help%20with%20Block%20Master%20APK%20and%20Pro%20Subscription." target="_blank" rel="noopener noreferrer">
               <span>WhatsApp Support &amp; Subscription Help</span>
               <span style="color:var(--emerald-400);">Chat &rarr;</span>
             </a>
@@ -1427,6 +1743,7 @@
     const FIRESTORE_DB_ID = "ai-studio-android-blockmas-b5a6aa20-c56e-4fba-a695-fbdad94e422b";
     const FIREBASE_WEB_API_KEY = "AIzaSyBxH-y_Qaqfy8GLB9AW72ObsHFr6cj1EcY";
     const SUPPORT_EMAIL = "blockmaster3dbyajo@gmail.com";
+    const SUPPORT_WHATSAPP_INTL = "2349018028139";
 
     const PRO_PLANS = {
       weekly: { label: "Weekly Pro", priceText: "₦500", period: "/ week (7 days)", tagline: "Great for quick 7-day site takeoff sprints." },
@@ -1435,8 +1752,19 @@
     };
 
     let selectedBillingPlan = "monthly";
-    let selectedContactType = "whatsapp";
+    let selectedContactType = "email";
+    let activeDemoStep = 0;
     let demoWallLength = 10;
+    let demoBlockSize = 9;
+    let demo3dMode = "frame"; // "frame" | "wall" | "block"
+    let demoVoiceGender = "female";
+    let cadYaw = 35;
+    let cadPitch = 32;
+    let cadZoom = 1.0;
+    let cadAutoRotate = true;
+    let cadPreset = "iso"; // "iso" | "top" | "front" | "custom"
+    let isDemoVisible = true;
+    let cadRafId = 0;
 
     document.getElementById("yearNow").textContent = new Date().getFullYear();
 
@@ -1656,28 +1984,40 @@
         <p><strong>Verify &amp; Unlock Pro:</strong> Submit your Bank Used, Sender Name, and Transfer Reference / Session ID inside the app (or tap below). Verified subscribers unlock <strong>Pro features only</strong> (never admin access).</p>
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
           <a href="mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}" class="btn btn-blue" style="flex:1;">Email Proof (${SUPPORT_EMAIL})</a>
-          <a href="https://wa.me/?text=${body}" target="_blank" rel="noopener noreferrer" class="btn btn-white" style="flex:1;">Send on WhatsApp</a>
+          <a href="https://wa.me/${SUPPORT_WHATSAPP_INTL}?text=${body}" target="_blank" rel="noopener noreferrer" class="btn btn-white" style="flex:1;">Send on WhatsApp</a>
         </div>
       `;
       document.getElementById("legalModal").classList.add("open");
     }
 
-    /* Interactive Demo Card */
-    function computeWallMetrics(lengthM) {
-      const grossArea = lengthM * 3.0;
-      const netArea = Math.max(1, grossArea - (0.9 * 2.1 + 1.2 * 1.2));
+    /* Interactive App-Accurate 3D CAD Visualizer & Demo Tabs */
+    function computeWallMetrics(lengthM, blockIn) {
+      const wallFactor = demo3dMode === "frame" ? 3.2 : 1.0;
+      const effLength = lengthM * wallFactor;
+      const grossArea = effLength * 3.0;
+      const openingDeduction = demo3dMode === "frame" ? (3 * 0.9 * 2.1 + 5 * 1.2 * 1.2) : (0.9 * 2.1 + 1.2 * 1.2);
+      const netArea = Math.max(2, grossArea - openingDeduction);
       const blocks = Math.ceil(netArea * 10 * 1.1);
-      const boqBlocksCost = blocks * 750;
-      const wastageCost = Math.round(boqBlocksCost * 0.1);
+      const unitRate = blockIn === 9 ? 750 : (blockIn === 6 ? 600 : 480);
+      const cementFactor = blockIn === 9 ? 0.14 : (blockIn === 6 ? 0.11 : 0.085);
+      const sandFactor = blockIn === 9 ? 0.036 : (blockIn === 6 ? 0.028 : 0.021);
+      const cementBags = Math.max(1, Math.ceil(netArea * cementFactor));
+      const sandTonnes = Math.max(0.2, netArea * sandFactor).toFixed(2);
+      const boqBlocksCost = blocks * unitRate;
       const logistics = 25000;
+      const mmNum = blockIn === 9 ? 225 : (blockIn === 6 ? 150 : 100);
       return {
         lengthStr: lengthM.toFixed(1),
         netAreaStr: netArea.toFixed(2),
         blocks,
+        unitRate,
+        cementBags,
+        sandTonnes,
         boqBlocksCost,
-        wastageCost,
         logistics,
-        grandTotal: boqBlocksCost + logistics + wastageCost
+        mmNum,
+        mmLabel: mmNum + "mm",
+        grandTotal: boqBlocksCost + logistics
       };
     }
 
@@ -1685,72 +2025,618 @@
       return "&#8358;" + Number(amount).toLocaleString("en-NG");
     }
 
+    function project3DPoint(px, py, pz, yaw, pitch, scale, cx, cy) {
+      const yr = yaw * Math.PI / 180;
+      const pr = pitch * Math.PI / 180;
+      const xRot = px * Math.cos(yr) - py * Math.sin(yr);
+      const yRot = px * Math.sin(yr) + py * Math.cos(yr);
+      const zProj = yRot * Math.sin(pr) + pz * Math.cos(pr);
+      return { x: cx + xRot * scale, y: cy - zProj * scale };
+    }
+
+    function fillQuad(ctx, pts, fillStyle, strokeStyle, lineWidth) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[1].x, pts[1].y);
+      ctx.lineTo(pts[2].x, pts[2].y);
+      ctx.lineTo(pts[3].x, pts[3].y);
+      ctx.closePath();
+      if (fillStyle) {
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+      }
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth || 1;
+        ctx.stroke();
+      }
+    }
+
+    function drawCadScene() {
+      const canvas = document.getElementById("cad3dCanvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cw = rect.width;
+      const ch = rect.height;
+      const cx = cw / 2;
+      const cy = ch / 2 + 12;
+
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(0, 0, cw, ch);
+
+      const m = computeWallMetrics(demoWallLength, demoBlockSize);
+      const yr = cadYaw * Math.PI / 180;
+      const sinY = Math.sin(yr);
+      const cosY = Math.cos(yr);
+
+      if (demo3dMode === "block") {
+        // Orbitable 3D Hollow Sandcrete Block (matching SingleBlockVisualizer.kt)
+        const scale = Math.min(cw, ch) * 0.31 * cadZoom;
+        const hl = 1.1;
+        const hw = (demoBlockSize === 9 ? 0.56 : (demoBlockSize === 6 ? 0.39 : 0.27));
+        const hh = 0.56;
+
+        // Subtle CAD floor grid
+        for (let g = -2.2; g <= 2.21; g += 0.55) {
+          const a = project3DPoint(g, -2.2, -hh, cadYaw, cadPitch, scale, cx, cy);
+          const b = project3DPoint(g, 2.2, -hh, cadYaw, cadPitch, scale, cx, cy);
+          const c = project3DPoint(-2.2, g, -hh, cadYaw, cadPitch, scale, cx, cy);
+          const d = project3DPoint(2.2, g, -hh, cadYaw, cadPitch, scale, cx, cy);
+          ctx.strokeStyle = "rgba(14, 165, 233, 0.12)";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+        }
+
+        const corners = [
+          [-hl, -hw, -hh], [hl, -hw, -hh], [hl, hw, -hh], [-hl, hw, -hh],
+          [-hl, -hw, hh],  [hl, -hw, hh],  [hl, hw, hh],  [-hl, hw, hh]
+        ].map(([x, y, z]) => project3DPoint(x, y, z, cadYaw, cadPitch, scale, cx, cy));
+
+        // Sort 4 side faces far-to-near by outward normal dot view-axis
+        const blockFaces = [
+          { idx: [0, 1, 5, 4], nx: 0,  ny: -1, fill: "#1B2230", stroke: "#3B82F6", lw: 1.8 },
+          { idx: [1, 2, 6, 5], nx: 1,  ny: 0,  fill: "#283347", stroke: "#3B82F6", lw: 1.6 },
+          { idx: [2, 3, 7, 6], nx: 0,  ny: 1,  fill: "#1E293B", stroke: "#38BDF8", lw: 1.5 },
+          { idx: [3, 0, 4, 7], nx: -1, ny: 0,  fill: "#2E384E", stroke: "#3B82F6", lw: 1.7 }
+        ].sort((a, b) => (b.nx * sinY + b.ny * cosY) - (a.nx * sinY + a.ny * cosY));
+
+        blockFaces.forEach((f) => {
+          fillQuad(ctx, f.idx.map((i) => corners[i]), f.fill, f.stroke, f.lw);
+        });
+
+        // Top face & two hollow cores
+        fillQuad(ctx, [corners[4], corners[5], corners[6], corners[7]], "#475569", "#94A3B8", 1.4);
+
+        [[-0.5, 0], [0.5, 0]].forEach(([bx]) => {
+          const chL = 0.34, chW = hw * 0.56;
+          const core = [
+            project3DPoint(bx - chL, -chW, hh, cadYaw, cadPitch, scale, cx, cy),
+            project3DPoint(bx + chL, -chW, hh, cadYaw, cadPitch, scale, cx, cy),
+            project3DPoint(bx + chL, chW, hh, cadYaw, cadPitch, scale, cx, cy),
+            project3DPoint(bx - chL, chW, hh, cadYaw, cadPitch, scale, cx, cy)
+          ];
+          fillQuad(ctx, core, "#0B1120", "#38BDF8", 1.1);
+        });
+
+        ctx.fillStyle = "#93C5FD";
+        ctx.font = "bold 11px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`450 × ${m.mmNum} × 225 mm  •  ${demoBlockSize}" Sandcrete Hollow Block`, cx, ch - 12);
+        return;
+      }
+
+      // Full 3D Wall / Building Visualizer matching WallBlockVisualizer.kt
+      const len = Math.max(5, demoWallLength);
+      const halfX = len / 2;
+      const halfY = demo3dMode === "frame" ? Math.max(2.2, len * 0.28) : 1.0;
+      const wallH = 3.0;
+      const blockT = m.mmNum / 1000;
+
+      const walls = demo3dMode === "frame" ? [
+        { label: "Front Wall", x1: -halfX, y1: -halfY, x2: halfX, y2: -halfY, h: wallH, ext: true, doors: [0.32], wins: [0.72] },
+        { label: "Back Wall",  x1: halfX, y1: halfY, x2: -halfX, y2: halfY, h: wallH, ext: true, doors: [], wins: [0.3, 0.7] },
+        { label: "Left Wall",  x1: -halfX, y1: halfY, x2: -halfX, y2: -halfY, h: wallH, ext: true, doors: [], wins: [0.5] },
+        { label: "Right Wall", x1: halfX, y1: -halfY, x2: halfX, y2: halfY, h: wallH, ext: true, doors: [], wins: [0.5] },
+        { label: "Partition",  x1: -halfX * 0.1, y1: -halfY, x2: -halfX * 0.1, y2: halfY, h: wallH, ext: false, doors: [0.5], wins: [] }
+      ] : [
+        { label: "Wall 1", x1: -halfX, y1: 0, x2: halfX, y2: 0, h: wallH, ext: true, doors: [0.28], wins: [0.7] }
+      ];
+
+      const maxSpan = Math.max(halfX * 1.45, halfY * 1.45, wallH);
+      const scale = ((Math.min(cw, ch * 1.15) * 0.42) / maxSpan) * cadZoom;
+
+      // CAD Floor Grid (#0EA5E9)
+      const gridSize = Math.max(halfX * 1.32, halfY * 1.32, 5);
+      const step = Math.max(1.5, Math.ceil((gridSize * 2) / 14));
+      ctx.strokeStyle = "rgba(14, 165, 233, 0.10)";
+      ctx.lineWidth = 1;
+      for (let g = -gridSize; g <= gridSize + 0.01; g += step) {
+        const a = project3DPoint(g, -gridSize, 0, cadYaw, cadPitch, scale, cx, cy);
+        const b = project3DPoint(g, gridSize, 0, cadYaw, cadPitch, scale, cx, cy);
+        const c = project3DPoint(-gridSize, g, 0, cadYaw, cadPitch, scale, cx, cy);
+        const d = project3DPoint(gridSize, g, 0, cadYaw, cadPitch, scale, cx, cy);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+      }
+
+      // Floor Concrete Slab Footprint
+      const sm = 0.25;
+      const slab = [
+        project3DPoint(-halfX - sm, -halfY - sm, 0, cadYaw, cadPitch, scale, cx, cy),
+        project3DPoint(halfX + sm, -halfY - sm, 0, cadYaw, cadPitch, scale, cx, cy),
+        project3DPoint(halfX + sm, halfY + sm, 0, cadYaw, cadPitch, scale, cx, cy),
+        project3DPoint(-halfX - sm, halfY + sm, 0, cadYaw, cadPitch, scale, cx, cy)
+      ];
+      fillQuad(ctx, slab, "rgba(56, 189, 248, 0.05)", "rgba(2, 132, 199, 0.30)", 1.3);
+
+      // Emerald structural corner columns in enclosed frame mode
+      if (demo3dMode === "frame") {
+        const pillars = [[-halfX, -halfY], [halfX, -halfY], [halfX, halfY], [-halfX, halfY]];
+        pillars.forEach(([px, py]) => {
+          const cwCol = 0.15;
+          const b0 = project3DPoint(px - cwCol, py - cwCol, 0, cadYaw, cadPitch, scale, cx, cy);
+          const b1 = project3DPoint(px + cwCol, py - cwCol, 0, cadYaw, cadPitch, scale, cx, cy);
+          const b2 = project3DPoint(px + cwCol, py + cwCol, 0, cadYaw, cadPitch, scale, cx, cy);
+          const b3 = project3DPoint(px - cwCol, py + cwCol, 0, cadYaw, cadPitch, scale, cx, cy);
+          const t0 = project3DPoint(px - cwCol, py - cwCol, wallH, cadYaw, cadPitch, scale, cx, cy);
+          const t1 = project3DPoint(px + cwCol, py - cwCol, wallH, cadYaw, cadPitch, scale, cx, cy);
+          const t2 = project3DPoint(px + cwCol, py + cwCol, wallH, cadYaw, cadPitch, scale, cx, cy);
+          const t3 = project3DPoint(px - cwCol, py + cwCol, wallH, cadYaw, cadPitch, scale, cx, cy);
+          ctx.strokeStyle = "#10B981";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(b0.x, b0.y); ctx.lineTo(t0.x, t0.y);
+          ctx.moveTo(b1.x, b1.y); ctx.lineTo(t1.x, t1.y);
+          ctx.moveTo(b2.x, b2.y); ctx.lineTo(t2.x, t2.y);
+          ctx.moveTo(b3.x, b3.y); ctx.lineTo(t3.x, t3.y);
+          ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t3.x, t3.y); ctx.closePath();
+          ctx.stroke();
+        });
+      }
+
+      // Depth-sort walls far to near
+      const sortedWalls = walls.slice().sort((a, b) => {
+        const ax = (a.x1 + a.x2) / 2, ay = (a.y1 + a.y2) / 2;
+        const bx = (b.x1 + b.x2) / 2, by = (b.y1 + b.y2) / 2;
+        return (bx * sinY + by * cosY) - (ax * sinY + ay * cosY);
+      });
+
+      const doorW = 0.9, doorH = 2.1, winW = 1.2, winH = 1.2, sillH = 0.9;
+
+      sortedWalls.forEach((wc) => {
+        const dx = wc.x2 - wc.x1;
+        const dy = wc.y2 - wc.y1;
+        const wLen = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        const cosTh = Math.cos(angle);
+        const sinTh = Math.sin(angle);
+        const ht = (wc.ext ? blockT : Math.min(blockT, 0.15)) / 2;
+
+        // Visible camera-facing broad & cap faces along this wall
+        const nFrontDot = sinTh * sinY - cosTh * cosY;
+        const nRightDot = cosTh * sinY + sinTh * cosY;
+        const broadIdx = nFrontDot <= 0 ? [0, 1, 5, 4] : [2, 3, 7, 6];
+        const capIdx   = nRightDot <= 0 ? [1, 2, 6, 5] : [3, 0, 4, 7];
+
+        const cols = Math.max(6, Math.min(20, Math.round(wLen / 0.45)));
+        const rows = 9;
+        const bLen = wLen / cols;
+        const bH = wc.h / rows;
+        const halfDoorT = (doorW / wLen) / 2;
+        const halfWinT = (winW / wLen) / 2;
+
+        const solidFill = wc.ext ? "#1E293B" : "#334155";
+        const sideFill = wc.ext ? "#162030" : "#273345";
+        const topFill = wc.ext ? "#2C3B52" : "#445369";
+        const edgeCol = wc.ext ? "#38BDF8" : "#94A3B8";
+
+        const reverseCols = (dx * sinY + dy * cosY) > 0;
+
+        for (let r = 0; r < rows; r++) {
+          const isOdd = r % 2 === 1;
+          const activeCols = isOdd ? cols + 1 : cols;
+          const bz = (r + 0.5) * bH;
+
+          for (let stepIdx = 0; stepIdx < activeCols; stepIdx++) {
+            const c = reverseCols ? (activeCols - 1 - stepIdx) : stepIdx;
+            const tNorm = isOdd
+              ? (c === 0 ? 0.25 / cols : (c === cols ? (cols - 0.25) / cols : c / cols))
+              : (c + 0.5) / cols;
+
+            const inDoor = wc.doors.some((dt) => Math.abs(tNorm - dt) <= halfDoorT && bz <= doorH);
+            const inWin = wc.wins.some((wt) => Math.abs(tNorm - wt) <= halfWinT && bz >= sillH && bz <= sillH + winH);
+            if (inDoor || inWin) continue;
+
+            const bx = wc.x1 + tNorm * dx;
+            const by = wc.y1 + tNorm * dy;
+            const hw = ((isOdd && (c === 0 || c === cols)) ? bLen / 4 : bLen / 2) - 0.008;
+            const hh = bH / 2 - 0.008;
+
+            const c3d = [
+              project3DPoint(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cy),
+              project3DPoint(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cy),
+              project3DPoint(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cy),
+              project3DPoint(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cy),
+              project3DPoint(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cy),
+              project3DPoint(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cy),
+              project3DPoint(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cy),
+              project3DPoint(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cy)
+            ];
+
+            fillQuad(ctx, capIdx.map((i) => c3d[i]), sideFill, edgeCol, 0.7);
+            fillQuad(ctx, broadIdx.map((i) => c3d[i]), solidFill, edgeCol, 0.8);
+            fillQuad(ctx, [c3d[4], c3d[5], c3d[6], c3d[7]], topFill, edgeCol, 0.65);
+          }
+        }
+
+        // Amber Door & Window Frames (#FBBF24)
+        wc.doors.forEach((dt) => {
+          const ox = wc.x1 + dt * dx, oy = wc.y1 + dt * dy;
+          const pBL = project3DPoint(ox - (doorW / 2) * cosTh, oy - (doorW / 2) * sinTh, 0, cadYaw, cadPitch, scale, cx, cy);
+          const pBR = project3DPoint(ox + (doorW / 2) * cosTh, oy + (doorW / 2) * sinTh, 0, cadYaw, cadPitch, scale, cx, cy);
+          const pTL = project3DPoint(ox - (doorW / 2) * cosTh, oy - (doorW / 2) * sinTh, doorH, cadYaw, cadPitch, scale, cx, cy);
+          const pTR = project3DPoint(ox + (doorW / 2) * cosTh, oy + (doorW / 2) * sinTh, doorH, cadYaw, cadPitch, scale, cx, cy);
+          ctx.strokeStyle = "#FBBF24";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
+          ctx.stroke();
+        });
+
+        wc.wins.forEach((wt) => {
+          const ox = wc.x1 + wt * dx, oy = wc.y1 + wt * dy;
+          const pBL = project3DPoint(ox - (winW / 2) * cosTh, oy - (winW / 2) * sinTh, sillH, cadYaw, cadPitch, scale, cx, cy);
+          const pBR = project3DPoint(ox + (winW / 2) * cosTh, oy + (winW / 2) * sinTh, sillH, cadYaw, cadPitch, scale, cx, cy);
+          const pTL = project3DPoint(ox - (winW / 2) * cosTh, oy - (winW / 2) * sinTh, sillH + winH, cadYaw, cadPitch, scale, cx, cy);
+          const pTR = project3DPoint(ox + (winW / 2) * cosTh, oy + (winW / 2) * sinTh, sillH + winH, cadYaw, cadPitch, scale, cx, cy);
+          ctx.strokeStyle = "#F59E0B";
+          ctx.lineWidth = 1.9;
+          ctx.beginPath();
+          ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y); ctx.closePath();
+          ctx.stroke();
+        });
+      });
+
+      // Bottom-left AutoCAD X / Y / Z Axis Compass
+      const ox = 28, oy = ch - 26, cs = 17;
+      const xPt = project3DPoint(1, 0, 0, cadYaw, cadPitch, cs, 0, 0);
+      const yPt = project3DPoint(0, 1, 0, cadYaw, cadPitch, cs, 0, 0);
+      const zPt = project3DPoint(0, 0, 1, cadYaw, cadPitch, cs, 0, 0);
+      [
+        { pt: xPt, col: "#EF4444", lbl: "X" },
+        { pt: yPt, col: "#22C55E", lbl: "Y" },
+        { pt: zPt, col: "#06B6D4", lbl: "Z" }
+      ].forEach(({ pt, col, lbl }) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + pt.x, oy + pt.y); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.font = "bold 9px Inter, sans-serif";
+        ctx.fillText(lbl, ox + pt.x * 1.32 - 3, oy + pt.y * 1.32 + 3);
+      });
+    }
+
+    function stopCadLoop() {
+      if (cadRafId) {
+        cancelAnimationFrame(cadRafId);
+        cadRafId = 0;
+      }
+    }
+
+    function startCadLoop() {
+      stopCadLoop();
+      let lastTs = 0;
+      function tick(ts) {
+        if (activeDemoStep !== 0 || !isDemoVisible) { cadRafId = 0; return; }
+        const canvas = document.getElementById("cad3dCanvas");
+        if (!canvas) { cadRafId = 0; return; }
+        if (cadAutoRotate && ts - lastTs > 16) {
+          cadYaw = (cadYaw + 0.35) % 360;
+          lastTs = ts;
+        }
+        drawCadScene();
+        if (cadAutoRotate) {
+          cadRafId = requestAnimationFrame(tick);
+        } else {
+          cadRafId = 0;
+        }
+      }
+      drawCadScene();
+      if (cadAutoRotate && isDemoVisible) {
+        cadRafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function updateCadToolbarUI() {
+      document.querySelectorAll(".cad-btn[data-preset]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.preset === cadPreset && !cadAutoRotate);
+      });
+      const spinBtn = document.getElementById("cadSpinBtn");
+      if (spinBtn) {
+        spinBtn.textContent = cadAutoRotate ? "Spinning" : "Paused";
+        spinBtn.classList.toggle("active", cadAutoRotate);
+      }
+    }
+
+    function attachCadOrbitHandlers() {
+      const vp = document.getElementById("cadViewport");
+      if (!vp || vp.dataset.bound === "1") return;
+      vp.dataset.bound = "1";
+      const pointers = new Map();
+      let lastPinchDist = 0;
+      let lastX = 0, lastY = 0;
+
+      vp.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        lastX = e.clientX;
+        lastY = e.clientY;
+        if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        }
+        cadAutoRotate = false;
+        cadPreset = "custom";
+        stopCadLoop();
+        updateCadToolbarUI();
+        try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      vp.addEventListener("pointermove", (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          if (lastPinchDist > 0) {
+            cadZoom = Math.max(0.55, Math.min(2.2, cadZoom * (dist / lastPinchDist)));
+          }
+          lastPinchDist = dist;
+          drawCadScene();
+          return;
+        }
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        cadYaw = (cadYaw + dx * 0.55) % 360;
+        cadPitch = Math.max(4, Math.min(88, cadPitch + dy * 0.45));
+        drawCadScene();
+      });
+
+      const endDrag = (e) => {
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) lastPinchDist = 0;
+        if (pointers.size === 1) {
+          const rem = Array.from(pointers.values())[0];
+          lastX = rem.x;
+          lastY = rem.y;
+        }
+      };
+      vp.addEventListener("pointerup", endDrag);
+      vp.addEventListener("pointercancel", endDrag);
+    }
+
+    function setCadPreset(preset) {
+      cadAutoRotate = false;
+      cadPreset = preset;
+      stopCadLoop();
+      if (preset === "iso") { cadYaw = 35; cadPitch = 32; }
+      else if (preset === "top") { cadYaw = 0; cadPitch = 86; }
+      else if (preset === "front") { cadYaw = 0; cadPitch = 5; }
+      updateCadToolbarUI();
+      drawCadScene();
+    }
+
+    function toggleCadSpin() {
+      cadAutoRotate = !cadAutoRotate;
+      if (cadAutoRotate) cadPreset = "custom";
+      updateCadToolbarUI();
+      if (cadAutoRotate) startCadLoop();
+      else stopCadLoop();
+    }
+
+    function zoomCad(delta) {
+      cadZoom = Math.max(0.55, Math.min(2.2, +(cadZoom + delta).toFixed(2)));
+      drawCadScene();
+    }
+
+    function resetCadView() {
+      cadZoom = 1.0;
+      cadYaw = 35;
+      cadPitch = 32;
+      cadPreset = "iso";
+      cadAutoRotate = true;
+      updateCadToolbarUI();
+      startCadLoop();
+    }
+
+    function setDemo3dMode(mode) {
+      demo3dMode = mode;
+      renderCurrentDemoStep(0, false);
+    }
+
+    function setDemoBlockSize(inches) {
+      demoBlockSize = inches;
+      renderCurrentDemoStep(0, false);
+    }
+
+    function setDemoVoiceGender(gender) {
+      demoVoiceGender = gender;
+      renderCurrentDemoStep(3, false);
+    }
+
+    function renderCurrentDemoStep(idx, animate) {
+      const screen = document.getElementById("demo-screen");
+      screen.innerHTML = renderDemoScreen(idx);
+      if (animate) {
+        screen.classList.remove("demo-fade-in");
+        void screen.offsetWidth;
+        screen.classList.add("demo-fade-in");
+      }
+      if (idx === 0) {
+        updateCadToolbarUI();
+        attachCadOrbitHandlers();
+        startCadLoop();
+      } else {
+        stopCadLoop();
+      }
+    }
+
     function renderDemoScreen(stepIndex) {
-      const m = computeWallMetrics(demoWallLength);
+      const m = computeWallMetrics(demoWallLength, demoBlockSize);
       if (stepIndex === 0) {
         return `
-          <div class="wall-blueprint">
-            <div style="display:flex;justify-content:space-between;font-size:12px;">
-              <strong style="color:#fff;">External Wall &bull; 9&quot; (225mm)</strong>
-              <span style="color:#60A5FA;font-weight:700;">${m.lengthStr}m &times; 3.0m</span>
+          <div class="demo-controls-bar" aria-label="3D view and block size">
+            <div class="demo-chip-row">
+              <button type="button" class="demo-mini-chip ${demo3dMode === "frame" ? "active" : ""}" onclick="setDemo3dMode('frame')">3D Frame</button>
+              <button type="button" class="demo-mini-chip ${demo3dMode === "wall" ? "active" : ""}" onclick="setDemo3dMode('wall')">Single Wall</button>
+              <button type="button" class="demo-mini-chip ${demo3dMode === "block" ? "active" : ""}" onclick="setDemo3dMode('block')">Single Block</button>
             </div>
-            <div class="wall-grid" aria-hidden="true">
-              <div class="block-cell"></div><div class="block-cell"></div><div class="block-cell"></div><div class="block-cell"></div>
-              <div class="block-cell"></div><div class="block-cell"></div><div class="block-cell"></div><div class="block-cell"></div>
-              <div class="block-cell"></div><div class="block-cell opening"></div><div class="block-cell opening"></div><div class="block-cell"></div>
-              <div class="block-cell"></div><div class="block-cell opening"></div><div class="block-cell"></div><div class="block-cell"></div>
+            <div class="demo-chip-row">
+              <button type="button" class="demo-mini-chip ${demoBlockSize === 9 ? "active" : ""}" onclick="setDemoBlockSize(9)">9&quot;</button>
+              <button type="button" class="demo-mini-chip ${demoBlockSize === 6 ? "active" : ""}" onclick="setDemoBlockSize(6)">6&quot;</button>
+              <button type="button" class="demo-mini-chip ${demoBlockSize === 4 ? "active" : ""}" onclick="setDemoBlockSize(4)">4&quot;</button>
             </div>
-            <div style="margin-top:8px;font-size:11px;color:#CBD5E1;">Deducted: 1 Door + 1 Window (+10% wastage)</div>
+          </div>
+          <div class="cad-toolbar">
+            <div class="cad-btn-group">
+              <button type="button" data-preset="iso" class="cad-btn ${cadPreset === "iso" && !cadAutoRotate ? "active" : ""}" onclick="setCadPreset('iso')">3D Iso</button>
+              <button type="button" data-preset="top" class="cad-btn ${cadPreset === "top" && !cadAutoRotate ? "active" : ""}" onclick="setCadPreset('top')">Top Plan</button>
+              <button type="button" data-preset="front" class="cad-btn ${cadPreset === "front" && !cadAutoRotate ? "active" : ""}" onclick="setCadPreset('front')">Front</button>
+            </div>
+            <button type="button" id="cadSpinBtn" class="cad-btn ${cadAutoRotate ? "active" : ""}" onclick="toggleCadSpin()">${cadAutoRotate ? "Spinning" : "Paused"}</button>
+          </div>
+          <div class="cad-viewport" id="cadViewport">
+            <canvas id="cad3dCanvas"></canvas>
+            <div class="cad-hint">Drag or pinch 3D &bull; ${demoBlockSize}&quot; (${m.mmLabel})</div>
+            <div class="cad-zoom-stack">
+              <button type="button" class="cad-zoom-btn" aria-label="Zoom in 3D view" onclick="zoomCad(0.18)">+</button>
+              <button type="button" class="cad-zoom-btn" aria-label="Zoom out 3D view" onclick="zoomCad(-0.18)">&minus;</button>
+              <button type="button" class="cad-zoom-btn" aria-label="Reset 3D view" onclick="resetCadView()">&#8635;</button>
+            </div>
+          </div>
+          <div class="cad-legend">
+            <span class="cad-legend-item"><span class="cad-dot" style="background:#38BDF8;"></span>Blocks (${m.blocks} pcs)</span>
+            <span class="cad-legend-item"><span class="cad-dot" style="background:#FBBF24;"></span>Doors / Windows</span>
+            <span class="cad-legend-item"><span class="cad-dot" style="background:#10B981;"></span>Columns</span>
           </div>
           <div class="mini-slider-box">
             <span>Wall Length: <strong style="color:#fff;">${m.lengthStr}m</strong></span>
             <input type="range" min="5" max="25" step="0.5" value="${demoWallLength}" aria-label="Wall length slider" oninput="updateDemoWallLength(this.value)" />
-          </div>
-          <div class="metric-row">
-            <div class="metric-box"><div class="metric-label">Net Wall Area</div><div class="metric-value">${m.netAreaStr} m&sup2;</div></div>
-            <div class="metric-box"><div class="metric-label">Blocks Needed</div><div class="metric-value blue">${m.blocks}</div></div>
           </div>
         `;
       }
       if (stepIndex === 1) {
         return `
           <div class="wall-blueprint">
-            <div style="font-size:12.5px;font-weight:700;color:#fff;margin-bottom:8px;">Instant Naira BOQ</div>
-            <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#CBD5E1;margin-bottom:5px;">
-              <span>${m.blocks} &times; 9&quot; Blocks (@ &#8358;750)</span><strong style="color:#fff;">${formatNaira(m.boqBlocksCost)}</strong>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:12.5px;color:#fff;">Complete Naira BOQ Summary</strong>
+              <span style="font-size:11px;color:#93C5FD;font-weight:700;">${m.netAreaStr} m&sup2; Net</span>
             </div>
-            <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#CBD5E1;margin-bottom:5px;">
-              <span>Delivery &amp; Wastage Allowance</span><strong style="color:#fff;">${formatNaira(m.logistics + m.wastageCost)}</strong>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#CBD5E1;margin-bottom:5px;">
+              <span>${m.blocks} &times; ${demoBlockSize}&quot; Blocks (@ ${formatNaira(m.unitRate)})</span><strong style="color:#fff;">${formatNaira(m.boqBlocksCost)}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#CBD5E1;margin-bottom:5px;">
+              <span>Mortar Guide</span><strong style="color:#fff;">${m.cementBags} Cement Bags / ${m.sandTonnes}t Sand</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#CBD5E1;">
+              <span>Logistics &amp; Delivery</span><strong style="color:#fff;">${formatNaira(m.logistics)}</strong>
+            </div>
+            <div class="export-pill-row">
+              <span class="export-pill" style="background:#16A34A;">WhatsApp</span>
+              <span class="export-pill" style="background:#2563EB;">Email</span>
+              <span class="export-pill" style="background:#0F172A;">X</span>
+              <span class="export-pill" style="background:#DC2626;">PDF (.pdf)</span>
+              <span class="export-pill" style="background:#1D4ED8;">Word (.docx)</span>
             </div>
           </div>
           <div class="metric-row">
-            <div class="metric-box"><div class="metric-label">Estimated Total</div><div class="metric-value blue">${formatNaira(m.grandTotal)}</div></div>
-            <div class="metric-box"><div class="metric-label">Export Format</div><div class="metric-value" style="font-size:14px;">WhatsApp / PDF</div></div>
+            <div class="metric-box"><div class="metric-label">Grand Total Quote</div><div class="metric-value blue">${formatNaira(m.grandTotal)}</div></div>
+            <div class="metric-box"><div class="metric-label">One-Tap Document Save</div><div class="metric-value" style="font-size:13.5px;">PDF &amp; Word Ready</div></div>
           </div>
         `;
       }
+      if (stepIndex === 2) {
+        return `
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            <div class="ai-bubble-user">
+              <div>&#128206; <strong>2-Bedroom_Plan.jpg</strong> &bull; Voice Note</div>
+              <div class="voice-note-pill">
+                <span style="font-weight:800;">&#9654;</span>
+                <span class="voice-bars" aria-hidden="true">
+                  <span style="height:6px;"></span><span style="height:12px;"></span><span style="height:8px;"></span>
+                  <span style="height:14px;"></span><span style="height:10px;"></span><span style="height:13px;"></span>
+                  <span style="height:7px;"></span><span style="height:11px;"></span>
+                </span>
+                <span>0:07 &bull; Tap Mic to Send</span>
+              </div>
+            </div>
+            <div class="ai-bubble-bot">
+              <strong style="color:#fff;">BlockMaster AI:</strong> Heard your voice note &amp; scanned plan: 7 walls (48m total), 4 doors, 5 windows. Ready with ~24 cement bags &amp; 5.8 tonnes sand.
+            </div>
+          </div>
+          <div class="metric-row">
+            <div class="metric-box"><div class="metric-label">Chat Voice Notes</div><div class="metric-value blue" style="font-size:13.5px;">WhatsApp-Style Mic</div></div>
+            <div class="metric-box"><div class="metric-label">Plan Action</div><div class="metric-value" style="font-size:13.5px;">Send to 3D View</div></div>
+          </div>
+        `;
+      }
+      const isFemale = demoVoiceGender === "female";
       return `
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <div class="ai-bubble-user">Convert my attached 2-bedroom plan to 3D and estimate cement bags.</div>
-          <div class="ai-bubble-bot">
-            <strong style="color:#fff;">BlockMaster AI:</strong> Detected 7 walls, 4 doors &amp; 5 windows. Synced to 3D View with ~22 bags of 50kg cement (1:6 mortar).
+        <div class="demo-chip-row" aria-label="AI live voice gender selector">
+          <button type="button" class="demo-mini-chip ${isFemale ? "active" : ""}" onclick="setDemoVoiceGender('female')">Female AI Voice</button>
+          <button type="button" class="demo-mini-chip ${!isFemale ? "active" : ""}" onclick="setDemoVoiceGender('male')">Male AI Voice</button>
+        </div>
+        <div class="wall-blueprint" style="text-align:center;">
+          <div style="font-size:11.5px;color:#93C5FD;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">
+            Instant Live Voice (${isFemale ? "Female" : "Male"} Voice Active)
+          </div>
+          <div style="display:flex;justify-content:center;align-items:center;gap:4px;height:28px;margin:10px 0;">
+            <span style="width:4px;height:10px;background:#60A5FA;border-radius:3px;"></span>
+            <span style="width:4px;height:22px;background:#3B82F6;border-radius:3px;"></span>
+            <span style="width:4px;height:16px;background:#93C5FD;border-radius:3px;"></span>
+            <span style="width:4px;height:26px;background:#3B82F6;border-radius:3px;"></span>
+            <span style="width:4px;height:14px;background:#60A5FA;border-radius:3px;"></span>
+          </div>
+          <div style="font-size:12px;color:#E2E8F0;line-height:1.45;">
+            &ldquo;For a ${m.lengthStr}m wall using ${demoBlockSize}&quot; blocks, budget <strong>${m.blocks} blocks</strong>, <strong>${m.cementBags} bags of cement</strong>, and 10% wastage.&rdquo;
           </div>
         </div>
-        <div class="metric-box">
-          <div class="metric-label">Free: 3 AI/day &bull; Pro: Unlimited</div>
-          <div class="metric-value blue" style="font-size:14px;">2D-to-3D Sync + Live Voice</div>
+        <div class="metric-row">
+          <div class="metric-box"><div class="metric-label">Response Speed</div><div class="metric-value blue" style="font-size:13.5px;">Low-Latency Stream</div></div>
+          <div class="metric-box"><div class="metric-label">Voice Choice</div><div class="metric-value" style="font-size:13.5px;">${isFemale ? "Female" : "Male"} &bull; Audible HD</div></div>
         </div>
       `;
     }
 
     function updateDemoWallLength(val) {
       demoWallLength = parseFloat(val) || 10;
-      document.getElementById("demo-screen").innerHTML = renderDemoScreen(0);
+      const m = computeWallMetrics(demoWallLength, demoBlockSize);
+      const valSpan = document.querySelector(".mini-slider-box strong");
+      if (valSpan) valSpan.textContent = m.lengthStr + "m";
+      const firstLegend = document.querySelector(".cad-legend .cad-legend-item");
+      if (firstLegend) {
+        firstLegend.innerHTML = `<span class="cad-dot" style="background:#38BDF8;"></span>Blocks (${m.blocks} pcs)`;
+      }
+      drawCadScene();
     }
 
     function setDemoStep(idx) {
+      activeDemoStep = idx;
       document.querySelectorAll(".demo-tab").forEach((b, i) => b.classList.toggle("active", i === idx));
-      document.getElementById("demo-screen").innerHTML = renderDemoScreen(idx);
+      renderCurrentDemoStep(idx, true);
     }
 
     /* Legal Modal */
@@ -1794,8 +2680,12 @@
       selectedContactType = type;
       const input = document.getElementById("contact");
       const label = document.getElementById("contactLabel");
-      document.getElementById("toggle-whatsapp").classList.toggle("active", type === "whatsapp");
-      document.getElementById("toggle-email").classList.toggle("active", type === "email");
+      const waBtn = document.getElementById("toggle-whatsapp");
+      const emBtn = document.getElementById("toggle-email");
+      waBtn.classList.toggle("active", type === "whatsapp");
+      emBtn.classList.toggle("active", type === "email");
+      waBtn.setAttribute("aria-pressed", type === "whatsapp" ? "true" : "false");
+      emBtn.setAttribute("aria-pressed", type === "email" ? "true" : "false");
       label.textContent = type === "whatsapp" ? "WhatsApp Number" : "Email Address";
       input.type = type === "whatsapp" ? "tel" : "email";
       input.placeholder = type === "whatsapp" ? "e.g. +234 803 123 4567" : "e.g. engineer@company.com";
@@ -1812,14 +2702,45 @@
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
+    function triggerNativeShare() {
+      const hasHttp = window.location.protocol.startsWith("http");
+      const url = hasHttp ? window.location.href.split("#")[0] : "";
+      const text = "Check out Block Master by AJO — 3D block calculator, Naira BOQ & PDF/Word reports, and AI plan scanner.";
+      if (navigator.share) {
+        navigator.share({ title: "Block Master by AJO", text, url: url || undefined }).catch(() => {});
+      } else {
+        copyTextToClipboard(url || text, "Share link copied!");
+      }
+    }
+
     function buildShareButtonsMarkup() {
       const hasHttp = window.location.protocol.startsWith("http");
       const url = hasHttp ? window.location.href.split("#")[0] : "";
-      const msg = "Try Block Master by AJO — 3D block calculator, BOQ pricing, and AI plan scanner:";
-      const encText = encodeURIComponent(url ? `${msg} ${url}` : msg);
+      const msg = "Try Block Master by AJO — 3D block calculator, Naira BOQ, PDF/Word export, and AI plan scanner:";
+      const fullText = url ? `${msg} ${url}` : msg;
+      const encText = encodeURIComponent(fullText);
+      const encMsgOnly = encodeURIComponent(msg);
+      const encUrl = encodeURIComponent(url || "https://wa.me/2349018028139");
+      const emailSubject = encodeURIComponent("Try Block Master by AJO (Android App)");
+      const fbHref = url
+        ? `https://www.facebook.com/sharer/sharer.php?u=${encUrl}&quote=${encMsgOnly}`
+        : `https://www.facebook.com/sharer/sharer.php?quote=${encMsgOnly}`;
+      const liHref = url
+        ? `https://www.linkedin.com/sharing/share-offsite/?url=${encUrl}`
+        : `https://www.linkedin.com/feed/?shareActive=true&text=${encText}`;
+      const nativeShareBtn = navigator.share
+        ? `<button type="button" class="share-btn" onclick="triggerNativeShare()">More Share Apps</button>`
+        : "";
       return `
-        <a class="share-btn" href="https://wa.me/?text=${encText}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+        <div class="share-label">Share Block Master with builders &amp; teams:</div>
+        <a class="share-btn wa" href="https://wa.me/?text=${encText}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+        <a class="share-btn x-post" href="https://twitter.com/intent/tweet?text=${encText}" target="_blank" rel="noopener noreferrer">Share on X</a>
+        <a class="share-btn fb" href="${fbHref}" target="_blank" rel="noopener noreferrer">Facebook</a>
+        <a class="share-btn li" href="${liHref}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        <a class="share-btn tg" href="https://t.me/share/url?url=${encUrl}&text=${encMsgOnly}" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a class="share-btn em" href="mailto:?subject=${emailSubject}&body=${encText}">Email</a>
         <button type="button" class="share-btn" onclick="copyTextToClipboard(window.location.href.split('#')[0], 'Link copied!')">Copy Link</button>
+        ${nativeShareBtn}
       `;
     }
 
@@ -1887,7 +2808,9 @@
     }
 
     function toggleFaq(btn) {
-      btn.closest(".faq-item").classList.toggle("open");
+      const item = btn.closest(".faq-item");
+      const isOpen = item.classList.toggle("open");
+      btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
     }
 
     function closeMobileMenu() {
@@ -1918,17 +2841,36 @@
               obs.unobserve(e.target);
             }
           });
-        }, { threshold: 0.12 });
+        }, { threshold: 0.05, rootMargin: "0px 0px -24px 0px" });
         els.forEach((el) => obs.observe(el));
       } else {
         els.forEach((el) => el.classList.add("revealed"));
       }
     }
 
+    function initDemoVisibilityObserver() {
+      const demoShell = document.querySelector(".demo-shell");
+      if (!demoShell || !("IntersectionObserver" in window)) return;
+      const obs = new IntersectionObserver((entries) => {
+        isDemoVisible = entries[0] ? entries[0].isIntersecting : true;
+        if (isDemoVisible && activeDemoStep === 0 && cadAutoRotate && !cadRafId) {
+          startCadLoop();
+        } else if (!isDemoVisible) {
+          stopCadLoop();
+        }
+      }, { threshold: 0.05 });
+      obs.observe(demoShell);
+    }
+
+    window.addEventListener("resize", () => {
+      if (activeDemoStep === 0) drawCadScene();
+    });
+
     document.getElementById("waitlist-form").addEventListener("submit", submitWaitlist);
     document.getElementById("globalShareButtons").innerHTML = buildShareButtonsMarkup();
     setDemoStep(0);
     initReveal();
+    initDemoVisibilityObserver();
   </script>
 </body>
 </html>

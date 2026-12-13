@@ -17,6 +17,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
+import com.google.firebase.ai.type.InlineDataPart
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.Schema
@@ -44,12 +45,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
+import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private const val TAG = "AiChatViewModel"
 private const val PRIMARY_TIMEOUT_MS = 40_000L
 private const val FALLBACK_TIMEOUT_MS = 40_000L
+private const val VOICE_PRIMARY_TIMEOUT_MS = 15_000L
+private const val VOICE_FALLBACK_TIMEOUT_MS = 25_000L
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
@@ -66,6 +70,11 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "deadline exceeded",
 )
 
+enum class AiVoiceGender(val label: String) {
+    FEMALE("Female"),
+    MALE("Male")
+}
+
 data class AiConversationSummary(
     val id: String,
     val title: String,
@@ -78,7 +87,9 @@ data class AiChatMessage(
     val text: String,
     val isUser: Boolean,
     val seqTimeMs: Long = 0L,
-    val imageBitmap: Bitmap? = null
+    val imageBitmap: Bitmap? = null,
+    val voiceNotePath: String? = null,
+    val voiceNoteDurationSec: Int = 0
 )
 
 data class AiQuotaStatus(
@@ -126,10 +137,21 @@ class AiChatViewModel(
                 "   - Compute gross wall area, openings deduction, net masonry area, net & +10% wastage sandcrete blocks, " +
                 "cement bags (standard 1:6 mortar: ~50 pcs per bag for 9\", ~65 pcs/bag for 6\", ~80 pcs/bag for 4\"), " +
                 "and sharp sand (~0.35 tonnes per cement bag).\n" +
-                "2. General Vision & Site Photos: Accurately inspect construction photos, block quality, site layouts, " +
+                "2. Voice Notes & Multimodal Help: When the user sends a spoken voice note audio file, listen attentively, " +
+                "understand every question or wall dimension stated in the voice note, and reply directly and thoroughly.\n" +
+                "3. General Vision & Site Photos: Accurately inspect construction photos, block quality, site layouts, " +
                 "BOQs, invoices, or any everyday photo uploaded by the user.\n" +
-                "3. Smart General & Engineering Intelligence: Give direct, practical, accurate answers on construction " +
+                "4. Smart General & Engineering Intelligence: Give direct, practical, accurate answers on construction " +
                 "methods, mix ratios, lintels/pillars, cost optimization, and everyday questions without unnecessary fluff."
+        )
+    }
+
+    private val liveVoiceSystemPrompt = content {
+        text(
+            "You are BlockMaster Live, a fast, friendly, conversational AI civil engineering and site assistant inside the Block Master app.\n" +
+                "Always reply quickly in natural, warm, clear spoken English sentences (typically 2 to 4 crisp sentences unless the user asks for full calculations). " +
+                "Never use markdown formatting, asterisks, hashtags, or bullet lists so every sentence sounds smooth when read aloud right away. " +
+                "Give exact masonry numbers (blocks, cement bags, sharp sand tonnes, and Naira tips) directly."
         )
     }
 
@@ -216,6 +238,33 @@ class AiChatViewModel(
         createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
     }
 
+    // Ultra-fast interactive Live Voice primary model (MINIMAL thinking = near-instant TTFT)
+    private val liveVoicePrimaryModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = generationConfig {
+                maxOutputTokens = 450
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = ThinkingLevel.MINIMAL
+                }
+            },
+            systemInstruction = liveVoiceSystemPrompt
+        )
+    }
+
+    private val liveVoiceFallbackModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = generationConfig {
+                maxOutputTokens = 550
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = ThinkingLevel.LOW
+                }
+            },
+            systemInstruction = liveVoiceSystemPrompt
+        )
+    }
+
     private val primaryJsonModel by lazy {
         createJsonExtractionModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.LOW)
     }
@@ -234,8 +283,9 @@ class AiChatViewModel(
     private val _activeConversationId = MutableStateFlow<String?>(null)
     val activeConversationId: StateFlow<String?> = _activeConversationId.asStateFlow()
 
-    // In-memory thumbnail cache keyed by seqTimeMs so sent pictures show nicely inside bubbles
+    // In-memory attachment caches keyed by seqTimeMs
     private val _attachedImagesBySeq = MutableStateFlow<Map<Long, Bitmap>>(emptyMap())
+    private val _voiceNotesBySeq = MutableStateFlow<Map<Long, Pair<String, Int>>>(emptyMap())
 
     // Tracks the latest drawing/image bitmap per conversation for Calculator extraction & Live voice Q&A
     private val _planBitmapByConv = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
@@ -278,15 +328,19 @@ class AiChatViewModel(
                     }
             }
         },
-        _attachedImagesBySeq
-    ) { docs, imageMap ->
+        _attachedImagesBySeq,
+        _voiceNotesBySeq
+    ) { docs, imageMap, voiceMap ->
         docs.map { doc ->
+            val vn = if (doc.role == "user") voiceMap[doc.seqTimeMs] else null
             AiChatMessage(
                 id = doc.id,
                 text = doc.text,
                 isUser = doc.role == "user",
                 seqTimeMs = doc.seqTimeMs,
-                imageBitmap = if (doc.role == "user") imageMap[doc.seqTimeMs] else null
+                imageBitmap = if (doc.role == "user") imageMap[doc.seqTimeMs] else null,
+                voiceNotePath = vn?.first,
+                voiceNoteDurationSec = vn?.second ?: 0
             )
         }
     }
@@ -367,13 +421,15 @@ class AiChatViewModel(
     private suspend fun <T> runWithFallback(
         primary: GenerativeModel = primaryModel,
         fallback: GenerativeModel = fallbackModel,
+        primaryTimeoutMs: Long = PRIMARY_TIMEOUT_MS,
+        fallbackTimeoutMs: Long = FALLBACK_TIMEOUT_MS,
         block: suspend (GenerativeModel) -> T
     ): T {
         try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
+            return withTimeout(primaryTimeoutMs) { block(primary) }
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
+            Log.w(TAG, "Primary model timed out after ${primaryTimeoutMs}ms; falling back", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -382,7 +438,7 @@ class AiChatViewModel(
             }
             Log.w(TAG, "Primary model hit transient error; falling back", e)
         }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+        return withTimeout(fallbackTimeoutMs) { block(fallback) }
     }
 
     fun startNewChat() {
@@ -423,55 +479,48 @@ class AiChatViewModel(
             rawText = rawText,
             attachedImage = attachedImage,
             isVoiceTurn = false,
+            onSpeakSentenceChunk = null,
             onReplyComplete = null,
             onTurnError = null
         )
     }
 
-    fun sendVoiceTurn(
-        spokenText: String,
-        attachedImage: Bitmap? = null,
-        onReplyForSpeech: (String) -> Unit,
-        onFailure: (String) -> Unit
+    fun sendVoiceNote(
+        audioFilePath: String,
+        audioBytes: ByteArray,
+        durationSec: Int,
+        attachedImage: Bitmap? = null
     ) {
-        executeChatTurn(
-            rawText = spokenText,
-            attachedImage = attachedImage,
-            isVoiceTurn = true,
-            onReplyComplete = { reply -> onReplyForSpeech(cleanTextForSpeech(reply)) },
-            onTurnError = onFailure
-        )
-    }
-
-    private fun executeChatTurn(
-        rawText: String,
-        attachedImage: Bitmap?,
-        isVoiceTurn: Boolean,
-        onReplyComplete: ((String) -> Unit)?,
-        onTurnError: ((String) -> Unit)?
-    ) {
-        val trimmed = rawText.trim()
-        if (trimmed.isEmpty() && attachedImage == null) return
+        if (audioBytes.isEmpty()) return
         if (_uiState.value is AiChatUiState.Loading || _uiState.value is AiChatUiState.Streaming) {
-            onTurnError?.invoke("Please wait for the current response to finish.")
             return
         }
 
         val quota = quotaStatus.value
         if (!quota.hasFullAccess && quota.isLimitReached) {
-            val limitMsg = "Daily limit reached (${quota.dailyLimit}/${quota.dailyLimit} free requests used today). Upgrade to Pro for unlimited AI."
-            _uiState.value = AiChatUiState.Error(limitMsg)
-            onTurnError?.invoke(limitMsg)
+            _uiState.value = AiChatUiState.Error(
+                "Daily limit reached (${quota.dailyLimit}/${quota.dailyLimit} free requests used today). Upgrade to Pro for unlimited AI."
+            )
             return
         }
 
+        val seqTimeMs = System.currentTimeMillis()
+        val mins = durationSec / 60
+        val secs = durationSec % 60
+        val durLabel = String.format(Locale.US, "%d:%02d", mins, secs)
+        _voiceNotesBySeq.value = _voiceNotesBySeq.value + (seqTimeMs to (audioFilePath to durationSec))
+        if (attachedImage != null) {
+            _attachedImagesBySeq.value = _attachedImagesBySeq.value + (seqTimeMs to attachedImage)
+            lastSubmittedPlanBitmap = attachedImage
+        }
+
         val currentConvId = _activeConversationId.value
-        val activePlanFallback = if (attachedImage == null && currentConvId != null && isVoiceTurn) {
+        val activePlanFallback = if (attachedImage == null && currentConvId != null) {
             _planBitmapByConv.value[currentConvId]
         } else {
             null
         }
-        val effectiveImageForTurn = attachedImage ?: activePlanFallback
+        val effectiveImage = attachedImage ?: activePlanFallback
 
         val historySnapshot = messages.value.map { turn ->
             content(if (turn.isUser) "user" else "model") {
@@ -479,38 +528,26 @@ class AiChatViewModel(
             }
         }
 
-        val seqTimeMs = System.currentTimeMillis()
-        if (attachedImage != null) {
-            _attachedImagesBySeq.value = _attachedImagesBySeq.value + (seqTimeMs to attachedImage)
-            lastSubmittedPlanBitmap = attachedImage
-        }
-
-        val persistedText = when {
-            attachedImage != null && trimmed.isEmpty() -> "[Uploaded Drawing/Image for Analysis]"
-            attachedImage != null -> "[Attached Image] $trimmed"
-            else -> trimmed
-        }
-
-        val basePrompt = when {
-            attachedImage != null && trimmed.isEmpty() ->
-                "Analyze this architectural/structural drawing or image clearly. If it is a floor plan or wall layout, " +
-                    "identify the rooms, dimensions in meters, wall thickness (9\", 6\", or 4\"), door/window counts, " +
-                    "state assumed standard wall height (e.g., 3.0m) if omitted, and list each wall run with total blocks, " +
-                    "cement bags, and sharp sand."
-            else -> trimmed
-        }
-
-        val modelPromptText = if (isVoiceTurn) {
-            "$basePrompt\n\n[Live Voice Mode: Respond naturally, directly, and concisely in plain spoken sentences without markdown bullets, asterisks, or hashtags so it reads aloud smoothly.]"
+        val persistedText = if (attachedImage != null) {
+            "[Attached Image] 🎤 Voice Note ($durLabel)"
         } else {
-            basePrompt
+            "🎤 Voice Note ($durLabel)"
         }
 
-        val multimodalContent: Content = content("user") {
-            if (effectiveImageForTurn != null) {
-                image(effectiveImageForTurn)
+        val audioPrompt = if (effectiveImage != null) {
+            "Listen carefully to this voice note from the user and look at the attached drawing/image. " +
+                "Answer their spoken question directly and thoroughly with accurate engineering metrics and costs."
+        } else {
+            "Listen carefully to this voice note from the user and understand everything they asked. " +
+                "Reply directly, clearly, and helpfully as BlockMaster AI."
+        }
+
+        val multimodalContent = content("user") {
+            if (effectiveImage != null) {
+                image(effectiveImage)
             }
-            text(modelPromptText)
+            part(InlineDataPart(audioBytes, "audio/mp4"))
+            text(audioPrompt)
         }
 
         _uiState.value = AiChatUiState.Loading
@@ -526,10 +563,9 @@ class AiChatViewModel(
                 val err = reserveResult.exceptionOrNull()
                 val msg = when (err) {
                     is DailyQuotaExceededException -> err.message
-                    else -> err?.localizedMessage ?: "Unable to verify daily AI quota. Please ensure you are signed in and online."
-                } ?: "Unable to send message."
+                    else -> err?.localizedMessage ?: "Unable to verify daily AI quota. Please check your connection."
+                } ?: "Unable to send voice note."
                 _uiState.value = AiChatUiState.Error(msg)
-                onTurnError?.invoke(msg)
                 return@launch
             }
 
@@ -564,13 +600,237 @@ class AiChatViewModel(
                         seqTimeMs = System.currentTimeMillis()
                     )
                     if (saveResult.isFailure) {
-                        val saveErr = saveResult.exceptionOrNull()?.localizedMessage
-                            ?: "Response received, but saving chat history failed."
-                        _uiState.value = AiChatUiState.Error(saveErr)
-                        onTurnError?.invoke(saveErr)
+                        _uiState.value = AiChatUiState.Error(
+                            saveResult.exceptionOrNull()?.localizedMessage
+                                ?: "Response received, but saving chat history failed."
+                        )
                     } else {
                         _uiState.value = AiChatUiState.Idle
-                        onReplyComplete?.invoke(replyText.trim())
+                    }
+                } else {
+                    _uiState.value = AiChatUiState.Error("BlockMaster AI could not hear a question in that voice note. Please try recording again clearly.")
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Voice note request timed out", e)
+                _uiState.value = AiChatUiState.Error("Voice note request timed out. Please try again.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Voice note AI generation failed", e)
+                _uiState.value = AiChatUiState.Error(e.localizedMessage ?: "Failed to process voice note.")
+            }
+        }
+    }
+
+    fun sendVoiceTurn(
+        spokenText: String,
+        attachedImage: Bitmap? = null,
+        onSpeakSentenceChunk: (String) -> Unit = {},
+        onReplyForSpeech: (String) -> Unit,
+        onFailure: (String) -> Unit
+    ) {
+        executeChatTurn(
+            rawText = spokenText,
+            attachedImage = attachedImage,
+            isVoiceTurn = true,
+            onSpeakSentenceChunk = { chunk -> onSpeakSentenceChunk(cleanTextForSpeech(chunk)) },
+            onReplyComplete = { reply -> onReplyForSpeech(cleanTextForSpeech(reply)) },
+            onTurnError = onFailure
+        )
+    }
+
+    private fun findSentenceFlushBoundary(text: String, startIndex: Int): Int {
+        if (text.length <= startIndex) return -1
+        for (i in startIndex until text.length) {
+            val ch = text[i]
+            if (ch == '\n') return i + 1
+            if (ch == '.' || ch == '!' || ch == '?') {
+                val nextIsBoundary = (i + 1 < text.length && text[i + 1].isWhitespace())
+                if (nextIsBoundary) return i + 1
+            }
+        }
+        // If clause grows long without punctuation, flush smoothly on comma or space
+        if (text.length - startIndex >= 135) {
+            val commaIdx = text.lastIndexOf(", ", text.length - 1)
+            if (commaIdx > startIndex + 40) return commaIdx + 1
+            val spaceIdx = text.lastIndexOf(' ', text.length - 1)
+            if (spaceIdx > startIndex + 60) return spaceIdx + 1
+        }
+        return -1
+    }
+
+    private fun executeChatTurn(
+        rawText: String,
+        attachedImage: Bitmap?,
+        isVoiceTurn: Boolean,
+        onSpeakSentenceChunk: ((String) -> Unit)?,
+        onReplyComplete: ((String) -> Unit)?,
+        onTurnError: ((String) -> Unit)?
+    ) {
+        val trimmed = rawText.trim()
+        if (trimmed.isEmpty() && attachedImage == null) return
+        if (_uiState.value is AiChatUiState.Loading || _uiState.value is AiChatUiState.Streaming) {
+            onTurnError?.invoke("Please wait for the current response to finish.")
+            return
+        }
+
+        val quota = quotaStatus.value
+        if (!quota.hasFullAccess && quota.isLimitReached) {
+            val limitMsg = "Daily limit reached (${quota.dailyLimit}/${quota.dailyLimit} free requests used today). Upgrade to Pro for unlimited AI."
+            _uiState.value = AiChatUiState.Error(limitMsg)
+            onTurnError?.invoke(limitMsg)
+            return
+        }
+
+        val currentConvId = _activeConversationId.value
+        val activePlanFallback = if (attachedImage == null && currentConvId != null && isVoiceTurn) {
+            _planBitmapByConv.value[currentConvId]
+        } else {
+            null
+        }
+        val effectiveImageForTurn = attachedImage ?: activePlanFallback
+
+        val historyLimit = if (isVoiceTurn) 8 else 20
+        val historySnapshot = messages.value.takeLast(historyLimit).map { turn ->
+            content(if (turn.isUser) "user" else "model") {
+                text(turn.text)
+            }
+        }
+
+        val seqTimeMs = System.currentTimeMillis()
+        if (attachedImage != null) {
+            _attachedImagesBySeq.value = _attachedImagesBySeq.value + (seqTimeMs to attachedImage)
+            lastSubmittedPlanBitmap = attachedImage
+        }
+
+        val persistedText = when {
+            attachedImage != null && trimmed.isEmpty() -> "[Uploaded Drawing/Image for Analysis]"
+            attachedImage != null -> "[Attached Image] $trimmed"
+            else -> trimmed
+        }
+
+        val basePrompt = when {
+            attachedImage != null && trimmed.isEmpty() ->
+                "Analyze this architectural/structural drawing or image clearly. If it is a floor plan or wall layout, " +
+                    "identify the rooms, dimensions in meters, wall thickness (9\", 6\", or 4\"), door/window counts, " +
+                    "state assumed standard wall height (e.g., 3.0m) if omitted, and list each wall run with total blocks, " +
+                    "cement bags, and sharp sand."
+            else -> trimmed
+        }
+
+        val multimodalContent: Content = content("user") {
+            if (effectiveImageForTurn != null) {
+                image(effectiveImageForTurn)
+            }
+            text(basePrompt)
+        }
+
+        _uiState.value = AiChatUiState.Loading
+
+        viewModelScope.launch {
+            val reserveResult = repository.reserveRequestAndSaveUserMessage(
+                userId = currentUserId,
+                conversationId = currentConvId,
+                text = persistedText,
+                seqTimeMs = seqTimeMs
+            )
+            if (reserveResult.isFailure) {
+                val err = reserveResult.exceptionOrNull()
+                val msg = when (err) {
+                    is DailyQuotaExceededException -> err.message
+                    else -> err?.localizedMessage ?: "Unable to verify daily AI quota. Please ensure you are signed in and online."
+                } ?: "Unable to send message."
+                _uiState.value = AiChatUiState.Error(msg)
+                onTurnError?.invoke(msg)
+                return@launch
+            }
+
+            val resolvedConvId = reserveResult.getOrThrow().conversationId
+            if (_activeConversationId.value != resolvedConvId) {
+                _activeConversationId.value = resolvedConvId
+            }
+            if (attachedImage != null) {
+                _planBitmapByConv.value = _planBitmapByConv.value + (resolvedConvId to attachedImage)
+            }
+
+            try {
+                val selectedPrimary = if (isVoiceTurn) liveVoicePrimaryModel else primaryModel
+                val selectedFallback = if (isVoiceTurn) liveVoiceFallbackModel else fallbackModel
+                val pTimeout = if (isVoiceTurn) VOICE_PRIMARY_TIMEOUT_MS else PRIMARY_TIMEOUT_MS
+                val fTimeout = if (isVoiceTurn) VOICE_FALLBACK_TIMEOUT_MS else FALLBACK_TIMEOUT_MS
+
+                val replyText = runWithFallback(
+                    primary = selectedPrimary,
+                    fallback = selectedFallback,
+                    primaryTimeoutMs = pTimeout,
+                    fallbackTimeoutMs = fTimeout
+                ) { model ->
+                    _uiState.value = AiChatUiState.Loading
+                    val chat = model.startChat(history = historySnapshot)
+                    val accumulatedText = StringBuilder()
+                    var spokenCursor = 0
+
+                    chat.sendMessageStream(multimodalContent).collect { chunk ->
+                        val delta = chunk.text
+                        if (!delta.isNullOrEmpty()) {
+                            accumulatedText.append(delta)
+                            val fullSoFar = accumulatedText.toString()
+                            _uiState.value = AiChatUiState.Streaming(fullSoFar)
+
+                            if (isVoiceTurn && onSpeakSentenceChunk != null) {
+                                while (true) {
+                                    val cutEnd = findSentenceFlushBoundary(fullSoFar, spokenCursor)
+                                    if (cutEnd <= spokenCursor) break
+                                    val sentence = fullSoFar.substring(spokenCursor, cutEnd).trim()
+                                    spokenCursor = cutEnd
+                                    if (sentence.isNotEmpty()) {
+                                        onSpeakSentenceChunk(sentence)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    val finalStr = accumulatedText.toString()
+                    if (isVoiceTurn && onSpeakSentenceChunk != null && spokenCursor < finalStr.length) {
+                        val tail = finalStr.substring(spokenCursor).trim()
+                        if (tail.isNotEmpty()) {
+                            onSpeakSentenceChunk(tail)
+                        }
+                    }
+                    finalStr
+                }
+
+                if (replyText.isNotBlank()) {
+                    val trimmedReply = replyText.trim()
+                    if (isVoiceTurn) {
+                        // Release Live Voice UI immediately without blocking on Firestore write
+                        _uiState.value = AiChatUiState.Idle
+                        onReplyComplete?.invoke(trimmedReply)
+                        viewModelScope.launch {
+                            repository.saveModelMessage(
+                                userId = currentUserId,
+                                conversationId = resolvedConvId,
+                                text = trimmedReply,
+                                seqTimeMs = System.currentTimeMillis()
+                            )
+                        }
+                    } else {
+                        val saveResult = repository.saveModelMessage(
+                            userId = currentUserId,
+                            conversationId = resolvedConvId,
+                            text = trimmedReply,
+                            seqTimeMs = System.currentTimeMillis()
+                        )
+                        if (saveResult.isFailure) {
+                            val saveErr = saveResult.exceptionOrNull()?.localizedMessage
+                                ?: "Response received, but saving chat history failed."
+                            _uiState.value = AiChatUiState.Error(saveErr)
+                            onTurnError?.invoke(saveErr)
+                        } else {
+                            _uiState.value = AiChatUiState.Idle
+                            onReplyComplete?.invoke(trimmedReply)
+                        }
                     }
                 } else {
                     val emptyErr = "BlockMaster AI returned an empty response. Please try again."
@@ -789,7 +1049,6 @@ class AiChatViewModel(
             parsedWalls
         }
 
-        // Normalize valid layout coordinates so bottom-left starts cleanly at (0,0)
         val layoutJson = if (rawLayouts.size == parsedWalls.size && rawLayouts.isNotEmpty()) {
             val minX = rawLayouts.minOf { kotlin.math.min(it.x1M, it.x2M) }
             val minY = rawLayouts.minOf { kotlin.math.min(it.y1M, it.y2M) }

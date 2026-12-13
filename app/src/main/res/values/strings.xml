@@ -29,7 +29,7 @@
     <string name="ai_stop_mic_cd">Stop listening</string>
     <string name="ai_listening_hint">Listening… speak your question</string>
     <string name="ai_image_attached_badge">Image attached • Ready to analyze</string>
-    <string name="blockmaster_ai_welcome_desc_v2">Ask masonry &amp; BOQ questions, tap Live Voice to talk naturally, or upload an architectural/structural plan to calculate blocks &amp; costs.</string>
+    <string name="blockmaster_ai_welcome_desc_v2">Type a question, hold or tap the mic to send a WhatsApp-style voice note, tap Live Voice to talk naturally, or upload a plan to calculate blocks &amp; costs.</string>
     <string name="ai_send_to_calculator">Send to Block Calculator</string>
     <string name="ai_extracting_plan">Extracting wall specs for Calculator…</string>
     <string name="ai_live_voice_title">BlockMaster Live</string>

@@ -1360,6 +1360,7 @@
       <a href="#pricing" onclick="closeMobileMenu()">Subscription Plans</a>
       <a href="#faq" onclick="closeMobileMenu()">FAQ</a>
       <a href="#contact" onclick="closeMobileMenu()">Contact Support</a>
+      <a href="./webapp/?install=1" onclick="closeMobileMenu()" style="background:rgba(16,185,129,0.16);border-color:rgba(16,185,129,0.45);color:#fff;">Open Web App (iPhone &amp; Other Devices)</a>
       <button type="button" class="js-apk-download" onclick="closeMobileMenu(); handleApkDownload(event);" style="background:var(--blue-600);color:#fff;border:none;border-radius:10px;padding:12px 14px;font:inherit;font-weight:700;text-align:left;cursor:pointer;">Download Android APK</button>
     </div>
   </header>
@@ -1388,10 +1389,17 @@
               </svg>
               Download Android APK
             </button>
+            <a href="./webapp/?install=1" class="btn btn-outline-dark" style="border-color:rgba(96,165,250,0.55);color:#fff;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <rect x="5" y="2" width="14" height="20" rx="2" />
+                <line x1="12" y1="18" x2="12.01" y2="18" />
+              </svg>
+              Open Web App (iPhone &amp; Other Devices)
+            </a>
             <a href="#pricing" class="btn btn-outline-dark">View Plans</a>
           </div>
           <p class="device-support-note">
-            For Android phones: tap <strong>Download Android APK</strong> above. Using an iPhone or laptop? Tap Download to save or get quick transfer/install steps, and use the live preview card beside this text.
+            Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <a href="./webapp/?install=1">Open Web App (iPhone &amp; Other Devices)</a> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.
           </p>
           <div class="trust-strip">
             <span class="trust-item"><span class="trust-check">&#10003;</span>Free 9&quot;, 6&quot; &amp; 4&quot; Calculator</span>
@@ -1851,17 +1859,17 @@
       const actionsEl = document.getElementById("apkModalActions");
 
       if (device === "ios") {
-        titleEl.textContent = "Using an iPhone / iPad";
-        msgEl.innerHTML = "Android <code>.apk</code> installer files only run on Android devices — open this page on an Android phone to install <strong>BlockMaster.apk</strong> right away.";
+        titleEl.textContent = "Block Master for iPhone & iPad";
+        msgEl.innerHTML = "Android <code>.apk</code> files do not run on iOS — launch the <strong>Block Master Web App</strong> instead to get the full app, save to your Home Screen with its icon, and open full-screen!";
         stepsEl.innerHTML = `
           <ol>
-            <li>Copy or share this link to an Android device and tap <strong>Download Android APK</strong>.</li>
-            <li>Join the <strong>Updates Waitlist</strong> below to get notified of future releases.</li>
+            <li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below.</li>
+            <li>When prompted, tap Safari&apos;s <strong>Share (&uarr;) &rarr; Add to Home Screen</strong> to pin the Block Master icon and open full-screen.</li>
           </ol>
         `;
         actionsEl.innerHTML = `
-          <button type="button" onclick="copyTextToClipboard(window.location.href.split('#')[0], 'Link copied!')" class="btn btn-blue" style="flex:1;">Copy Link for Android</button>
-          <a href="#waitlist" onclick="closeApkModal()" class="btn btn-white" style="flex:1;">Join Waitlist</a>
+          <a href="./webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App (iPhone &amp; Other Devices)</a>
+          <button type="button" onclick="closeApkModal()" class="btn btn-white" style="flex:0.5;">Close</button>
         `;
         document.getElementById("apkInstallModal").classList.add("open");
         return;
@@ -1918,7 +1926,7 @@
           </ol>
         `;
         actionsEl.innerHTML = `
-          <button type="button" class="btn btn-blue" style="flex:1;" onclick="handleApkDownload(event)">Download Again</button>
+          <a href="./webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App on Desktop</a>
           <button type="button" class="btn btn-white" style="flex:1;" onclick="closeApkModal()">Done</button>
         `;
       } else {

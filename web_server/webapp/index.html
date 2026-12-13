@@ -1,0 +1,3749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Block Master — Web App</title>
+  <meta name="description" content="Block Master by AJO — 3D Sandcrete Block Calculator, Naira BOQ, PDF/Word Reports &amp; BlockMaster AI." />
+  <meta name="theme-color" content="#090A0F" id="metaThemeColor" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Block Master" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #090A0F;
+      --surface: #11141D;
+      --surface-var: #1B2230;
+      --primary: #3B82F6;
+      --secondary: #2563EB;
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+      --border: rgba(148, 163, 184, 0.16);
+      --danger: #EF4444;
+      --success: #10B981;
+      --warning: #F59E0B;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body.light {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-var: #E2E8F0;
+      --primary: #2563EB;
+      --secondary: #1D4ED8;
+      --text: #0F172A;
+      --text-muted: #475569;
+      --text-dim: #64748B;
+      --border: rgba(15, 23, 42, 0.12);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: contain;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      background-color: var(--bg);
+    }
+
+    button, input, textarea, select { font-family: inherit; }
+
+    /* Native App Shell Container */
+    #appShell {
+      position: relative;
+      width: 100%;
+      max-width: 560px;
+      height: 100dvh;
+      max-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    @media (min-width: 600px) {
+      body {
+        background: radial-gradient(circle at 50% 0%, rgba(59,130,246,0.12), transparent 60%), #05060A;
+      }
+      body.light {
+        background: #E2E8F0;
+      }
+      #appShell {
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+        box-shadow: 0 24px 64px rgba(0,0,0,0.45);
+      }
+    }
+
+    /* Splash Overlay */
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: #090A0F;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #splashScreen.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-icon-card {
+      width: 104px;
+      height: 104px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255,255,255,0.12);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    }
+    .splash-icon-card img { width: 100%; height: 100%; display: block; }
+    .splash-ajo {
+      position: fixed;
+      bottom: calc(36px + var(--safe-bottom));
+      text-align: center;
+    }
+    .splash-ajo-from { font-size: 12px; color: rgba(255,255,255,0.55); font-weight: 500; }
+    .splash-ajo-brand { font-size: 18px; color: #3B82F6; font-weight: 900; letter-spacing: 3px; margin-top: 2px; }
+
+    /* Auth Screen */
+    #authView {
+      flex: 1;
+      overflow-y: auto;
+      padding: calc(20px + var(--safe-top)) 20px calc(28px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, var(--bg), var(--surface));
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.3);
+    }
+    .auth-logo-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .auth-logo-row img { width: 46px; height: 46px; border-radius: 12px; }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-var);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    .auth-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 10px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .auth-tab.active { background: var(--primary); color: #fff; }
+
+    /* Top App Bar */
+    .top-bar {
+      flex-shrink: 0;
+      padding-top: var(--safe-top);
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+    .top-bar-inner {
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+    }
+    .icon-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:active { background: rgba(59,130,246,0.14); }
+    .bell-dot {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #EF4444;
+    }
+    .top-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      color: var(--text);
+    }
+
+    /* Install Prompt Banner (Shown only in browser when not standalone) */
+    #installBanner {
+      display: none;
+      flex-shrink: 0;
+      background: linear-gradient(90deg, #0F172A, #1E293B);
+      border-bottom: 1px solid rgba(59,130,246,0.45);
+      padding: 9px 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #installBanner.show { display: flex; }
+
+    /* Main Scroll Viewport */
+    #mainContent {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 16px 86px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding-bottom: var(--safe-bottom);
+      z-index: 25;
+    }
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      padding: 9px 4px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 56px;
+    }
+    .nav-item.active { color: var(--primary); }
+    .nav-pill {
+      padding: 4px 14px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-item.active .nav-pill { background: rgba(59,130,246,0.16); }
+
+    /* Floating Action Button (Dashboard) */
+    #dashFab {
+      position: fixed;
+      right: max(18px, calc(50% - 262px));
+      bottom: calc(74px + var(--safe-bottom));
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 10px 26px rgba(37,99,235,0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 30;
+    }
+    #dashFab.show { display: inline-flex; }
+
+    /* Cards & Common UI */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card-soft {
+      background: rgba(59,130,246,0.12);
+      border: 1px solid rgba(59,130,246,0.28);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .section-kicker {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: var(--primary);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface-var);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .badge.pro { background: rgba(59,130,246,0.18); color: var(--primary); }
+    .badge.green { background: rgba(16,185,129,0.16); color: var(--success); }
+
+    /* Inputs & Buttons */
+    .field { margin-bottom: 10px; }
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+    .input {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-var);
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    .input:focus { border-color: var(--primary); }
+    body.light .input { background: #F1F5F9; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: transparent; border-color: var(--primary); color: var(--primary); }
+    .btn-subtle { background: var(--surface-var); color: var(--text); }
+    .btn-green { background: #16A34A; color: #fff; }
+    .btn-red { background: #DC2626; color: #fff; }
+    .btn-word { background: #1D4ED8; color: #fff; }
+    .btn-dark { background: #1E293B; color: #fff; }
+    .btn-ig { background: #E1306C; color: #fff; }
+    .btn-google {
+      width: 100%;
+      background: #fff;
+      color: #0F172A;
+      border: 1px solid #CBD5E1;
+      font-weight: 700;
+    }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Presets & Project Items */
+    .preset-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px;
+    }
+    .project-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    /* 3D Visualizers */
+    .viz-card {
+      background: rgba(27,34,48,0.55);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    body.light .viz-card { background: #EDF2F7; }
+
+    .cad-box {
+      background: #0F172A;
+      border: 1px solid rgba(56,189,248,0.3);
+      border-radius: 14px;
+      padding: 10px;
+      margin-bottom: 14px;
+      color: #F8FAFC;
+    }
+    .cad-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; }
+    .cad-pill {
+      flex-shrink: 0;
+      border: 1px solid rgba(148,163,184,0.28);
+      background: #1E293B;
+      color: #CBD5E1;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .cad-pill.active { background: #2563EB; border-color: #60A5FA; color: #fff; }
+    .cad-canvas-wrap {
+      position: relative;
+      height: 280px;
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0B1220;
+      touch-action: none;
+      user-select: none;
+    }
+    .cad-canvas-wrap canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    .cad-canvas-wrap canvas:active { cursor: grabbing; }
+    .cad-zoom-col {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .cad-zoom-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(148,163,184,0.35);
+      background: rgba(15,23,42,0.85);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* AI Fullscreen Overlay */
+    #aiOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      justify-content: center;
+      background: rgba(0,0,0,0.65);
+    }
+    #aiOverlay.open { display: flex; }
+    .ai-shell {
+      position: relative;
+      width: 100%;
+      max-width: 560px;
+      height: 100dvh;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+    }
+    .ai-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      gap: 6px;
+    }
+    .ai-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg-bubble {
+      max-width: 88%;
+      padding: 11px 14px;
+      border-radius: 16px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg-user {
+      align-self: flex-end;
+      background: var(--primary);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg-bot {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+    .ai-composer {
+      padding: 8px 10px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .ai-input-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .ai-drawer {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      background: rgba(0,0,0,0.55);
+      display: none;
+    }
+    .ai-drawer.open { display: flex; }
+    .ai-drawer-panel {
+      width: 82%;
+      max-width: 310px;
+      height: 100%;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    /* Live Voice Overlay */
+    #liveVoiceOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      justify-content: center;
+      background: #060913;
+    }
+    #liveVoiceOverlay.open { display: flex; }
+    .live-shell {
+      width: 100%;
+      max-width: 560px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(16px + var(--safe-top)) 18px calc(24px + var(--safe-bottom));
+      color: #F8FAFC;
+      background: radial-gradient(circle at 50% 35%, rgba(37,99,235,0.22), #060913 70%);
+    }
+    .orb-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0;
+    }
+    .voice-orb {
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #93C5FD, #2563EB 58%, #1E1B4B);
+      box-shadow: 0 0 42px rgba(59,130,246,0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+    .voice-orb.listening { animation: orbPulse 1.3s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #6EE7B7, #10B981 58%, #064E3B); box-shadow: 0 0 46px rgba(16,185,129,0.6); }
+    .voice-orb.speaking { animation: orbPulse 0.75s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #93C5FD, #3B82F6 58%, #1D4ED8); box-shadow: 0 0 54px rgba(59,130,246,0.72); }
+    .voice-orb.thinking { background: radial-gradient(circle at 35% 30%, #FDE68A, #F59E0B 60%, #78350F); box-shadow: 0 0 44px rgba(245,158,11,0.5); }
+    @keyframes orbPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(4px);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      color: var(--text);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    /* iOS Home Screen Bottom Sheet Guide */
+    #iosInstallSheet {
+      position: fixed;
+      inset: 0;
+      z-index: 160;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(0,0,0,0.72);
+      padding: 14px 14px calc(18px + var(--safe-bottom));
+    }
+    #iosInstallSheet.open { display: flex; }
+    .ios-sheet-card {
+      width: 100%;
+      max-width: 460px;
+      background: #11141D;
+      border: 1.5px solid rgba(59,130,246,0.55);
+      border-radius: 22px;
+      padding: 18px;
+      color: #F8FAFC;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    }
+    .ios-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: rgba(27,34,48,0.85);
+      border: 1px solid rgba(148,163,184,0.18);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    .ios-step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #3B82F6;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Toast */
+    #toastPill {
+      position: fixed;
+      bottom: calc(76px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #0F172A;
+      color: #fff;
+      border: 1px solid var(--primary);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 250;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: 90%;
+      text-align: center;
+    }
+    #toastPill.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <!-- Splash Screen (Matches SplashScreen.kt) -->
+  <div id="splashScreen" aria-hidden="true">
+    <div class="splash-icon-card">
+      <img src="./icon-192.png" alt="Block Master Icon" />
+    </div>
+    <div class="splash-ajo">
+      <div class="splash-ajo-from">from</div>
+      <div class="splash-ajo-brand">AJO</div>
+    </div>
+  </div>
+
+  <div id="appShell">
+    <!-- Home Screen Install Banner (Auto shown in browser until installed/standalone) -->
+    <div id="installBanner">
+      <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+        <img src="./icon-192.png" alt="" style="width:32px;height:32px;border-radius:8px;flex-shrink:0;" />
+        <div style="min-width:0;">
+          <div style="font-size:12px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Install Block Master App</div>
+          <div id="installBannerSub" style="font-size:10.5px;color:#CBD5E1;">Add icon to Home Screen for full-screen view</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button type="button" id="installBannerBtn" class="btn btn-primary" style="min-height:34px;padding:6px 12px;font-size:11.5px;">Add Icon</button>
+        <button type="button" onclick="dismissInstallBanner()" aria-label="Dismiss install banner" style="background:none;border:none;color:#94A3B8;font-size:18px;padding:2px 6px;cursor:pointer;">&times;</button>
+      </div>
+    </div>
+
+    <!-- Authenticated Main App Chrome -->
+    <div id="authedChrome" style="display:none;flex-direction:column;height:100%;">
+      <header class="top-bar">
+        <div class="top-bar-inner">
+          <button type="button" class="icon-btn" onclick="openNotificationsModal()" aria-label="Notifications and updates">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="bell-dot" id="notifDot"></span>
+          </button>
+
+          <div class="top-brand">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2.2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 4v6"/></svg>
+            <span>BLOCK MASTER</span>
+          </div>
+
+          <button type="button" class="icon-btn" onclick="openSettingsModal()" aria-label="Settings">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main id="mainContent"></main>
+
+      <nav class="bottom-nav" aria-label="Main navigation">
+        <button type="button" class="nav-item active" data-tab="0" onclick="switchTab(0)">
+          <span class="nav-pill">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          </span>
+          <span>Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="1" onclick="switchTab(1)">
+          <span class="nav-pill">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="15.01"/></svg>
+          </span>
+          <span>Calculator</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="2" onclick="switchTab(2)">
+          <span class="nav-pill">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          </span>
+          <span>Estimate</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="3" onclick="switchTab(3)">
+          <span class="nav-pill">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          </span>
+          <span>Share</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Auth View (Signed Out / Needs Email Verification) -->
+    <div id="authView" style="display:none;"></div>
+
+    <!-- Dashboard Floating Action Button -->
+    <button type="button" id="dashFab" onclick="openFabChooser()" aria-label="Start calculation or BlockMaster AI">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+  </div>
+
+  <!-- BlockMaster AI Overlay -->
+  <div id="aiOverlay" role="dialog" aria-modal="true" aria-label="BlockMaster AI Assistant">
+    <div class="ai-shell">
+      <div class="ai-header">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="icon-btn" onclick="toggleAiDrawer(true)" aria-label="Chat history">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="16" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <div style="font-weight:800;font-size:14px;">BlockMaster AI</div>
+            <div id="aiQuotaBadge" style="font-size:10.5px;color:var(--primary);font-weight:700;">Free: 0/3 today</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <button type="button" class="btn btn-outline" style="min-height:34px;padding:4px 9px;font-size:11px;" onclick="openLiveVoiceOverlay()">Live Voice</button>
+          <button type="button" class="icon-btn" onclick="startNewAiChat()" title="New Chat" aria-label="New Chat">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button type="button" class="icon-btn" onclick="closeAiOverlay()" aria-label="Close AI">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="aiExtractBar" style="display:none;padding:8px 12px;background:rgba(59,130,246,0.12);border-bottom:1px solid var(--border);align-items:center;justify-content:space-between;gap:8px;">
+        <span style="font-size:11.5px;font-weight:700;color:var(--text);">Send extracted plan directly to 3D Calculator</span>
+        <button type="button" id="aiExtractBtn" class="btn btn-primary" style="min-height:34px;padding:6px 10px;font-size:11.5px;" onclick="extractPlanToCalculator()">Send to Calculator</button>
+      </div>
+
+      <div id="aiMessages" class="ai-messages"></div>
+
+      <div id="aiPendingAttachment" style="display:none;padding:6px 12px;background:var(--surface-var);align-items:center;justify-content:space-between;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img id="aiAttachThumb" alt="Attached plan" style="width:36px;height:36px;object-fit:cover;border-radius:6px;" />
+          <span style="font-size:11.5px;font-weight:700;">Floor plan / photo attached</span>
+        </div>
+        <button type="button" onclick="clearAiAttachment()" style="background:none;border:none;color:var(--danger);font-weight:800;font-size:16px;cursor:pointer;">&times;</button>
+      </div>
+
+      <div class="ai-composer">
+        <div id="aiRecordingBar" style="display:none;align-items:center;justify-content:space-between;padding:6px 10px;margin-bottom:6px;border-radius:10px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);">
+          <span id="aiRecordingTimer" style="font-size:12px;font-weight:700;color:#EF4444;">Recording voice note... 0:00</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" onclick="cancelVoiceNoteRecording()" class="btn btn-subtle" style="min-height:32px;padding:4px 10px;font-size:11px;">Cancel</button>
+            <button type="button" onclick="stopAndSendVoiceNote()" class="btn btn-red" style="min-height:32px;padding:4px 10px;font-size:11px;">Send Voice Note</button>
+          </div>
+        </div>
+        <div class="ai-input-row">
+          <input type="file" id="aiFileInput" accept="image/*" style="display:none;" onchange="handleAiImagePicked(event)" />
+          <button type="button" class="btn btn-subtle" style="min-height:44px;width:44px;padding:0;" onclick="document.getElementById('aiFileInput').click()" aria-label="Attach architectural drawing">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          </button>
+          <button type="button" id="aiMicBtn" class="btn btn-subtle" style="min-height:44px;width:44px;padding:0;" onclick="toggleVoiceNoteRecording()" aria-label="Record WhatsApp-style voice note">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          </button>
+          <textarea id="aiPromptInput" class="input" rows="1" placeholder="Ask about walls, plans, blocks or Naira BOQ..." style="min-height:44px;max-height:110px;resize:none;"></textarea>
+          <button type="button" id="aiSendBtn" class="btn btn-primary" style="min-height:44px;width:44px;padding:0;" onclick="sendAiPrompt()" aria-label="Send message">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- History Drawer -->
+      <div id="aiDrawer" class="ai-drawer" onclick="if(event.target===this) toggleAiDrawer(false)">
+        <div class="ai-drawer-panel">
+          <div class="row-between" style="margin-bottom:6px;">
+            <strong style="font-size:14px;">Saved AI Chats</strong>
+            <button type="button" onclick="toggleAiDrawer(false)" style="background:none;border:none;color:var(--text);font-size:20px;cursor:pointer;">&times;</button>
+          </div>
+          <button type="button" class="btn btn-primary" style="min-height:40px;width:100%;" onclick="startNewAiChat(); toggleAiDrawer(false);">+ New Conversation</button>
+          <div id="aiConvList" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BlockMaster Live Voice Overlay -->
+  <div id="liveVoiceOverlay" role="dialog" aria-modal="true" aria-label="BlockMaster Live Voice">
+    <div class="live-shell">
+      <div class="row-between">
+        <div>
+          <div style="font-weight:800;font-size:16px;">BlockMaster Live</div>
+          <div id="liveStatusSubtitle" style="font-size:11.5px;color:#93C5FD;">Fast Hands-Free Engineering Voice</div>
+        </div>
+        <button type="button" onclick="closeLiveVoiceOverlay()" class="btn btn-subtle" style="min-height:38px;padding:6px 12px;">End</button>
+      </div>
+
+      <div style="display:flex;justify-content:center;gap:8px;">
+        <button type="button" id="voiceFemaleBtn" class="cad-pill active" onclick="setLiveVoiceGender('FEMALE')">Female Voice</button>
+        <button type="button" id="voiceMaleBtn" class="cad-pill" onclick="setLiveVoiceGender('MALE')">Male Voice</button>
+      </div>
+
+      <div class="orb-wrap">
+        <div id="liveVoiceOrb" class="voice-orb">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+        </div>
+        <div id="livePhaseLabel" style="margin-top:14px;font-size:13px;font-weight:800;letter-spacing:0.08em;color:#93C5FD;">TAP MIC OR SPEAK</div>
+      </div>
+
+      <div style="background:rgba(17,20,29,0.88);border:1px solid rgba(148,163,184,0.22);border-radius:16px;padding:14px;max-height:185px;overflow-y:auto;">
+        <div id="liveUserCaption" style="font-size:12px;color:#94A3B8;margin-bottom:6px;"></div>
+        <div id="liveAiCaption" style="font-size:13.5px;color:#F8FAFC;line-height:1.5;">Hi! I'm BlockMaster Live. Ask about walls, blocks, cement, or costs.</div>
+      </div>
+
+      <div style="display:flex;justify-content:center;gap:14px;">
+        <button type="button" id="liveMicActionBtn" class="btn btn-primary" style="min-width:140px;border-radius:999px;" onclick="toggleLiveListening()">Start Listening</button>
+        <button type="button" id="liveMuteBtn" class="btn btn-subtle" style="border-radius:999px;" onclick="toggleLiveMute()">Mute Audio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic App Modal -->
+  <div id="appModal" class="modal-backdrop" onclick="if(event.target===this) closeAppModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong id="appModalTitle" style="font-size:16px;">Dialog</strong>
+        <button type="button" onclick="closeAppModal()" style="background:none;border:none;color:var(--text);font-size:22px;cursor:pointer;" aria-label="Close">&times;</button>
+      </div>
+      <div id="appModalBody"></div>
+    </div>
+  </div>
+
+  <!-- iOS Add to Home Screen Sheet -->
+  <div id="iosInstallSheet" onclick="if(event.target===this) closeIosInstallSheet()">
+    <div class="ios-sheet-card">
+      <div class="row-between" style="margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="./apple-touch-icon.png" alt="Block Master Icon" style="width:44px;height:44px;border-radius:11px;" />
+          <div>
+            <div style="font-weight:800;font-size:15px;">Add Block Master to Home Screen</div>
+            <div style="font-size:11.5px;color:#94A3B8;">Opens full-screen on iPhone &amp; iPad like a native app</div>
+          </div>
+        </div>
+        <button type="button" onclick="closeIosInstallSheet()" style="background:none;border:none;color:#94A3B8;font-size:22px;cursor:pointer;" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="ios-step">
+        <span class="ios-step-num">1</span>
+        <div>Tap Safari&apos;s <strong>Share</strong> button <strong style="color:#60A5FA;">(&#8593; box icon)</strong> at the bottom of your screen.</div>
+      </div>
+      <div class="ios-step">
+        <span class="ios-step-num">2</span>
+        <div>Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong> in the top-right corner.</div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button type="button" onclick="closeIosInstallSheet()" class="btn btn-primary" style="flex:1;">Got It — Continue in App</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastPill" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      sendEmailVerification,
+      sendPasswordResetEmail,
+      updateProfile,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      initializeFirestore,
+      doc,
+      collection,
+      getDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      query,
+      orderBy,
+      where,
+      runTransaction,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+    import {
+      getDatabase,
+      ref as rtdbRef,
+      onValue as rtdbOnValue,
+      get as rtdbGet,
+      set as rtdbSet,
+      remove as rtdbRemove,
+      push as rtdbPush
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+
+    const FIREBASE_PROJECT_ID = "block-60f36";
+    const FIRESTORE_DB_ID = "ai-studio-android-blockmas-b5a6aa20-c56e-4fba-a695-fbdad94e422b";
+    const FIREBASE_API_KEY = "AIzaSyBxH-y_Qaqfy8GLB9AW72ObsHFr6cj1EcY";
+    const ADMIN_EMAIL = "akinyemijoseph2947080@gmail.com";
+    const SUPPORT_EMAIL = "blockmaster3dbyajo@gmail.com";
+    const APP_VERSION = "v2.1.2026 Pro";
+    const DAILY_FREE_AI_LIMIT = 3;
+    const FREE_MAX_PROJECTS = 2;
+
+    const fbApp = initializeApp({
+      apiKey: FIREBASE_API_KEY,
+      authDomain: "block-60f36.firebaseapp.com",
+      databaseURL: "https://block-60f36-default-rtdb.firebaseio.com",
+      projectId: FIREBASE_PROJECT_ID,
+      storageBucket: "block-60f36.firebasestorage.app",
+      messagingSenderId: "751288838716",
+      appId: "1:751288838716:android:c35766a68663b978383139"
+    });
+    const auth = getAuth(fbApp);
+    const firestore = initializeFirestore(fbApp, {}, FIRESTORE_DB_ID);
+    const rtdb = getDatabase(fbApp);
+
+    const PRO_PLANS = {
+      weekly: { id: "weekly", label: "Weekly Pro", badge: "7 Days", priceNaira: 500, days: 7 },
+      monthly: { id: "monthly", label: "Monthly Pro", badge: "Popular", priceNaira: 1500, days: 30 },
+      yearly: { id: "yearly", label: "Yearly Pro", badge: "Best Value", priceNaira: 15000, days: 365 }
+    };
+
+    const state = {
+      user: null,
+      authMode: "login", // login | signup | verify
+      verifyEmail: "",
+      activeTab: 0,
+      isDark: localStorage.getItem("bm_dark") !== "0",
+      currency: "₦",
+      projects: [],
+      selectedShareIds: new Set(),
+      activeProject: createDefaultProject(""),
+      entitlement: { isAdmin: false, isProActive: false, activePlanId: "", expiresAtMs: 0 },
+      billingInfo: { bankName: "OPay (OPay Digital Services Ltd / Paycom)", accountNumber: "", accountName: "Akinyemi Joseph Olusegun", whatsappNumber: "" },
+      myRequests: [],
+      pendingAdminRequests: [],
+      welcomeShownThisSession: false,
+      activeCadWallTab: 0,
+      cadYaw: 35,
+      cadPitch: 36,
+      cadZoom: 1.0,
+      cadSpin: true,
+      cadRafId: 0,
+      // AI State
+      aiConversations: [],
+      activeConvId: null,
+      aiMessages: [],
+      aiUsedToday: 0,
+      aiStreamingText: "",
+      aiBusy: false,
+      aiImageBase64: null,
+      aiImageMime: "image/jpeg",
+      aiImagePreviewUrl: "",
+      aiPlanContextBase64: null,
+      // Voice Notes & Live Voice
+      liveGender: localStorage.getItem("bm_voice_gender") === "MALE" ? "MALE" : "FEMALE",
+      livePhase: "PAUSED",
+      liveMuted: false,
+      liveRunning: false,
+      recognition: null
+    };
+
+    let unsubs = [];
+    let deferredInstallPrompt = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recordTimerId = 0;
+    let recordSeconds = 0;
+    let latestReportPreviewOpen = false;
+    let pendingVerifyCreds = null;
+
+    function clearSubscriptions() {
+      unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+      unsubs = [];
+    }
+
+    function createDefaultProject(uid) {
+      return {
+        id: 0,
+        name: "New Estimation",
+        timestamp: Date.now(),
+        userId: uid || "",
+        blockWidthInches: 9.0,
+        blockWidthMm: 225.0,
+        blockHeightMm: 225.0,
+        blockLengthMm: 450.0,
+        wallHeightM: 3.0,
+        wallLengthM: 15.0,
+        wallCount: 1,
+        wallDimensionsText: "",
+        wallLayoutJson: "",
+        doorCount: 1,
+        doorWidthM: 0.9,
+        doorHeightM: 2.1,
+        windowCount: 2,
+        windowWidthM: 1.2,
+        windowHeightM: 1.2,
+        wastageFactorPercent: 10.0,
+        pricePerBlockNaira: 850.0,
+        pricePerCementBagNaira: 9500.0,
+        pricePerSandTonneNaira: 12000.0,
+        pricePerLaborLayNaira: 250.0,
+        transportationCostNaira: 0.0
+      };
+    }
+
+    /* PWA & Home Screen Installer */
+    function isStandaloneMode() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    function isIosDevice() {
+      const ua = navigator.userAgent || "";
+      return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    }
+
+    function setupPwaInstaller() {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      const params = new URLSearchParams(window.location.search);
+      const installRequested = params.get("install") === "1";
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        updateInstallBannerVisibility(true);
+        if (installRequested && typeof e.prompt === "function") {
+          try {
+            Promise.resolve(e.prompt()).then(() => {
+              deferredInstallPrompt = null;
+              updateInstallBannerVisibility(false);
+            }).catch(() => {});
+          } catch (_) {}
+        }
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        document.getElementById("installBanner").classList.remove("show");
+        showToast("Block Master installed to your Home Screen!");
+      });
+
+      document.getElementById("installBannerBtn").addEventListener("click", triggerHomeScreenInstall);
+
+      if (!isStandaloneMode()) {
+        if (installRequested && isIosDevice()) {
+          setTimeout(() => openIosInstallSheet(), 500);
+        }
+        if (installRequested || !localStorage.getItem("bm_install_dismissed")) {
+          updateInstallBannerVisibility(true);
+        }
+      }
+    }
+
+    function updateInstallBannerVisibility(forceShow) {
+      const banner = document.getElementById("installBanner");
+      if (isStandaloneMode()) {
+        banner.classList.remove("show");
+        return;
+      }
+      const sub = document.getElementById("installBannerSub");
+      const btn = document.getElementById("installBannerBtn");
+      if (isIosDevice()) {
+        sub.textContent = "Tap Add Icon to pin full-screen app on iPhone/iPad";
+        btn.textContent = "Add to Home";
+        banner.classList.add("show");
+      } else if (deferredInstallPrompt || forceShow) {
+        sub.textContent = deferredInstallPrompt
+          ? "1-tap install onto your Home Screen (Fullscreen)"
+          : "Use browser menu -> Install App / Add to Home Screen";
+        btn.textContent = "Install App";
+        banner.classList.add("show");
+      }
+    }
+
+    window.dismissInstallBanner = function () {
+      localStorage.setItem("bm_install_dismissed", "1");
+      document.getElementById("installBanner").classList.remove("show");
+    };
+
+    window.triggerHomeScreenInstall = async function () {
+      if (isStandaloneMode()) {
+        showToast("Already running in fullscreen app mode!");
+        return;
+      }
+      if (isIosDevice()) {
+        openIosInstallSheet();
+        return;
+      }
+      if (deferredInstallPrompt) {
+        try {
+          await deferredInstallPrompt.prompt();
+          const res = await deferredInstallPrompt.userChoice;
+          if (res && res.outcome === "accepted") {
+            showToast("Adding Block Master icon to your Home Screen...");
+          }
+          deferredInstallPrompt = null;
+          updateInstallBannerVisibility(false);
+          return;
+        } catch (_) {}
+      }
+      openAppModal("Install on Your Device", `
+        <p style="font-size:13px;color:var(--text-muted);line-height:1.55;">
+          To launch <strong>Block Master</strong> full-screen with its app icon from your Home Screen or Desktop:
+        </p>
+        <div class="ios-step"><span class="ios-step-num">1</span><div><strong>Chrome / Edge (Desktop &amp; Android):</strong> Tap the browser menu (<strong>&#8942;</strong> or install icon in the address bar) and choose <strong>Install Block Master</strong> or <strong>Add to Home Screen</strong>.</div></div>
+        <div class="ios-step"><span class="ios-step-num">2</span><div><strong>iPhone / iPad (Safari):</strong> Tap <strong>Share (&#8593;) &rarr; Add to Home Screen</strong>.</div></div>
+      `);
+    };
+
+    window.openIosInstallSheet = function () {
+      document.getElementById("iosInstallSheet").classList.add("open");
+    };
+    window.closeIosInstallSheet = function () {
+      document.getElementById("iosInstallSheet").classList.remove("open");
+    };
+
+    /* Helpers */
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function formatCurrency(val, sym = state.currency) {
+      const n = Number(val) || 0;
+      return sym + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatNum(val, dec = 2) {
+      return (Number(val) || 0).toFixed(dec);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toastPill");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__bmToastTid);
+      window.__bmToastTid = setTimeout(() => el.classList.remove("show"), 2700);
+    }
+
+    function copyText(text, toastMsg = "Copied to clipboard!") {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(toastMsg)).catch(() => fallbackCopy(text, toastMsg));
+      } else {
+        fallbackCopy(text, toastMsg);
+      }
+    }
+
+    function fallbackCopy(text, toastMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast(toastMsg); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    function applyTheme() {
+      document.body.classList.toggle("light", !state.isDark);
+      document.getElementById("metaThemeColor").setAttribute("content", state.isDark ? "#090A0F" : "#F8FAFC");
+      localStorage.setItem("bm_dark", state.isDark ? "1" : "0");
+    }
+
+    function hasFullAccess() {
+      return state.entitlement.isAdmin || state.entitlement.isProActive;
+    }
+
+    function isAdminUser(u = state.user) {
+      return !!(u && u.emailVerified && (u.email || "").trim().toLowerCase() === ADMIN_EMAIL);
+    }
+
+    function todayDateKey() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    /* Engineering Formulas (Exact parity with BlockProject.kt & BlockViewModel.kt) */
+    function getParsedWalls(p) {
+      const intended = Math.max(1, parseInt(p.wallCount, 10) || 1);
+      const list = [];
+      if (p.wallDimensionsText && p.wallDimensionsText.trim()) {
+        const segs = p.wallDimensionsText.split("|");
+        for (let i = 0; i < segs.length; i++) {
+          const parts = segs[i].split(",");
+          const len = parseFloat(parts[0]);
+          const h = parseFloat(parts[1]);
+          const d = parts[2] !== undefined && parts[2] !== "" ? parseInt(parts[2], 10) : (list.length === 0 && intended === 1 ? (p.doorCount || 0) : 0);
+          const w = parts[3] !== undefined && parts[3] !== "" ? parseInt(parts[3], 10) : (list.length === 0 && intended === 1 ? (p.windowCount || 0) : 0);
+          list.push({
+            length: Number.isFinite(len) && len > 0 ? len : (p.wallLengthM || 15),
+            height: Number.isFinite(h) && h > 0 ? h : (p.wallHeightM || 3),
+            doorCount: Number.isFinite(d) ? d : 0,
+            windowCount: Number.isFinite(w) ? w : 0
+          });
+        }
+      }
+      while (list.length < intended) {
+        const isFirst = list.length === 0;
+        list.push({
+          length: p.wallLengthM || 15,
+          height: p.wallHeightM || 3,
+          doorCount: isFirst ? (p.doorCount || 0) : 0,
+          windowCount: isFirst ? (p.windowCount || 0) : 0
+        });
+      }
+      return list.slice(0, intended);
+    }
+
+    function updateWallAt(p, index, patch) {
+      const walls = getParsedWalls(p);
+      walls[index] = { ...walls[index], ...patch };
+      const serialized = walls.map((w) => `${w.length},${w.height},${w.doorCount},${w.windowCount}`).join("|");
+      const totalDoors = walls.reduce((acc, w) => acc + (parseInt(w.doorCount, 10) || 0), 0);
+      const totalWins = walls.reduce((acc, w) => acc + (parseInt(w.windowCount, 10) || 0), 0);
+      return {
+        ...p,
+        wallDimensionsText: serialized,
+        wallLengthM: walls[0]?.length ?? p.wallLengthM,
+        wallHeightM: walls[0]?.height ?? p.wallHeightM,
+        doorCount: totalDoors,
+        windowCount: totalWins
+      };
+    }
+
+    function calculateMetrics(p) {
+      const walls = getParsedWalls(p);
+      let gross = 0;
+      let totalDoors = 0;
+      let totalWins = 0;
+      walls.forEach((w) => {
+        const h = w.height > 0 ? w.height : 3.0;
+        const l = w.length > 0 ? w.length : 15.0;
+        gross += l * h;
+        totalDoors += Math.max(0, w.doorCount || 0);
+        totalWins += Math.max(0, w.windowCount || 0);
+      });
+      const openings = totalDoors * ((p.doorWidthM || 0.9) * (p.doorHeightM || 2.1)) +
+                       totalWins * ((p.windowWidthM || 1.2) * (p.windowHeightM || 1.2));
+      const net = Math.max(0, gross - openings);
+      const mortarJointMm = 12.5;
+      const bLen = (p.blockLengthMm || 450) + mortarJointMm;
+      const bHt = (p.blockHeightMm || 225) + mortarJointMm;
+      const blockArea = (bLen / 1000.0) * (bHt / 1000.0);
+      const rawBlocks = blockArea > 0 ? net / blockArea : 0;
+      const wastePct = Number(p.wastageFactorPercent) || 0;
+      const finalBlocks = wastePct > 0 ? Math.ceil(rawBlocks * (1 + wastePct / 100.0)) : Math.ceil(rawBlocks);
+      const bWidth = Number(p.blockWidthMm) || 225;
+      const blocksPerBag = bWidth >= 210 ? 50 : (bWidth >= 140 ? 65 : 80);
+      const cementBags = finalBlocks > 0 ? Math.max(1, Math.ceil(finalBlocks / blocksPerBag)) : 0;
+      const sandTonnes = cementBags * 0.35;
+      const blockCost = finalBlocks * (Number(p.pricePerBlockNaira) || 0);
+      const totalBoqCost = blockCost + (Number(p.transportationCostNaira) || 0);
+      return {
+        grossWallAreaM2: gross,
+        openingsAreaM2: openings,
+        netWallAreaM2: net,
+        rawBlockCount: rawBlocks,
+        finalBlockCount: finalBlocks,
+        cementBagsCount: cementBags,
+        sandTonnes,
+        blockCost,
+        totalBoqCost
+      };
+    }
+
+    function populateProjectEstimates(p) {
+      const m = calculateMetrics(p);
+      return {
+        ...p,
+        estimatedBlockCount: m.finalBlockCount,
+        estimatedCementBags: m.cementBagsCount,
+        estimatedSandTonnes: m.sandTonnes,
+        estimatedLaborCost: m.finalBlockCount * (Number(p.pricePerLaborLayNaira) || 250),
+        estimatedTotalCost: m.totalBoqCost,
+        estimatedNetWallAreaM2: m.netWallAreaM2,
+        estimatedGrossWallAreaM2: m.grossWallAreaM2,
+        estimatedOpeningsAreaM2: m.openingsAreaM2,
+        estimatedBlockCost: m.blockCost,
+        estimatedCementBagsCost: m.cementBagsCount * (Number(p.pricePerCementBagNaira) || 9500),
+        estimatedSandCost: m.sandTonnes * (Number(p.pricePerSandTonneNaira) || 12000)
+      };
+    }
+
+    /* BillingCrypto (Exact WebCrypto parity with BillingCrypto.kt HKDF-SHA256 + AES-256-GCM) */
+    async function deriveBillingKey() {
+      const ikm = new TextEncoder().encode(`blockcalculator.app|${FIRESTORE_DB_ID}|${FIREBASE_API_KEY}|blockmaster_opay_v2`);
+      const salt = new TextEncoder().encode("AJO_BLOCKMASTER_OPAY_AES256_SALT_V2");
+      const info = new TextEncoder().encode("opay_billing_envelope_aes_256_gcm");
+      const baseKey = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveKey"]);
+      return crypto.subtle.deriveKey(
+        { name: "HKDF", hash: "SHA-256", salt, info },
+        baseKey,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
+
+    async function decryptBillingEnvelope(b64) {
+      if (!b64) return null;
+      try {
+        const bin = Uint8Array.from(atob(b64.trim()), (c) => c.charCodeAt(0));
+        if (bin.length <= 28) return null;
+        const iv = bin.slice(0, 12);
+        const cipher = bin.slice(12);
+        const key = await deriveBillingKey();
+        const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+        const json = JSON.parse(new TextDecoder().decode(plainBuf));
+        const acc = String(json.accountNumber || "").replace(/\D/g, "");
+        if (acc.length !== 10) return null;
+        return {
+          bankName: json.bankName || "OPay (OPay Digital Services Ltd / Paycom)",
+          accountNumber: acc,
+          accountName: json.accountName || "Akinyemi Joseph Olusegun",
+          whatsappNumber: json.whatsappNumber || ""
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function encryptBillingEnvelope(info) {
+      const payload = JSON.stringify({
+        bankName: info.bankName.trim(),
+        accountNumber: String(info.accountNumber || "").replace(/\D/g, ""),
+        accountName: info.accountName.trim(),
+        whatsappNumber: (info.whatsappNumber || "").trim()
+      });
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveBillingKey();
+      const encBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(payload));
+      const encArr = new Uint8Array(encBuf);
+      const combined = new Uint8Array(iv.length + encArr.length);
+      combined.set(iv, 0);
+      combined.set(encArr, iv.length);
+      let s = "";
+      combined.forEach((b) => (s += String.fromCharCode(b)));
+      return btoa(s);
+    }
+
+    /* Authentication Flows */
+    function friendlyAuthError(err) {
+      const code = err?.code || "";
+      if (code === "auth/unauthorized-domain") {
+        return `Domain "${window.location.hostname}" is not yet authorized in Firebase Console -> Authentication -> Settings -> Authorized domains. Email/password still works, or ask admin to add this domain.`;
+      }
+      if (code === "auth/popup-closed-by-user") return "Google Sign-In was cancelled.";
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+        return "Invalid email or password. Please check and try again.";
+      }
+      if (code === "auth/email-already-in-use") return "An account with this email already exists. Please Log In instead.";
+      if (code === "auth/weak-password") return "Password should be at least 6 characters.";
+      return err?.message || "Authentication failed.";
+    }
+
+    function renderAuthScreen() {
+      const el = document.getElementById("authView");
+      if (state.authMode === "verify") {
+        el.innerHTML = `
+          <div class="auth-card" style="text-align:center;">
+            <div style="width:62px;height:62px;border-radius:50%;background:rgba(59,130,246,0.16);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            </div>
+            <h2 style="font-size:20px;margin-bottom:8px;">Verify Your Email</h2>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.55;margin-bottom:18px;">
+              We sent a verification link to <strong>${escapeHtml(state.verifyEmail)}</strong>. Open your inbox (or Spam folder), click the link, then return here and log in.
+            </p>
+            <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:8px;" onclick="switchAuthMode('login')">Back to Log In</button>
+            <button type="button" class="btn btn-subtle" style="width:100%;" onclick="resendVerificationLink()">Resend Verification Email</button>
+          </div>
+        `;
+        return;
+      }
+
+      const isLogin = state.authMode === "login";
+      el.innerHTML = `
+        <div class="auth-card">
+          <div class="auth-logo-row">
+            <img src="./icon-192.png" alt="Block Master" />
+            <div>
+              <div style="font-size:18px;font-weight:900;letter-spacing:0.04em;">BLOCK MASTER</div>
+              <div style="font-size:11.5px;color:var(--text-muted);">3D Masonry BOQ &amp; AI Assistant &bull; from AJO</div>
+            </div>
+          </div>
+
+          <div class="auth-tabs">
+            <button type="button" class="auth-tab ${isLogin ? "active" : ""}" onclick="switchAuthMode('login')">Log In</button>
+            <button type="button" class="auth-tab ${!isLogin ? "active" : ""}" onclick="switchAuthMode('signup')">Sign Up</button>
+          </div>
+
+          <button type="button" id="googleSignInBtn" class="btn btn-google" onclick="handleGoogleSignIn()" style="margin-bottom:14px;">
+            <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.47H12v4.68h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.58-5.13 3.58-8.77z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.85-2.98c-1.07.72-2.44 1.15-4.1 1.15-3.15 0-5.82-2.13-6.77-4.99H1.25v3.08C3.23 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.23 14.28A7.2 7.2 0 0 1 4.85 12c0-.79.14-1.56.38-2.28V6.64H1.25A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.25 5.36l3.98-3.08z"/><path fill="#EA4335" d="M12 4.73c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.3 0 3.23 2.7 1.25 6.64l3.98 3.08c.95-2.86 3.62-4.99 6.77-4.99z"/></svg>
+            Continue with Google
+          </button>
+
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <span style="flex:1;height:1px;background:var(--border);"></span>
+            <span style="font-size:11px;color:var(--text-dim);font-weight:700;">OR EMAIL</span>
+            <span style="flex:1;height:1px;background:var(--border);"></span>
+          </div>
+
+          <form onsubmit="handleEmailAuthSubmit(event)">
+            ${!isLogin ? `
+              <div class="field">
+                <label for="authName">Full Name</label>
+                <input id="authName" class="input" type="text" placeholder="e.g. Engr. Joseph Akinyemi" required minlength="2" />
+              </div>
+            ` : ""}
+            <div class="field">
+              <label for="authEmail">Email Address</label>
+              <input id="authEmail" class="input" type="email" placeholder="example@domain.com" required />
+            </div>
+            <div class="field">
+              <label for="authPass">Password</label>
+              <input id="authPass" class="input" type="password" placeholder="Minimum 6 characters" required minlength="6" />
+            </div>
+            ${!isLogin ? `
+              <div class="field">
+                <label for="authPass2">Confirm Password</label>
+                <input id="authPass2" class="input" type="password" placeholder="Re-enter password" required minlength="6" />
+              </div>
+            ` : `
+              <div style="text-align:right;margin-bottom:12px;">
+                <button type="button" onclick="openForgotPasswordModal()" style="background:none;border:none;color:var(--primary);font-size:12px;font-weight:700;cursor:pointer;">Forgot Password?</button>
+              </div>
+            `}
+            <div id="authErrorBox" style="display:none;margin-bottom:10px;padding:10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.4);color:#FCA5A5;font-size:12px;line-height:1.45;"></div>
+            <button type="submit" id="authSubmitBtn" class="btn btn-primary" style="width:100%;">
+              ${isLogin ? "Log In to Block Master" : "Create Account"}
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    window.switchAuthMode = function (mode) {
+      state.authMode = mode;
+      renderAuthScreen();
+    };
+
+    function showAuthError(msg) {
+      const box = document.getElementById("authErrorBox");
+      if (box) {
+        box.textContent = msg;
+        box.style.display = "block";
+      } else {
+        showToast(msg);
+      }
+    }
+
+    window.handleGoogleSignIn = async function () {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        const code = err?.code || "";
+        if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+          try { await signInWithRedirect(auth, provider); return; } catch (e2) { showAuthError(friendlyAuthError(e2)); return; }
+        }
+        showAuthError(friendlyAuthError(err));
+      }
+    };
+
+    window.handleEmailAuthSubmit = async function (e) {
+      e.preventDefault();
+      const email = document.getElementById("authEmail").value.trim();
+      const pass = document.getElementById("authPass").value;
+      const btn = document.getElementById("authSubmitBtn");
+      btn.disabled = true;
+      try {
+        if (state.authMode === "signup") {
+          const name = document.getElementById("authName").value.trim();
+          const pass2 = document.getElementById("authPass2").value;
+          if (pass !== pass2) { showAuthError("Passwords do not match."); btn.disabled = false; return; }
+          const cred = await createUserWithEmailAndPassword(auth, email, pass);
+          if (name) await updateProfile(cred.user, { displayName: name });
+          await sendEmailVerification(cred.user);
+          await signOut(auth);
+          pendingVerifyCreds = { email, pass };
+          state.verifyEmail = email;
+          state.authMode = "verify";
+          renderAuthScreen();
+        } else {
+          const cred = await signInWithEmailAndPassword(auth, email, pass);
+          if (!cred.user.emailVerified) {
+            pendingVerifyCreds = { email, pass };
+            state.verifyEmail = email;
+            state.authMode = "verify";
+            await signOut(auth);
+            renderAuthScreen();
+          } else {
+            pendingVerifyCreds = null;
+          }
+        }
+      } catch (err) {
+        showAuthError(friendlyAuthError(err));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    window.resendVerificationLink = async function () {
+      if (!pendingVerifyCreds) {
+        showToast("Please log in briefly with your email and password to resend.");
+        return;
+      }
+      try {
+        const cred = await signInWithEmailAndPassword(auth, pendingVerifyCreds.email, pendingVerifyCreds.pass);
+        if (cred.user.emailVerified) {
+          pendingVerifyCreds = null;
+          showToast("Email is already verified! Signing you in...");
+          return;
+        }
+        await sendEmailVerification(cred.user);
+        await signOut(auth);
+        showToast("Verification email re-sent! Check Inbox & Spam.");
+      } catch (err) {
+        showToast(friendlyAuthError(err));
+      }
+    };
+
+    window.openForgotPasswordModal = function () {
+      openAppModal("Reset Password", `
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">Enter your registered email address and Firebase will send a recovery link.</p>
+        <div class="field"><label for="resetEmailIn">Email Address</label><input id="resetEmailIn" class="input" type="email" placeholder="example@domain.com" /></div>
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitPasswordReset()">Send Recovery Link</button>
+      `);
+    };
+
+    window.submitPasswordReset = async function () {
+      const email = (document.getElementById("resetEmailIn")?.value || "").trim();
+      if (!email) { showToast("Please enter an email address."); return; }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        closeAppModal();
+        showToast("Recovery link sent! Check your inbox.");
+      } catch (err) {
+        showToast(friendlyAuthError(err));
+      }
+    };
+
+    /* Firebase User Subscriptions (RTDB + Firestore) */
+    function bindUserSubscriptions(user) {
+      clearSubscriptions();
+      const uid = user.uid;
+      const isAdmin = isAdminUser(user);
+      state.entitlement.isAdmin = isAdmin;
+
+      // Load local cache instantaneously
+      try {
+        const cached = JSON.parse(localStorage.getItem(`bm_projects_${uid}`) || "[]");
+        if (Array.isArray(cached) && cached.length) {
+          state.projects = cached.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        }
+      } catch (_) {}
+
+      // RTDB Projects sync (matches BlockViewModel.kt users/{uid}/projects)
+      const projRef = rtdbRef(rtdb, `users/${uid}/projects`);
+      const unsubProj = rtdbOnValue(projRef, (snap) => {
+        const val = snap.val();
+        const list = [];
+        if (val && typeof val === "object") {
+          Object.values(val).forEach((item) => {
+            if (item && typeof item === "object") list.push(item);
+          });
+        }
+        list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        state.projects = list;
+        localStorage.setItem(`bm_projects_${uid}`, JSON.stringify(list));
+        if (state.activeTab === 0 || state.activeTab === 3) renderActiveTab();
+      });
+      unsubs.push(() => unsubProj());
+
+      // Firestore Entitlement listener
+      const entRef = doc(firestore, "users", uid, "entitlement", "current");
+      const unsubEnt = onSnapshot(entRef, (snap) => {
+        const data = snap.exists() ? snap.data() : null;
+        const exp = data && typeof data.expiresAtMs === "number" ? data.expiresAtMs : 0;
+        const active = exp > Date.now();
+        state.entitlement = {
+          isAdmin: isAdminUser(auth.currentUser),
+          isProActive: active,
+          activePlanId: active ? (data.planId || "monthly") : "",
+          expiresAtMs: exp
+        };
+        updateAiQuotaUI();
+        if (state.activeTab === 0) renderActiveTab();
+      }, () => {});
+      unsubs.push(unsubEnt);
+
+      // Firestore Encrypted OPay Billing Details
+      const billRef = doc(firestore, "app_config", "billing");
+      const unsubBill = onSnapshot(billRef, async (snap) => {
+        if (!snap.exists()) return;
+        const d = snap.data();
+        const dec = await decryptBillingEnvelope(d.encryptedPayload || "");
+        if (dec) state.billingInfo = dec;
+      }, () => {});
+      unsubs.push(unsubBill);
+
+      // Firestore Today's AI Quota
+      const qRef = doc(firestore, "users", uid, "ai_quota", todayDateKey());
+      const unsubQ = onSnapshot(qRef, (snap) => {
+        state.aiUsedToday = snap.exists() ? (Number(snap.data().requestCount) || 0) : 0;
+        updateAiQuotaUI();
+      }, () => {});
+      unsubs.push(unsubQ);
+
+      // Firestore AI Conversations
+      const convQ = query(collection(firestore, "users", uid, "ai_conversations"), orderBy("seqTimeMs", "desc"));
+      const unsubConv = onSnapshot(convQ, (snap) => {
+        state.aiConversations = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderAiConversationsDrawer();
+      }, () => {});
+      unsubs.push(unsubConv);
+
+      // Subscription Requests (User's own + Admin pending)
+      const myReqQ = query(collection(firestore, "subscription_requests"), where("userId", "==", uid));
+      const unsubMyReq = onSnapshot(myReqQ, (snap) => {
+        state.myRequests = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      }, () => {});
+      unsubs.push(unsubMyReq);
+
+      if (isAdmin) {
+        const pendingQ = query(collection(firestore, "subscription_requests"), where("status", "==", "pending"));
+        const unsubAdm = onSnapshot(pendingQ, (snap) => {
+          state.pendingAdminRequests = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        }, () => {});
+        unsubs.push(unsubAdm);
+      }
+
+      if (!state.welcomeShownThisSession && !hasFullAccess()) {
+        state.welcomeShownThisSession = true;
+        setTimeout(() => {
+          if (state.user && !hasFullAccess() && !isStandaloneInstallModalOpen()) {
+            openWelcomePlansModal();
+          }
+        }, 700);
+      }
+    }
+
+    function isStandaloneInstallModalOpen() {
+      return document.getElementById("iosInstallSheet").classList.contains("open");
+    }
+
+    /* Navigation & Screens */
+    window.switchTab = function (idx) {
+      if (idx !== 1) stopCadSpinLoop();
+      state.activeTab = idx;
+      document.querySelectorAll(".nav-item").forEach((b, i) => b.classList.toggle("active", i === idx));
+      document.getElementById("dashFab").classList.toggle("show", idx === 0 && !!state.user);
+      document.getElementById("mainContent").scrollTop = 0;
+      renderActiveTab();
+    };
+
+    function renderActiveTab() {
+      const container = document.getElementById("mainContent");
+      if (!state.user) return;
+      if (state.activeTab === 0) renderDashboard(container);
+      else if (state.activeTab === 1) renderCalculator(container);
+      else if (state.activeTab === 2) renderEstimate(container);
+      else renderShare(container);
+    }
+
+    /* TAB 0: DASHBOARD */
+    function renderDashboard(el) {
+      const ent = state.entitlement;
+      const badgeText = ent.isAdmin
+        ? `Admin &bull; ${state.projects.length} Saved`
+        : ent.isProActive
+        ? `Pro &bull; ${state.projects.length} Saved`
+        : `Free: ${state.projects.length}/${FREE_MAX_PROJECTS} Saved`;
+
+      el.innerHTML = `
+        <div class="card-soft">
+          <div style="font-size:12px;font-weight:700;color:var(--primary);margin-bottom:4px;">Civil &amp; Construction Suite</div>
+          <div style="font-size:21px;font-weight:900;line-height:1.2;margin-bottom:8px;">Precision Block Masonry BOQ</div>
+          <div style="font-size:12.5px;color:var(--text-muted);line-height:1.5;">
+            Calculate individual block thicknesses, dimensions, full wall gaps, cement usage, tonnes of sharp sand &amp; generate sharing reports cleanly.
+          </div>
+        </div>
+
+        <div class="section-kicker">Preset Standard Masonry Sizes</div>
+        <div class="grid-3" style="margin-bottom:20px;">
+          <div class="preset-card">
+            <div style="font-weight:800;font-size:14px;">9 inch</div>
+            <div style="font-size:11px;font-weight:700;color:var(--primary);">225mm size</div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Main load bearing</div>
+          </div>
+          <div class="preset-card">
+            <div style="font-weight:800;font-size:14px;">6 inch</div>
+            <div style="font-size:11px;font-weight:700;color:var(--primary);">150mm size</div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Partitioning wall</div>
+          </div>
+          <div class="preset-card">
+            <div style="font-weight:800;font-size:14px;">4 inch</div>
+            <div style="font-size:11px;font-weight:700;color:var(--primary);">100mm size</div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Light partition</div>
+          </div>
+        </div>
+
+        <div class="row-between" style="margin-bottom:12px;">
+          <strong style="font-size:15px;">SAVED ESTIMATIONS</strong>
+          <span class="badge ${hasFullAccess() ? "pro" : ""}" onclick="if(!${hasFullAccess()}) openPaywallModal('Upgrade to save unlimited projects.');">${badgeText}</span>
+        </div>
+
+        ${state.projects.length === 0 ? `
+          <div class="card" style="text-align:center;padding:34px 16px;">
+            <div style="font-size:14px;font-weight:700;color:var(--text-muted);margin-bottom:12px;">No saved calculations found.</div>
+            <button type="button" class="btn btn-primary" onclick="startNewProjectInCalc()">+ Create Estimate Now</button>
+          </div>
+        ` : state.projects.map((p) => {
+          const dt = new Date(p.timestamp || Date.now()).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+          const m = calculateMetrics(p);
+          return `
+            <div class="project-item" style="margin-bottom:10px;" onclick="loadProjectIntoCalculator(${p.id})">
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name || "Untitled Project")}</div>
+                <div style="font-size:10.5px;color:var(--text-dim);margin-top:2px;">${dt} &bull; ${m.finalBlockCount} blocks &bull; ${formatCurrency(m.totalBoqCost)}</div>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+                  <span class="badge pro" style="font-size:10px;">${Math.round(p.blockWidthInches || 9)}&quot; Blocks</span>
+                  <span style="font-size:11px;color:var(--text-muted);">&bull; ${p.wallCount || 1} Wall(s)</span>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button type="button" onclick="event.stopPropagation(); deleteSavedProject(${p.id})" class="icon-btn" style="color:var(--danger);width:38px;height:38px;" aria-label="Delete project">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      `;
+    }
+
+    window.startNewProjectInCalc = function () {
+      state.activeProject = createDefaultProject(state.user?.uid || "");
+      state.activeCadWallTab = 0;
+      switchTab(1);
+    };
+
+    window.loadProjectIntoCalculator = function (id) {
+      const found = state.projects.find((p) => Number(p.id) === Number(id));
+      if (!found) return;
+      state.activeProject = JSON.parse(JSON.stringify(found));
+      state.activeCadWallTab = 0;
+      switchTab(1);
+    };
+
+    window.deleteSavedProject = async function (id) {
+      if (!state.user) return;
+      state.projects = state.projects.filter((p) => Number(p.id) !== Number(id));
+      localStorage.setItem(`bm_projects_${state.user.uid}`, JSON.stringify(state.projects));
+      state.selectedShareIds.delete(Number(id));
+      renderActiveTab();
+      try { await rtdbRemove(rtdbRef(rtdb, `users/${state.user.uid}/projects/${id}`)); } catch (_) {}
+      showToast("Project deleted");
+    };
+
+    /* TAB 1: CALCULATOR + 3D SINGLE BLOCK + 3D CAD WALL VISUALIZER */
+    function renderCalculator(el) {
+      const p = state.activeProject;
+      const m = calculateMetrics(p);
+      const walls = getParsedWalls(p);
+      let aiLayouts = [];
+      try { aiLayouts = p.wallLayoutJson ? JSON.parse(p.wallLayoutJson) : []; } catch (_) {}
+
+      el.innerHTML = `
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <input id="calcTitleIn" class="input" type="text" value="${escapeHtml(p.name)}" placeholder="Project Title (e.g. Perimeter Fence)" style="flex:1;" oninput="statePatch({name: this.value})" />
+          <button type="button" class="btn btn-subtle" onclick="resetCalcDraft()">+ New</button>
+        </div>
+
+        <div class="viz-card">
+          <div class="row-between" style="margin-bottom:10px;">
+            <strong style="font-size:13px;">3D Interactive Hollow Block Model</strong>
+            <span id="singleBlockDimsLabel" style="font-size:11px;font-weight:700;color:var(--primary);">${Math.round(p.blockLengthMm)}&times;${Math.round(p.blockWidthMm)}&times;${Math.round(p.blockHeightMm)} mm</span>
+          </div>
+          <canvas id="singleBlockCanvas" style="width:100%;height:175px;display:block;"></canvas>
+          <div class="grid-3" style="margin-top:8px;text-align:center;">
+            <div style="font-size:11px;color:var(--text-muted);">Length<br><strong id="sbLen" style="color:var(--text);">${Math.round(p.blockLengthMm)}mm</strong></div>
+            <div style="font-size:11px;color:var(--text-muted);">Thickness<br><strong id="sbWid" style="color:var(--text);">${Math.round(p.blockWidthMm)}mm (${(Number(p.blockWidthInches)||0).toFixed(1)}&quot;)</strong></div>
+            <div style="font-size:11px;color:var(--text-muted);">Height<br><strong id="sbHt" style="color:var(--text);">${Math.round(p.blockHeightMm)}mm</strong></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="calcInchesIn">Block Width in Inches (Autoconverted to mm)</label>
+          <input id="calcInchesIn" class="input" type="number" step="0.5" value="${p.blockWidthInches}" oninput="onInchesChanged(this.value)" />
+        </div>
+
+        <div class="section-kicker">Select Standard Preset Type</div>
+        <div class="grid-3" style="margin-bottom:14px;">
+          <button type="button" class="btn ${p.blockWidthInches === 9 ? "btn-primary" : "btn-subtle"}" onclick="setBlockPreset(9, 225)">9 inch Block</button>
+          <button type="button" class="btn ${p.blockWidthInches === 6 ? "btn-primary" : "btn-subtle"}" onclick="setBlockPreset(6, 150)">6 inch Block</button>
+          <button type="button" class="btn ${p.blockWidthInches === 4 ? "btn-primary" : "btn-subtle"}" onclick="setBlockPreset(4, 100)">4 inch Block</button>
+        </div>
+
+        <div class="card">
+          <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin-bottom:8px;">Custom Dimensions Override (mm)</div>
+          <div class="grid-3">
+            <div class="field" style="margin:0;"><label>Width</label><input class="input" type="number" value="${Math.round(p.blockWidthMm)}" oninput="onCustomMmChanged('blockWidthMm', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Height</label><input class="input" type="number" value="${Math.round(p.blockHeightMm)}" oninput="onCustomMmChanged('blockHeightMm', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Length</label><input class="input" type="number" value="${Math.round(p.blockLengthMm)}" oninput="onCustomMmChanged('blockLengthMm', this.value)" /></div>
+          </div>
+        </div>
+
+        <div class="section-kicker">Wall Layout &amp; Openings</div>
+        <div class="card">
+          <div class="grid-2">
+            <div class="field"><label>No. of Walls</label><input class="input" type="number" min="1" max="36" value="${p.wallCount}" oninput="onWallCountChanged(this.value)" /></div>
+            <div class="field"><label>Wastage Buffer (%)</label><input class="input" type="number" min="0" max="35" value="${p.wastageFactorPercent}" oninput="onWastageChanged(this.value)" /></div>
+          </div>
+          ${walls.map((w, idx) => `
+            <div style="padding-top:10px;margin-top:8px;border-top:1px solid var(--border);">
+              <div style="font-size:11.5px;font-weight:800;color:var(--primary);margin-bottom:6px;">Wall ${idx + 1}</div>
+              <div class="grid-2" style="margin-bottom:6px;">
+                <div class="field" style="margin:0;"><label>Length (m)</label><input class="input" type="number" step="0.1" value="${w.length}" oninput="onSingleWallChanged(${idx}, 'length', this.value)" /></div>
+                <div class="field" style="margin:0;"><label>Height (m)</label><input class="input" type="number" step="0.1" value="${w.height}" oninput="onSingleWallChanged(${idx}, 'height', this.value)" /></div>
+              </div>
+              <div class="grid-2">
+                <div class="field" style="margin:0;"><label>Doors (${p.doorWidthM}m&times;${p.doorHeightM}m)</label><input class="input" type="number" min="0" value="${w.doorCount}" oninput="onSingleWallChanged(${idx}, 'doorCount', this.value)" /></div>
+                <div class="field" style="margin:0;"><label>Windows (${p.windowWidthM}m&times;${p.windowHeightM}m)</label><input class="input" type="number" min="0" value="${w.windowCount}" oninput="onSingleWallChanged(${idx}, 'windowCount', this.value)" /></div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+
+        <!-- CAD 3D Wall Visualizer -->
+        <div class="cad-box">
+          <div class="row-between" style="margin-bottom:8px;">
+            <strong style="font-size:13px;">3D CAD Wall View ${aiLayouts.length ? "(Exact Floor Plan)" : ""}</strong>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="cad-pill" onclick="setCalcCadPreset('iso')">Iso</button>
+              <button type="button" class="cad-pill" onclick="setCalcCadPreset('top')">Top</button>
+              <button type="button" class="cad-pill" onclick="setCalcCadPreset('front')">Front</button>
+              <button type="button" id="calcCadSpinBtn" class="cad-pill ${state.cadSpin ? "active" : ""}" onclick="toggleCalcCadSpin()">${state.cadSpin ? "Spin" : "Paused"}</button>
+            </div>
+          </div>
+          ${(walls.length > 1 || aiLayouts.length > 0) ? `
+            <div class="cad-tabs">
+              <button type="button" class="cad-pill ${state.activeCadWallTab === 0 ? "active" : ""}" onclick="setCalcWallTab(0)">All Walls (3D)</button>
+              ${walls.map((_, i) => `<button type="button" class="cad-pill ${state.activeCadWallTab === i + 1 ? "active" : ""}" onclick="setCalcWallTab(${i + 1})">Wall ${i + 1}</button>`).join("")}
+            </div>
+          ` : ""}
+          <div class="cad-canvas-wrap" id="calcCadViewport">
+            <canvas id="calcWall3dCanvas"></canvas>
+            <div class="cad-zoom-col">
+              <button type="button" class="cad-zoom-btn" onclick="zoomCalcCad(0.18)" aria-label="Zoom in">+</button>
+              <button type="button" class="cad-zoom-btn" onclick="zoomCalcCad(-0.18)" aria-label="Zoom out">&minus;</button>
+              <button type="button" class="cad-zoom-btn" onclick="resetCalcCad()" aria-label="Reset view">&#8635;</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:11px;color:#CBD5E1;">
+            <span><strong style="color:#38BDF8;">&#9632;</strong> Blocks</span>
+            <span><strong style="color:#FBBF24;">&#9632;</strong> Doors/Windows</span>
+            <span><strong style="color:#10B981;">&#9632;</strong> Columns</span>
+          </div>
+        </div>
+
+        <!-- Result Summary Strip -->
+        <div class="card-soft" style="margin-bottom:14px;">
+          <div style="font-size:11px;font-weight:800;color:var(--primary);letter-spacing:0.05em;">TOTAL ESTIMATED BLOCKS REQUIRED</div>
+          <div class="row-between" style="margin-top:4px;">
+            <div id="calcTotalBlocksVal" style="font-size:28px;font-weight:900;">${m.finalBlockCount} pcs</div>
+            <div style="text-align:right;font-size:12px;color:var(--text-muted);">
+              Net Area: <strong id="calcNetAreaVal" style="color:var(--text);">${formatNum(m.netWallAreaM2)} m&sup2;</strong><br>
+              Mortar: <strong id="calcMortarVal" style="color:var(--text);">${m.cementBagsCount} bags / ${formatNum(m.sandTonnes)}t</strong>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary" style="width:100%;min-height:52px;" onclick="saveActiveProjectToDb(2)">
+          SAVE CALCULATION TO PROJECTS
+        </button>
+      `;
+
+      drawSingleBlock3D();
+      attachCalcCadOrbit();
+      startCalcCadLoop();
+    }
+
+    function refreshCalcLiveOutputs() {
+      const p = state.activeProject;
+      const m = calculateMetrics(p);
+      const dimsLbl = document.getElementById("singleBlockDimsLabel");
+      if (dimsLbl) dimsLbl.textContent = `${Math.round(p.blockLengthMm)}×${Math.round(p.blockWidthMm)}×${Math.round(p.blockHeightMm)} mm`;
+      const sbLen = document.getElementById("sbLen"); if (sbLen) sbLen.textContent = `${Math.round(p.blockLengthMm)}mm`;
+      const sbWid = document.getElementById("sbWid"); if (sbWid) sbWid.textContent = `${Math.round(p.blockWidthMm)}mm (${(Number(p.blockWidthInches)||0).toFixed(1)}")`;
+      const sbHt = document.getElementById("sbHt"); if (sbHt) sbHt.textContent = `${Math.round(p.blockHeightMm)}mm`;
+      const totEl = document.getElementById("calcTotalBlocksVal"); if (totEl) totEl.textContent = `${m.finalBlockCount} pcs`;
+      const netEl = document.getElementById("calcNetAreaVal"); if (netEl) netEl.textContent = `${formatNum(m.netWallAreaM2)} m²`;
+      const morEl = document.getElementById("calcMortarVal"); if (morEl) morEl.textContent = `${m.cementBagsCount} bags / ${formatNum(m.sandTonnes)}t`;
+      drawSingleBlock3D();
+      drawCalcWall3D();
+    }
+
+    window.statePatch = function (patch) {
+      state.activeProject = { ...state.activeProject, ...patch };
+    };
+    window.resetCalcDraft = function () {
+      state.activeProject = createDefaultProject(state.user?.uid || "");
+      state.activeCadWallTab = 0;
+      renderActiveTab();
+      showToast("New Estimation Draft Created");
+    };
+    window.onInchesChanged = function (val) {
+      const inches = parseFloat(val) || 0;
+      state.activeProject = { ...state.activeProject, blockWidthInches: inches, blockWidthMm: inches * 25.4 };
+      refreshCalcLiveOutputs();
+    };
+    window.setBlockPreset = function (inches, mm) {
+      state.activeProject = { ...state.activeProject, blockWidthInches: inches, blockWidthMm: mm, blockHeightMm: 225, blockLengthMm: 450 };
+      renderActiveTab();
+    };
+    window.onCustomMmChanged = function (field, val) {
+      const v = parseFloat(val) || 0;
+      const patch = { [field]: v };
+      if (field === "blockWidthMm") patch.blockWidthInches = +(v / 25.4).toFixed(2);
+      state.activeProject = { ...state.activeProject, ...patch };
+      refreshCalcLiveOutputs();
+    };
+    window.onWallCountChanged = function (val) {
+      const cnt = Math.max(1, Math.min(36, parseInt(val, 10) || 1));
+      state.activeProject = { ...state.activeProject, wallCount: cnt, wallLayoutJson: "" };
+      if (state.activeCadWallTab > cnt) state.activeCadWallTab = 0;
+      renderActiveTab();
+    };
+    window.onWastageChanged = function (val) {
+      state.activeProject = { ...state.activeProject, wastageFactorPercent: parseFloat(val) || 0 };
+      refreshCalcLiveOutputs();
+    };
+    window.onSingleWallChanged = function (idx, field, val) {
+      const num = field.includes("Count") ? (parseInt(val, 10) || 0) : (parseFloat(val) || 0);
+      state.activeProject = updateWallAt(state.activeProject, idx, { [field]: num });
+      state.activeProject.wallLayoutJson = "";
+      refreshCalcLiveOutputs();
+    };
+
+    window.saveActiveProjectToDb = async function (targetTab) {
+      if (!state.user) return;
+      let p = JSON.parse(JSON.stringify(state.activeProject));
+      if (!p.id && !hasFullAccess() && state.projects.length >= FREE_MAX_PROJECTS) {
+        openPaywallModal(`Free accounts allow saving up to ${FREE_MAX_PROJECTS} projects. Upgrade to Pro for unlimited cloud-synced projects.`);
+        return;
+      }
+      if (!p.name || !p.name.trim() || p.name === "New Estimation") {
+        p.name = "Project " + String(Date.now()).slice(-4);
+      }
+      p.userId = state.user.uid;
+      p.timestamp = Date.now();
+      if (!p.id) p.id = Math.floor(Date.now() % 2000000000);
+      p = populateProjectEstimates(p);
+      state.activeProject = p;
+      state.selectedShareIds.add(Number(p.id));
+
+      const idx = state.projects.findIndex((x) => Number(x.id) === Number(p.id));
+      if (idx >= 0) state.projects[idx] = p;
+      else state.projects.unshift(p);
+      localStorage.setItem(`bm_projects_${state.user.uid}`, JSON.stringify(state.projects));
+
+      try {
+        await rtdbSet(rtdbRef(rtdb, `users/${state.user.uid}/projects/${p.id}`), p);
+        showToast("Project saved & synced to cloud!");
+      } catch (_) {
+        showToast("Saved locally (will sync when online)");
+      }
+      switchTab(targetTab);
+    };
+
+    /* Single Block 3D Renderer (Exact match with SingleBlockVisualizer in BlockVisualizer.kt) */
+    function drawSingleBlock3D() {
+      const canvas = document.getElementById("singleBlockCanvas");
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = canvas.parentElement.clientWidth - 28;
+      const ch = 175;
+      canvas.width = Math.max(240, cw) * dpr;
+      canvas.height = ch * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+
+      const p = state.activeProject;
+      const scale = 0.27;
+      const l = (p.blockLengthMm || 450) * scale;
+      const w = (p.blockWidthMm || 225) * scale * 1.5;
+      const h = (p.blockHeightMm || 225) * scale;
+      const cx = cw / 2;
+      const cy = ch / 2 + 26;
+      const cos30 = Math.cos(Math.PI / 6);
+      const sin30 = Math.sin(Math.PI / 6);
+
+      const p0 = { x: cx, y: cy };
+      const p1 = { x: cx + l * cos30, y: cy - l * sin30 };
+      const p2 = { x: cx - w * cos30, y: cy - w * sin30 };
+      const p3 = { x: cx, y: cy - h };
+      const p4 = { x: p1.x, y: p1.y - h };
+      const p5 = { x: p2.x, y: p2.y - h };
+      const p6 = { x: cx + l * cos30 - w * cos30, y: cy - l * sin30 - w * sin30 };
+      const p7 = { x: p6.x, y: p6.y - h };
+
+      const poly = (pts, fill, stroke, lw) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.5; ctx.stroke(); }
+      };
+
+      poly([p0, p2, p5, p3], "#2E384E", "#3B82F6", 1.8);
+      poly([p0, p1, p4, p3], "#1B2230", "#3B82F6", 1.8);
+      poly([p3, p4, p7, p5], "#475569", "#94A3B8", 1.4);
+
+      const uv = (u, v) => ({
+        x: p3.x + u * (p5.x - p3.x) + v * (p4.x - p3.x),
+        y: p3.y + u * (p5.y - p3.y) + v * (p4.y - p3.y)
+      });
+      [[0.15, 0.44], [0.56, 0.85]].forEach(([v1, v2]) => {
+        const tl = uv(0.24, v1), tr = uv(0.24, v2), br = uv(0.76, v2), bl = uv(0.76, v1);
+        poly([tl, tr, br, bl], "#090A0F");
+        poly([tl, tr, { x: tr.x, y: tr.y + 12 }, { x: tl.x, y: tl.y + 12 }], "#0F172A");
+      });
+
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p0.x, p0.y); ctx.stroke();
+    }
+
+    /* 3D CAD Wall Visualizer (Matches BlockVisualizer.kt + supports AI wallLayoutJson) */
+    function project3D(x, y, z, yaw, pitch, scale, cx, cy) {
+      const yr = (yaw * Math.PI) / 180;
+      const pr = (pitch * Math.PI) / 180;
+      const xr = x * Math.cos(yr) - y * Math.sin(yr);
+      const yr2 = x * Math.sin(yr) + y * Math.cos(yr);
+      const zr = yr2 * Math.sin(pr) + z * Math.cos(pr);
+      return { x: cx + xr * scale, y: cy - zr * scale };
+    }
+
+    function drawCalcWall3D() {
+      const canvas = document.getElementById("calcWall3dCanvas");
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const cw = Math.max(260, rect.width || 320);
+      const ch = 280;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = cw * dpr;
+      canvas.height = ch * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+
+      const p = state.activeProject;
+      const parsedWalls = getParsedWalls(p);
+      let aiLayouts = [];
+      try { aiLayouts = p.wallLayoutJson ? JSON.parse(p.wallLayoutJson) : []; } catch (_) {}
+
+      let wallConfigs = [];
+      if (state.activeCadWallTab === 0 && aiLayouts.length > 0) {
+        wallConfigs = aiLayouts.map((seg, i) => ({
+          x1: Number(seg.x1) || 0, y1: Number(seg.y1) || 0,
+          x2: Number(seg.x2) || 4, y2: Number(seg.y2) || 0,
+          h: parsedWalls[i]?.height || p.wallHeightM || 3.0,
+          doors: Array.isArray(seg.doors) && seg.doors.length ? seg.doors : evenlySpace(parsedWalls[i]?.doorCount || 0),
+          wins: Array.isArray(seg.wins) && seg.wins.length ? seg.wins : evenlySpace(parsedWalls[i]?.windowCount || 0)
+        }));
+      } else if (state.activeCadWallTab === 0 && parsedWalls.length >= 2) {
+        const w1 = parsedWalls[0].length, w2 = parsedWalls[1].length;
+        const w3 = parsedWalls[2]?.length || w1, w4 = parsedWalls[3]?.length || w2;
+        wallConfigs = [
+          { x1: 0, y1: 0, x2: w1, y2: 0, h: parsedWalls[0].height, doors: evenlySpace(parsedWalls[0].doorCount), wins: evenlySpace(parsedWalls[0].windowCount) },
+          { x1: w1, y1: 0, x2: w1, y2: w2, h: parsedWalls[1].height, doors: evenlySpace(parsedWalls[1].doorCount), wins: evenlySpace(parsedWalls[1].windowCount) }
+        ];
+        if (parsedWalls.length >= 3) wallConfigs.push({ x1: w1, y1: w2, x2: w1 - w3, y2: w2, h: parsedWalls[2].height, doors: evenlySpace(parsedWalls[2].doorCount), wins: evenlySpace(parsedWalls[2].windowCount) });
+        if (parsedWalls.length >= 4) wallConfigs.push({ x1: 0, y1: w4, x2: 0, y2: 0, h: parsedWalls[3].height, doors: evenlySpace(parsedWalls[3].doorCount), wins: evenlySpace(parsedWalls[3].windowCount) });
+        for (let k = 4; k < parsedWalls.length; k++) {
+          const pw = parsedWalls[k];
+          const ratio = (k - 3) / (parsedWalls.length - 3 + 1);
+          const yy = w2 * ratio;
+          wallConfigs.push({ x1: 0, y1: yy, x2: Math.min(w1, pw.length), y2: yy, h: pw.height, doors: evenlySpace(pw.doorCount), wins: evenlySpace(pw.windowCount) });
+        }
+      } else {
+        const selIdx = state.activeCadWallTab > 0 ? Math.min(parsedWalls.length - 1, state.activeCadWallTab - 1) : 0;
+        const w = parsedWalls[selIdx] || { length: p.wallLengthM || 10, height: p.wallHeightM || 3, doorCount: 1, windowCount: 2 };
+        wallConfigs = [{ x1: 0, y1: 0, x2: w.length, y2: 0, h: w.height, doors: evenlySpace(w.doorCount), wins: evenlySpace(w.windowCount) }];
+      }
+
+      // Compute center bounds
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxH = 3.0;
+      wallConfigs.forEach((wc) => {
+        minX = Math.min(minX, wc.x1, wc.x2); maxX = Math.max(maxX, wc.x1, wc.x2);
+        minY = Math.min(minY, wc.y1, wc.y2); maxY = Math.max(maxY, wc.y1, wc.y2);
+        maxH = Math.max(maxH, wc.h || 3.0);
+      });
+      const span = Math.max(maxX - minX, maxY - minY, maxH, 4.0);
+      const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2, midZ = maxH * 0.42;
+      wallConfigs = wallConfigs.map((wc) => ({ ...wc, x1: wc.x1 - midX, x2: wc.x2 - midX, y1: wc.y1 - midY, y2: wc.y2 - midY }));
+
+      const scale = (Math.min(cw, ch) * 0.62 / span) * state.cadZoom;
+      const cx = cw / 2, cy = ch * 0.56;
+      const yaw = state.cadYaw, pitch = state.cadPitch;
+
+      // Blueprint Floor Grid
+      const gridR = span * 0.65;
+      ctx.strokeStyle = "rgba(56,189,248,0.16)";
+      ctx.lineWidth = 1;
+      for (let g = -gridR; g <= gridR + 0.01; g += Math.max(1, gridR / 4)) {
+        const a = project3D(g, -gridR, -midZ, yaw, pitch, scale, cx, cy);
+        const b = project3D(g, gridR, -midZ, yaw, pitch, scale, cx, cy);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        const c = project3D(-gridR, g, -midZ, yaw, pitch, scale, cx, cy);
+        const d = project3D(gridR, g, -midZ, yaw, pitch, scale, cx, cy);
+        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+      }
+
+      const yr = (yaw * Math.PI) / 180;
+      const poly = (pts, fill, stroke, lw = 0.7) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+      };
+
+      const bLen = (p.blockLengthMm || 450) / 1000;
+      const bH = (p.blockHeightMm || 225) / 1000;
+      const ht = ((p.blockWidthMm || 225) / 1000) / 2;
+
+      const sortedWalls = [...wallConfigs].sort((a, b) => {
+        const ay = ((a.x1 + a.x2) / 2) * Math.sin(yr) + ((a.y1 + a.y2) / 2) * Math.cos(yr);
+        const by = ((b.x1 + b.x2) / 2) * Math.sin(yr) + ((b.y1 + b.y2) / 2) * Math.cos(yr);
+        return ay - by;
+      });
+
+      sortedWalls.forEach((wc) => {
+        const dx = wc.x2 - wc.x1, dy = wc.y2 - wc.y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.1) return;
+        const theta = Math.atan2(dy, dx), cosTh = Math.cos(theta), sinTh = Math.sin(theta);
+        const rows = Math.min(18, Math.max(2, Math.floor(wc.h / bH)));
+        const cols = Math.min(34, Math.max(2, Math.floor(len / bLen)));
+        const rev = (cosTh * Math.sin(yr) + sinTh * Math.cos(yr)) < 0;
+
+        for (let r = 0; r < rows; r++) {
+          const z = (r + 0.5) * bH - midZ;
+          const zAbs = (r + 0.5) * bH;
+          const isOdd = r % 2 === 1;
+          const activeCols = isOdd ? cols + 1 : cols;
+          for (let si = 0; si < activeCols; si++) {
+            const c = rev ? (activeCols - 1 - si) : si;
+            const t = isOdd ? (c === 0 ? 0.25 / cols : c === cols ? (cols - 0.25) / cols : c / cols) : (c + 0.5) / cols;
+            if (wc.doors.some((dt) => Math.abs(t - dt) <= ((p.doorWidthM || 0.9) / 2 / len) && zAbs <= (p.doorHeightM || 2.1))) continue;
+            if (wc.wins.some((wt) => Math.abs(t - wt) <= ((p.windowWidthM || 1.2) / 2 / len) && zAbs >= 0.9 && zAbs <= 0.9 + (p.windowHeightM || 1.2))) continue;
+
+            const bx = wc.x1 + t * dx, by = wc.y1 + t * dy;
+            const hw = ((isOdd && (c === 0 || c === cols)) ? bLen / 4 : bLen / 2) - 0.008;
+            const hh = bH / 2 - 0.008;
+            const pts = [
+              project3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
+              project3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
+              project3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
+              project3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
+              project3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
+              project3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
+              project3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
+              project3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, z + hh, yaw, pitch, scale, cx, cy)
+            ];
+            poly([pts[0], pts[1], pts[5], pts[4]], "#0284C7", "#38BDF8");
+            poly([pts[4], pts[5], pts[6], pts[7]], "#38BDF8", "#7DD3FC");
+          }
+        }
+
+        // Amber Door & Window outlines
+        wc.doors.forEach((dt) => {
+          const ox = wc.x1 + dt * dx, oy = wc.y1 + dt * dy, dw = (p.doorWidthM || 0.9) / 2, dh = p.doorHeightM || 2.1;
+          const bl = project3D(ox - dw * cosTh, oy - dw * sinTh, -midZ, yaw, pitch, scale, cx, cy);
+          const br = project3D(ox + dw * cosTh, oy + dw * sinTh, -midZ, yaw, pitch, scale, cx, cy);
+          const tl = project3D(ox - dw * cosTh, oy - dw * sinTh, dh - midZ, yaw, pitch, scale, cx, cy);
+          const tr = project3D(ox + dw * cosTh, oy + dw * sinTh, dh - midZ, yaw, pitch, scale, cx, cy);
+          ctx.strokeStyle = "#FBBF24"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.stroke();
+        });
+        wc.wins.forEach((wt) => {
+          const ox = wc.x1 + wt * dx, oy = wc.y1 + wt * dy, ww = (p.windowWidthM || 1.2) / 2, wh = p.windowHeightM || 1.2;
+          const bl = project3D(ox - ww * cosTh, oy - ww * sinTh, 0.9 - midZ, yaw, pitch, scale, cx, cy);
+          const br = project3D(ox + ww * cosTh, oy + ww * sinTh, 0.9 - midZ, yaw, pitch, scale, cx, cy);
+          const tl = project3D(ox - ww * cosTh, oy - ww * sinTh, 0.9 + wh - midZ, yaw, pitch, scale, cx, cy);
+          const tr = project3D(ox + ww * cosTh, oy + ww * sinTh, 0.9 + wh - midZ, yaw, pitch, scale, cx, cy);
+          ctx.strokeStyle = "#F59E0B"; ctx.lineWidth = 1.9;
+          ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.closePath(); ctx.stroke();
+        });
+      });
+
+      // X/Y/Z Compass
+      const ox = 24, oy = ch - 22, cs = 16;
+      [
+        { pt: project3D(1, 0, 0, yaw, pitch, cs, 0, 0), col: "#EF4444", lbl: "X" },
+        { pt: project3D(0, 1, 0, yaw, pitch, cs, 0, 0), col: "#22C55E", lbl: "Y" },
+        { pt: project3D(0, 0, 1, yaw, pitch, cs, 0, 0), col: "#06B6D4", lbl: "Z" }
+      ].forEach(({ pt, col, lbl }) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + pt.x, oy + pt.y); ctx.stroke();
+        ctx.fillStyle = col; ctx.font = "bold 9px Inter, sans-serif";
+        ctx.fillText(lbl, ox + pt.x * 1.3 - 3, oy + pt.y * 1.3 + 3);
+      });
+    }
+
+    function evenlySpace(count) {
+      if (!count || count <= 0) return [];
+      if (count === 1) return [0.5];
+      return Array.from({ length: count }, (_, i) => 0.18 + (i / (count - 1)) * 0.64);
+    }
+
+    function stopCadSpinLoop() {
+      if (state.cadRafId) { cancelAnimationFrame(state.cadRafId); state.cadRafId = 0; }
+    }
+    function startCalcCadLoop() {
+      stopCadSpinLoop();
+      function tick() {
+        if (state.activeTab !== 1) { state.cadRafId = 0; return; }
+        if (state.cadSpin) {
+          state.cadYaw = (state.cadYaw + 0.35) % 360;
+          drawCalcWall3D();
+          state.cadRafId = requestAnimationFrame(tick);
+        } else {
+          drawCalcWall3D();
+          state.cadRafId = 0;
+        }
+      }
+      drawCalcWall3D();
+      if (state.cadSpin) state.cadRafId = requestAnimationFrame(tick);
+    }
+
+    function attachCalcCadOrbit() {
+      const vp = document.getElementById("calcCadViewport");
+      if (!vp || vp.dataset.bound === "1") return;
+      vp.dataset.bound = "1";
+      const pointers = new Map();
+      let lastPinchDist = 0;
+      let lx = 0, ly = 0;
+
+      vp.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        lx = e.clientX; ly = e.clientY;
+        state.cadSpin = false;
+        const spinBtn = document.getElementById("calcCadSpinBtn");
+        if (spinBtn) { spinBtn.textContent = "Paused"; spinBtn.classList.remove("active"); }
+        stopCadSpinLoop();
+        if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        }
+        try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      vp.addEventListener("pointermove", (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          if (lastPinchDist > 0 && d > 0) {
+            state.cadZoom = Math.max(0.55, Math.min(2.2, state.cadZoom * (d / lastPinchDist)));
+            drawCalcWall3D();
+          }
+          lastPinchDist = d;
+        } else if (pointers.size === 1) {
+          state.cadYaw = (state.cadYaw + (e.clientX - lx) * 0.55) % 360;
+          state.cadPitch = Math.max(4, Math.min(88, state.cadPitch + (e.clientY - ly) * 0.45));
+          lx = e.clientX; ly = e.clientY;
+          drawCalcWall3D();
+        }
+      });
+
+      const endPtr = (e) => {
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) lastPinchDist = 0;
+        if (pointers.size === 1) {
+          const rem = Array.from(pointers.values())[0];
+          lx = rem.x; ly = rem.y;
+        }
+      };
+      vp.addEventListener("pointerup", endPtr);
+      vp.addEventListener("pointercancel", endPtr);
+      vp.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.12 : -0.12;
+        state.cadZoom = Math.max(0.55, Math.min(2.2, state.cadZoom + delta));
+        drawCalcWall3D();
+      }, { passive: false });
+    }
+
+    window.setCalcWallTab = function (t) { state.activeCadWallTab = t; renderActiveTab(); };
+    window.setCalcCadPreset = function (preset) {
+      state.cadSpin = false;
+      if (preset === "iso") { state.cadYaw = 35; state.cadPitch = 36; }
+      else if (preset === "top") { state.cadYaw = 0; state.cadPitch = 86; }
+      else { state.cadYaw = 0; state.cadPitch = 5; }
+      startCalcCadLoop();
+    };
+    window.toggleCalcCadSpin = function () { state.cadSpin = !state.cadSpin; renderActiveTab(); };
+    window.zoomCalcCad = function (d) { state.cadZoom = Math.max(0.55, Math.min(2.2, state.cadZoom + d)); drawCalcWall3D(); };
+    window.resetCalcCad = function () { state.cadZoom = 1.0; state.cadYaw = 35; state.cadPitch = 36; state.cadSpin = true; renderActiveTab(); };
+
+    /* TAB 2: ESTIMATE (BOQ) */
+    function renderEstimate(el) {
+      const p = state.activeProject;
+      const m = calculateMetrics(p);
+      const extraBlocks = Math.max(0, m.finalBlockCount - Math.floor(m.rawBlockCount));
+
+      el.innerHTML = `
+        <div class="card">
+          <div class="section-kicker" style="margin-bottom:6px;">Estimation Overview - Bill of Quantities</div>
+          <div style="font-size:12px;color:var(--text-muted);">Grand Total BoQ (incl. Materials &amp; Logistics)</div>
+          <div id="estGrandTotal" style="font-size:28px;font-weight:900;color:var(--primary);margin-top:2px;">${formatCurrency(m.totalBoqCost)}</div>
+        </div>
+
+        <div class="section-kicker">Edit Unit Selling Rates (&#8358; Naira)</div>
+        <div class="card">
+          <div class="field">
+            <label>Price per Individual Block (&#8358;)</label>
+            <input class="input" type="number" value="${p.pricePerBlockNaira}" oninput="onEstimateRateChanged('pricePerBlockNaira', this.value)" />
+          </div>
+          <div class="grid-2">
+            <div class="field" style="margin:0;"><label>Logistics &amp; Transport (&#8358;)</label><input class="input" type="number" value="${p.transportationCostNaira}" oninput="onEstimateRateChanged('transportationCostNaira', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Wastage Buffer (%)</label><input class="input" type="number" value="${p.wastageFactorPercent}" oninput="onEstimateRateChanged('wastageFactorPercent', this.value)" /></div>
+          </div>
+        </div>
+
+        <div class="section-kicker">Bill Item Details Breakdown</div>
+        <div class="card">
+          <div class="row-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
+            <div><strong style="font-size:13px;">Concrete hollow blocks required</strong><div style="font-size:11px;color:var(--text-muted);">${m.finalBlockCount} blocks @ ${formatCurrency(p.pricePerBlockNaira)}</div></div>
+            <strong id="estBlockSubtotal" style="color:var(--primary);">${formatCurrency(m.blockCost)}</strong>
+          </div>
+          <div class="row-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
+            <div><strong style="font-size:13px;">Wastage Buffer allowance</strong><div style="font-size:11px;color:var(--text-muted);">${Math.round(p.wastageFactorPercent)}% (+${extraBlocks} pcs included above)</div></div>
+            <strong id="estWasteSubtotal" style="color:var(--text-muted);">${formatCurrency(extraBlocks * (p.pricePerBlockNaira || 0))}</strong>
+          </div>
+          <div class="row-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
+            <div><strong style="font-size:13px;">Transportation &amp; Delivery</strong><div style="font-size:11px;color:var(--text-muted);">1 Lump sum</div></div>
+            <strong id="estTransportSubtotal" style="color:var(--primary);">${formatCurrency(p.transportationCostNaira)}</strong>
+          </div>
+          <div class="row-between" style="padding-top:8px;">
+            <div><strong style="font-size:13px;">Mortar Reference (1:6 guide)</strong><div style="font-size:11px;color:var(--text-muted);">Sandcrete laying estimate</div></div>
+            <strong style="font-size:12px;">${m.cementBagsCount} bags / ${formatNum(m.sandTonnes)}t sand</strong>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary" style="width:100%;min-height:50px;margin-bottom:10px;" onclick="saveActiveProjectToDb(0)">
+          SAVE ESTIMATION &amp; ARCHIVE PROJECT
+        </button>
+        <button type="button" class="btn btn-outline" style="width:100%;min-height:48px;" onclick="saveActiveProjectToDb(3)">
+          SAVE &amp; GO TO SHARE REPORT
+        </button>
+      `;
+    }
+
+    window.onEstimateRateChanged = function (field, val) {
+      state.activeProject = { ...state.activeProject, [field]: parseFloat(val) || 0 };
+      const p = state.activeProject;
+      const m = calculateMetrics(p);
+      const extraBlocks = Math.max(0, m.finalBlockCount - Math.floor(m.rawBlockCount));
+      const g = document.getElementById("estGrandTotal"); if (g) g.textContent = formatCurrency(m.totalBoqCost);
+      const b = document.getElementById("estBlockSubtotal"); if (b) b.textContent = formatCurrency(m.blockCost);
+      const w = document.getElementById("estWasteSubtotal"); if (w) w.textContent = formatCurrency(extraBlocks * (p.pricePerBlockNaira || 0));
+      const t = document.getElementById("estTransportSubtotal"); if (t) t.textContent = formatCurrency(p.transportationCostNaira);
+    };
+
+    /* TAB 3: SHARE & DOCUMENT EXPORT (PDF + DOCX + EMAIL + WHATSAPP + X) */
+    function getSelectedReportEntries() {
+      const selected = state.projects.filter((p) => state.selectedShareIds.has(Number(p.id)));
+      return selected.map((p) => ({ project: p, metrics: calculateMetrics(p) }));
+    }
+
+    function buildNeatShareableReport(entries) {
+      const dateLabel = new Date().toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      let totGross = 0, totOpen = 0, totNet = 0, totBlocks = 0, totCement = 0, totSand = 0, totBlockCost = 0, totLog = 0, grandTotal = 0;
+      const lines = [
+        "BLOCK MASTER — MASONRY & COST REPORT",
+        `Generated: ${dateLabel}`,
+        `Projects Included: ${entries.length}`,
+        "----------------------------------------",
+        ""
+      ];
+      entries.forEach(({ project: p, metrics: m }, idx) => {
+        const walls = getParsedWalls(p);
+        const doors = walls.reduce((a, w) => a + (w.doorCount || 0), 0);
+        const wins = walls.reduce((a, w) => a + (w.windowCount || 0), 0);
+        const totLen = walls.reduce((a, w) => a + (w.length || 0), 0);
+        const avgH = walls.reduce((a, w) => a + (w.height || 3), 0) / (walls.length || 1);
+        const extra = Math.max(0, m.finalBlockCount - Math.ceil(m.rawBlockCount));
+
+        totGross += m.grossWallAreaM2; totOpen += m.openingsAreaM2; totNet += m.netWallAreaM2;
+        totBlocks += m.finalBlockCount; totCement += m.cementBagsCount; totSand += m.sandTonnes;
+        totBlockCost += m.blockCost; totLog += (p.transportationCostNaira || 0); grandTotal += m.totalBoqCost;
+
+        lines.push(`${idx + 1}. ${(p.name || "Project").trim().toUpperCase()}`);
+        lines.push(`   Block Type      : ${formatNum(p.blockWidthInches, 1)}" (${Math.round(p.blockWidthMm)}mm) Sandcrete Hollow`);
+        lines.push(`   Walls Summary   : ${walls.length} wall(s) | Total Length ${formatNum(totLen, 1)}m | Avg Height ${formatNum(avgH, 1)}m`);
+        lines.push(`   Area Breakdown  : Gross ${formatNum(m.grossWallAreaM2)} m2 - Openings ${formatNum(m.openingsAreaM2)} m2 (${doors}D, ${wins}W) = Net ${formatNum(m.netWallAreaM2)} m2`);
+        lines.push(`   Blocks Needed   : ${m.finalBlockCount} pcs (incl. ${Math.round(p.wastageFactorPercent)}% wastage = +${extra} pcs)`);
+        lines.push(`   Mortar Est.     : ${m.cementBagsCount} cement bag(s) | ${formatNum(m.sandTonnes)} tonnes sharp sand`);
+        lines.push(`   Pricing Detail  : ${formatCurrency(p.pricePerBlockNaira)} / block`);
+        lines.push(`   Blocks Subtotal : ${formatCurrency(m.blockCost)}`);
+        lines.push(`   Logistics Fee   : ${formatCurrency(p.transportationCostNaira)}`);
+        lines.push(`   Project Total   : ${formatCurrency(m.totalBoqCost)}`, "");
+      });
+
+      lines.push("----------------------------------------", "COMBINED PROJECT SUMMARY", "----------------------------------------");
+      lines.push(`Gross Wall Area    : ${formatNum(totGross)} m2`);
+      lines.push(`Openings Deducted  : ${formatNum(totOpen)} m2`);
+      lines.push(`Net Wall Area      : ${formatNum(totNet)} m2`);
+      lines.push(`Total Hollow Blocks: ${totBlocks} pcs`);
+      lines.push(`Estimated Cement   : ${totCement} bag(s) (1:6 mortar guide)`);
+      lines.push(`Estimated Sand     : ${formatNum(totSand)} tonnes sharp sand`);
+      lines.push(`Total Blocks Cost  : ${formatCurrency(totBlockCost)}`);
+      lines.push(`Total Logistics    : ${formatCurrency(totLog)}`);
+      lines.push("----------------------------------------");
+      lines.push(`GRAND TOTAL ESTIMATE: ${formatCurrency(grandTotal)}`);
+      lines.push("(Calculation: [Blocks incl. Wastage x Rate/Block] + Logistics)", "", "Prepared with Block Master by AJO");
+      return lines.join("\n");
+    }
+
+    function renderShare(el) {
+      const entries = getSelectedReportEntries();
+      const totNet = entries.reduce((a, e) => a + e.metrics.netWallAreaM2, 0);
+      const totBlocks = entries.reduce((a, e) => a + e.metrics.finalBlockCount, 0);
+      const totCement = entries.reduce((a, e) => a + e.metrics.cementBagsCount, 0);
+      const totSand = entries.reduce((a, e) => a + e.metrics.sandTonnes, 0);
+      const totTrans = entries.reduce((a, e) => a + (Number(e.project.transportationCostNaira) || 0), 0);
+      const totGrand = entries.reduce((a, e) => a + e.metrics.totalBoqCost, 0);
+      const allSel = state.projects.length > 0 && state.selectedShareIds.size === state.projects.length;
+
+      el.innerHTML = `
+        <div class="card">
+          <div class="section-kicker" style="margin-bottom:4px;">Share &amp; Document Export</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
+            Select saved calculations to share cleanly on WhatsApp, Email, or X, or export a formatted PDF or Word (.docx) document.
+          </div>
+          <div class="row-between">
+            <strong style="font-size:13px;">Projects selected: ${state.selectedShareIds.size} of ${state.projects.length}</strong>
+            <button type="button" onclick="toggleSelectAllShares()" style="background:none;border:none;color:var(--primary);font-weight:800;font-size:12.5px;cursor:pointer;">${allSel ? "Deselect All" : "Select All"}</button>
+          </div>
+        </div>
+
+        ${state.projects.length === 0 ? `
+          <div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">No saved structures yet to aggregate.</div>
+        ` : state.projects.map((p) => {
+          const checked = state.selectedShareIds.has(Number(p.id));
+          return `
+            <div class="card" style="display:flex;align-items:center;gap:10px;cursor:pointer;border-color:${checked ? "var(--primary)" : "var(--border)"};" onclick="toggleShareProject(${p.id})">
+              <input type="checkbox" ${checked ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--primary);" onclick="event.stopPropagation(); toggleShareProject(${p.id})" />
+              <div>
+                <div style="font-weight:700;font-size:13.5px;">${escapeHtml(p.name)}</div>
+                <div style="font-size:11px;color:var(--text-muted);">${p.wallLengthM}m &times; ${p.wallHeightM}m &bull; ${Math.round(p.blockWidthInches)}&quot; Blocks &bull; ${p.wallCount} wall(s)</div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+
+        ${entries.length > 0 ? `
+          <div class="section-kicker">Complete Report Summary</div>
+          <div class="card">
+            <div class="row-between" style="padding:4px 0;font-size:12.5px;"><span style="color:var(--text-muted);">Net Wall Surface Area:</span><strong>${formatNum(totNet)} m&sup2;</strong></div>
+            <div class="row-between" style="padding:4px 0;font-size:12.5px;"><span style="color:var(--text-muted);">Total Hollow Blocks:</span><strong>${totBlocks} pcs</strong></div>
+            <div class="row-between" style="padding:4px 0;font-size:12.5px;"><span style="color:var(--text-muted);">Estimated Cement (1:6):</span><strong>${totCement} bag(s)</strong></div>
+            <div class="row-between" style="padding:4px 0;font-size:12.5px;"><span style="color:var(--text-muted);">Estimated Sharp Sand:</span><strong>${formatNum(totSand)} tonnes</strong></div>
+            <div class="row-between" style="padding:4px 0 8px;border-bottom:1px solid var(--border);font-size:12.5px;"><span style="color:var(--text-muted);">Logistics &amp; Delivery:</span><strong>${formatCurrency(totTrans)}</strong></div>
+            <div class="row-between" style="padding-top:10px;">
+              <strong>Grand Total Estimate:</strong>
+              <strong style="font-size:17px;color:var(--primary);">${formatCurrency(totGrand)}</strong>
+            </div>
+          </div>
+
+          <div class="section-kicker">Quick Share (WhatsApp &bull; Email &bull; X)</div>
+          <div class="grid-3" style="margin-bottom:14px;">
+            <button type="button" class="btn btn-green" onclick="shareReportChannel('whatsapp')">WhatsApp</button>
+            <button type="button" class="btn btn-primary" onclick="shareReportChannel('email')">Email</button>
+            <button type="button" class="btn btn-dark" onclick="shareReportChannel('x')">X Post</button>
+          </div>
+
+          <div class="section-kicker">Save or Share Document (PDF / Word)</div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <button type="button" class="btn btn-red" onclick="downloadReportPdf()">Save PDF (.pdf)</button>
+            <button type="button" class="btn btn-word" onclick="downloadReportWord()">Save Word (.docx)</button>
+          </div>
+          <div class="grid-2" style="margin-bottom:14px;">
+            <button type="button" class="btn btn-ig" onclick="shareReportChannel('instagram')">Instagram</button>
+            <button type="button" class="btn btn-outline" onclick="shareReportChannel('native')">More Channels</button>
+          </div>
+          <button type="button" class="btn btn-subtle" style="width:100%;" onclick="toggleReportPreview()">${latestReportPreviewOpen ? "Hide Formatted Preview" : "Preview Neat Text Report"}</button>
+          ${latestReportPreviewOpen ? `<pre class="card" style="margin-top:10px;font-family:monospace;font-size:11.5px;overflow-x:auto;white-space:pre-wrap;">${escapeHtml(buildNeatShareableReport(entries))}</pre>` : ""}
+        ` : ""}
+      `;
+    }
+
+    window.toggleShareProject = function (id) {
+      const n = Number(id);
+      if (state.selectedShareIds.has(n)) state.selectedShareIds.delete(n);
+      else state.selectedShareIds.add(n);
+      renderActiveTab();
+    };
+    window.toggleSelectAllShares = function () {
+      if (state.selectedShareIds.size === state.projects.length) state.selectedShareIds.clear();
+      else state.projects.forEach((p) => state.selectedShareIds.add(Number(p.id)));
+      renderActiveTab();
+    };
+    window.toggleReportPreview = function () {
+      latestReportPreviewOpen = !latestReportPreviewOpen;
+      renderActiveTab();
+    };
+    window.shareReportChannel = function (channel) {
+      const entries = getSelectedReportEntries();
+      if (!entries.length) return;
+      const text = buildNeatShareableReport(entries);
+      const subject = entries.length === 1 ? `Block Master Masonry Report — ${entries[0].project.name}` : `Block Master Combined Masonry Report (${entries.length} Projects)`;
+      if (channel === "whatsapp") {
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+      } else if (channel === "email") {
+        window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+      } else if (channel === "x") {
+        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text.slice(0, 260))}`, "_blank", "noopener,noreferrer");
+      } else if (channel === "instagram") {
+        copyText(text, "Report copied! Paste into Instagram DM or post.");
+      } else if (navigator.share) {
+        navigator.share({ title: subject, text }).catch(() => copyText(text, "Report copied to clipboard!"));
+      } else {
+        copyText(text, "Report copied to clipboard!");
+      }
+    };
+
+    /* Pure-JS Downloadable PDF Builder (ASCII-safe NGN formatting for standard Type 1 Helvetica) */
+    function wrapPdfLines(rawLines, maxChars = 84) {
+      const out = [];
+      rawLines.forEach((line) => {
+        if (!line || line.length <= maxChars) { out.push(line); return; }
+        let rem = line;
+        while (rem.length > maxChars) {
+          let splitAt = rem.lastIndexOf(" ", maxChars);
+          if (splitAt < 18) splitAt = maxChars;
+          out.push(rem.slice(0, splitAt));
+          rem = "   " + rem.slice(splitAt).trimStart();
+        }
+        if (rem) out.push(rem);
+      });
+      return out;
+    }
+
+    window.downloadReportPdf = function () {
+      const entries = getSelectedReportEntries();
+      if (!entries.length) return;
+      const rawLines = wrapPdfLines(
+        buildNeatShareableReport(entries).replace(/\u20A6/g, "NGN ").replace(/[\u2014\u2013]/g, "-").split("\n"),
+        84
+      );
+      const escPdf = (s) => s.replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+      const perPage = 44;
+      const pages = [];
+      for (let i = 0; i < rawLines.length; i += perPage) pages.push(rawLines.slice(i, i + perPage));
+
+      const objs = [];
+      const addObj = (body) => { objs.push(body); return objs.length; };
+      const fontId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+      const fontBoldId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+      const pageIds = [];
+      const pagesPlaceholderIdx = objs.length;
+      addObj(""); // placeholder for /Pages
+
+      pages.forEach((lines) => {
+        const streamCmds = ["0.06 0.09 0.16 rg 0 778 595 64 re f", "BT /F2 13 Tf 1 1 1 rg 40 806 Td (BLOCK MASTER - MASONRY & COST REPORT) Tj ET"];
+        let y = 748;
+        lines.forEach((line) => {
+          const isBold = line.startsWith("GRAND TOTAL") || line.startsWith("COMBINED") || /^\d+\./.test(line);
+          streamCmds.push(`BT ${isBold ? "/F2" : "/F1"} 9.5 Tf 0.1 0.14 0.22 rg 40 ${y} Td (${escPdf(line)}) Tj ET`);
+          y -= 15;
+        });
+        const streamStr = streamCmds.join("\n");
+        const contentId = addObj(`<< /Length ${streamStr.length} >>\nstream\n${streamStr}\nendstream`);
+        const pId = addObj(`<< /Type /Page /Parent ${pagesPlaceholderIdx + 1} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${fontId} 0 R /F2 ${fontBoldId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+        pageIds.push(pId);
+      });
+
+      objs[pagesPlaceholderIdx] = `<< /Type /Pages /Kids [${pageIds.map((id) => id + " 0 R").join(" ")}] /Count ${pageIds.length} >>`;
+      const catalogId = addObj(`<< /Type /Catalog /Pages ${pagesPlaceholderIdx + 1} 0 R >>`);
+
+      let pdf = "%PDF-1.4\n";
+      const offsets = [0];
+      objs.forEach((body, idx) => {
+        offsets.push(pdf.length);
+        pdf += `${idx + 1} 0 obj\n${body}\nendobj\n`;
+      });
+      const xrefOffset = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+      for (let i = 1; i < offsets.length; i++) pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+      pdf += `trailer\n<< /Size ${objs.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+      triggerBlobDownload(new Blob([pdf], { type: "application/pdf" }), `BlockMaster_Report_${stampName()}.pdf`);
+      showToast("Saved formatted PDF report!");
+    };
+
+    /* Pure-JS Downloadable Word (.docx) OOXML ZIP Builder (Exact structure of ReportExportUtils.kt) */
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) {
+        c ^= bytes[i];
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function buildStoreZip(files) {
+      const te = new TextEncoder();
+      const localParts = [], centralParts = [];
+      let offset = 0;
+      files.forEach(({ name, content }) => {
+        const nameB = te.encode(name);
+        const dataB = te.encode(content);
+        const crc = crc32(dataB);
+        const lh = new ArrayBuffer(30 + nameB.length);
+        const dv = new DataView(lh);
+        dv.setUint32(0, 0x04034B50, true); dv.setUint16(4, 20, true); dv.setUint16(8, 0, true);
+        dv.setUint32(14, crc, true); dv.setUint32(18, dataB.length, true); dv.setUint32(22, dataB.length, true);
+        dv.setUint16(26, nameB.length, true);
+        new Uint8Array(lh, 30).set(nameB);
+        localParts.push(new Uint8Array(lh), dataB);
+
+        const ch = new ArrayBuffer(46 + nameB.length);
+        const cdv = new DataView(ch);
+        cdv.setUint32(0, 0x02014B50, true); cdv.setUint16(4, 20, true); cdv.setUint16(6, 20, true);
+        cdv.setUint32(16, crc, true); cdv.setUint32(20, dataB.length, true); cdv.setUint32(24, dataB.length, true);
+        cdv.setUint16(28, nameB.length, true); cdv.setUint32(42, offset, true);
+        new Uint8Array(ch, 46).set(nameB);
+        centralParts.push(new Uint8Array(ch));
+        offset += lh.byteLength + dataB.length;
+      });
+      const centralSize = centralParts.reduce((a, b) => a + b.length, 0);
+      const eocd = new ArrayBuffer(22);
+      const edv = new DataView(eocd);
+      edv.setUint32(0, 0x06054B50, true);
+      edv.setUint16(8, files.length, true); edv.setUint16(10, files.length, true);
+      edv.setUint32(12, centralSize, true); edv.setUint32(16, offset, true);
+      return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      });
+    }
+
+    window.downloadReportWord = function () {
+      const entries = getSelectedReportEntries();
+      if (!entries.length) return;
+      const escXml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const lines = buildNeatShareableReport(entries).split("\n");
+      const paras = lines.map((l) => {
+        const bold = l.startsWith("BLOCK MASTER") || l.startsWith("GRAND TOTAL") || l.startsWith("COMBINED") || /^\d+\./.test(l);
+        return `<w:p><w:r>${bold ? "<w:rPr><w:b/></w:rPr>" : ""}<w:t xml:space="preserve">${escXml(l)}</w:t></w:r></w:p>`;
+      }).join("");
+      const contentTypes = `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+      const rels = `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+      const docXml = `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paras}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`;
+      const blob = buildStoreZip([
+        { name: "[Content_Types].xml", content: contentTypes },
+        { name: "_rels/.rels", content: rels },
+        { name: "word/document.xml", content: docXml }
+      ]);
+      triggerBlobDownload(blob, `BlockMaster_Report_${stampName()}.docx`);
+      showToast("Saved Word (.docx) report!");
+    };
+
+    function stampName() {
+      const d = new Date();
+      return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 40000);
+    }
+
+    /* FAB Chooser & BlockMaster AI */
+    window.openFabChooser = function () {
+      openAppModal("Quick Action", `
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <button type="button" class="btn btn-primary" style="width:100%;justify-content:flex-start;padding:14px;" onclick="closeAppModal(); startNewProjectInCalc();">
+            <span><strong>Start New Calculation</strong><br><span style="font-size:11px;font-weight:400;opacity:0.9;">Configure 9&quot;/6&quot;/4&quot; blocks, 3D wall &amp; BOQ</span></span>
+          </button>
+          <button type="button" class="btn btn-subtle" style="width:100%;justify-content:flex-start;padding:14px;border:1px solid var(--primary);" onclick="closeAppModal(); openAiOverlay();">
+            <span><strong>BlockMaster AI</strong><br><span style="font-size:11px;font-weight:400;color:var(--text-muted);">Scan drawings, send voice notes &amp; talk Live</span></span>
+          </button>
+        </div>
+      `);
+    };
+
+    window.openAiOverlay = function () {
+      document.getElementById("aiOverlay").classList.add("open");
+      updateAiQuotaUI();
+      renderAiMessages();
+    };
+    window.closeAiOverlay = function () {
+      document.getElementById("aiOverlay").classList.remove("open");
+    };
+    window.toggleAiDrawer = function (open) {
+      document.getElementById("aiDrawer").classList.toggle("open", open);
+    };
+
+    function updateAiQuotaUI() {
+      const badge = document.getElementById("aiQuotaBadge");
+      if (!badge) return;
+      if (state.entitlement.isAdmin) badge.textContent = "Admin • Unlimited AI";
+      else if (state.entitlement.isProActive) badge.textContent = "Pro • Unlimited AI";
+      else badge.textContent = `Free: ${state.aiUsedToday}/${DAILY_FREE_AI_LIMIT} requests today`;
+    }
+
+    window.startNewAiChat = function () {
+      state.activeConvId = null;
+      state.aiMessages = [];
+      state.aiStreamingText = "";
+      state.aiPlanContextBase64 = null;
+      if (state._unsubAiMsgs) { state._unsubAiMsgs(); state._unsubAiMsgs = null; }
+      renderAiMessages();
+    };
+
+    window.selectAiConversation = function (convId) {
+      state.activeConvId = convId;
+      toggleAiDrawer(false);
+      if (state._unsubAiMsgs) state._unsubAiMsgs();
+      const mq = query(collection(firestore, "users", state.user.uid, "ai_conversations", convId, "messages"), orderBy("seqTimeMs", "asc"));
+      state._unsubAiMsgs = onSnapshot(mq, (snap) => {
+        state.aiMessages = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderAiMessages();
+      });
+    };
+
+    window.deleteAiConversation = async function (convId) {
+      if (!state.user) return;
+      try { await deleteDoc(doc(firestore, "users", state.user.uid, "ai_conversations", convId)); } catch (_) {}
+      if (state.activeConvId === convId) startNewAiChat();
+    };
+
+    function renderAiConversationsDrawer() {
+      const list = document.getElementById("aiConvList");
+      if (!list) return;
+      if (!state.aiConversations.length) {
+        list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:10px;">No saved conversations yet.</div>`;
+        return;
+      }
+      list.innerHTML = state.aiConversations.map((c) => `
+        <div class="card" style="padding:10px;margin:0;cursor:pointer;border-color:${c.id === state.activeConvId ? "var(--primary)" : "var(--border)"};" onclick="selectAiConversation('${c.id}')">
+          <div class="row-between">
+            <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.title || "Chat")}</strong>
+            <button type="button" onclick="event.stopPropagation(); deleteAiConversation('${c.id}')" style="background:none;border:none;color:var(--danger);font-size:14px;cursor:pointer;">&times;</button>
+          </div>
+          <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.previewText || "")}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderAiMessages() {
+      const el = document.getElementById("aiMessages");
+      const extBar = document.getElementById("aiExtractBar");
+      if (!el) return;
+      if (extBar) extBar.style.display = state.aiMessages.length > 0 ? "flex" : "none";
+
+      if (!state.aiMessages.length && !state.aiStreamingText) {
+        el.innerHTML = `
+          <div style="text-align:center;margin:auto 12px;">
+            <img src="./icon-192.png" alt="BlockMaster AI" style="width:58px;height:58px;border-radius:16px;margin-bottom:10px;" />
+            <h3 style="font-size:17px;margin-bottom:6px;">BlockMaster AI</h3>
+            <p style="font-size:12.5px;color:var(--text-muted);line-height:1.5;margin-bottom:14px;">
+              Upload a floor plan, send a WhatsApp-style voice note, ask block/cement/Naira BOQ questions, or tap <strong>Live Voice</strong>.
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;">
+              <button type="button" class="cad-pill" onclick="fillAiPrompt('How many 9-inch blocks and cement bags for a 15m x 3m fence with 1 gate?')">15m Fence Quote</button>
+              <button type="button" class="cad-pill" onclick="fillAiPrompt('Compare 9-inch vs 6-inch blocks cost for a 2-bedroom flat in Nigeria')">9&quot; vs 6&quot; Blocks</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      el.innerHTML = state.aiMessages.map((m) => `
+        <div class="msg-bubble ${m.role === "user" ? "msg-user" : "msg-bot"}">${escapeHtml(m.text)}</div>
+      `).join("") + (state.aiStreamingText ? `<div class="msg-bubble msg-bot">${escapeHtml(state.aiStreamingText)}</div>` : "");
+      el.scrollTop = el.scrollHeight;
+    }
+
+    window.fillAiPrompt = function (txt) {
+      document.getElementById("aiPromptInput").value = txt;
+      sendAiPrompt();
+    };
+
+    window.handleAiImagePicked = function (e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || "");
+        const idx = res.indexOf(",");
+        state.aiImageBase64 = idx >= 0 ? res.slice(idx + 1) : res;
+        state.aiImageMime = file.type || "image/jpeg";
+        state.aiImagePreviewUrl = res;
+        state.aiPlanContextBase64 = state.aiImageBase64;
+        document.getElementById("aiAttachThumb").src = res;
+        document.getElementById("aiPendingAttachment").style.display = "flex";
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.clearAiAttachment = function () {
+      state.aiImageBase64 = null;
+      state.aiImagePreviewUrl = "";
+      document.getElementById("aiPendingAttachment").style.display = "none";
+      document.getElementById("aiFileInput").value = "";
+    };
+
+    async function reserveQuotaAndSaveUserMsg(text) {
+      const uid = state.user.uid;
+      const dateKey = todayDateKey();
+      const now = Date.now();
+      let convId = state.activeConvId;
+      const isNewConv = !convId;
+      if (isNewConv) convId = "conv_" + now + "_" + Math.random().toString(36).slice(2, 7);
+      const msgId = "msg_" + now + "_" + Math.random().toString(36).slice(2, 7);
+      const quotaRef = doc(firestore, "users", uid, "ai_quota", dateKey);
+      const convRef = doc(firestore, "users", uid, "ai_conversations", convId);
+      const msgRef = doc(firestore, "users", uid, "ai_conversations", convId, "messages", msgId);
+      const unlimited = hasFullAccess();
+
+      await runTransaction(firestore, async (tx) => {
+        const qSnap = await tx.get(quotaRef);
+        const prevCount = qSnap.exists() ? (Number(qSnap.data().requestCount) || 0) : 0;
+        if (!unlimited && prevCount >= DAILY_FREE_AI_LIMIT) {
+          throw new Error(`Daily limit reached (${DAILY_FREE_AI_LIMIT}/${DAILY_FREE_AI_LIMIT} free requests today). Upgrade to Pro for unlimited AI.`);
+        }
+        if (qSnap.exists()) {
+          tx.update(quotaRef, { requestCount: prevCount + 1, updatedAt: serverTimestamp() });
+        } else {
+          tx.set(quotaRef, { dateKey, requestCount: 1, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        }
+        const safePreview = text.slice(0, 140) || "New Request";
+        if (isNewConv) {
+          tx.set(convRef, {
+            title: text.slice(0, 50) || "AI Plan Session",
+            previewText: safePreview,
+            seqTimeMs: now,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        } else {
+          tx.update(convRef, { previewText: safePreview, seqTimeMs: now, updatedAt: serverTimestamp() });
+        }
+        tx.set(msgRef, { role: "user", text: text.slice(0, 30000), seqTimeMs: now, createdAt: serverTimestamp() });
+      });
+
+      if (isNewConv) selectAiConversation(convId);
+      return convId;
+    }
+
+    async function saveAiModelMsg(convId, text) {
+      const uid = state.user.uid;
+      const now = Date.now();
+      const msgId = "msg_" + now + "_" + Math.random().toString(36).slice(2, 7);
+      await setDoc(doc(firestore, "users", uid, "ai_conversations", convId, "messages", msgId), {
+        role: "model",
+        text: text.slice(0, 30000),
+        seqTimeMs: now,
+        createdAt: serverTimestamp()
+      });
+      await updateDoc(doc(firestore, "users", uid, "ai_conversations", convId), {
+        previewText: text.slice(0, 140),
+        seqTimeMs: now,
+        updatedAt: serverTimestamp()
+      });
+    }
+
+    async function callGeminiRest({ parts, systemText, responseMimeType, isVoiceTurn, onChunk }) {
+      const models = isVoiceTurn ? ["gemini-2.5-flash", "gemini-2.0-flash"] : ["gemini-2.5-flash", "gemini-2.0-flash"];
+      const historyContents = state.aiMessages.slice(-(isVoiceTurn ? 8 : 16)).map((m) => ({
+        role: m.role === "user" ? "user" : "model",
+        parts: [{ text: m.text }]
+      }));
+      historyContents.push({ role: "user", parts });
+
+      const body = {
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents: historyContents,
+        generationConfig: {
+          maxOutputTokens: isVoiceTurn ? 420 : 2048,
+          ...(responseMimeType ? { responseMimeType } : {})
+        }
+      };
+
+      let lastErr = null;
+      for (const model of models) {
+        try {
+          if (onChunk) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${FIREBASE_API_KEY}`;
+            const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+            if (!res.ok) throw new Error(`AI service HTTP ${res.status}`);
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buf = "", full = "";
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buf += decoder.decode(value, { stream: true });
+              const lines = buf.split("\n");
+              buf = lines.pop() || "";
+              for (const line of lines) {
+                if (!line.startsWith("data:")) continue;
+                const jsonStr = line.slice(5).trim();
+                if (!jsonStr || jsonStr === "[DONE]") continue;
+                try {
+                  const parsed = JSON.parse(jsonStr);
+                  const delta = parsed?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
+                  if (delta) { full += delta; onChunk(delta, full); }
+                } catch (_) {}
+              }
+            }
+            if (full.trim()) return full.trim();
+          } else {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${FIREBASE_API_KEY}`;
+            const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+            if (!res.ok) throw new Error(`AI service HTTP ${res.status}`);
+            const data = await res.json();
+            const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
+            if (txt.trim()) return txt.trim();
+          }
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("Unable to reach BlockMaster AI right now.");
+    }
+
+    const AI_SYSTEM_PROMPT = "You are BlockMaster AI, an expert civil engineering quantity surveyor and architectural plan reader inside the Block Master app. Compute wall areas, door/window deductions, 9-inch/6-inch/4-inch sandcrete blocks (+10% wastage), 1:6 cement bags (~50 pcs/bag 9\", ~65 for 6\", ~80 for 4\"), sharp sand (~0.35 tonnes per bag), and Naira estimates clearly.";
+
+    window.sendAiPrompt = async function () {
+      if (state.aiBusy) return;
+      const input = document.getElementById("aiPromptInput");
+      const raw = input.value.trim();
+      if (!raw && !state.aiImageBase64) return;
+      if (!hasFullAccess() && state.aiUsedToday >= DAILY_FREE_AI_LIMIT) {
+        openPaywallModal(`Free accounts include ${DAILY_FREE_AI_LIMIT} AI requests/day. Upgrade to Pro for unlimited BlockMaster AI.`);
+        return;
+      }
+
+      const persistedText = state.aiImageBase64 ? (raw ? `[Attached Image] ${raw}` : "[Uploaded Drawing/Image for Analysis]") : raw;
+      const parts = [];
+      if (state.aiImageBase64) parts.push({ inlineData: { mimeType: state.aiImageMime, data: state.aiImageBase64 } });
+      parts.push({ text: raw || "Analyze this architectural floor plan or site photo with wall dimensions in meters, block count, cement bags, and sharp sand." });
+
+      input.value = "";
+      clearAiAttachment();
+      state.aiBusy = true;
+      state.aiStreamingText = "Thinking...";
+      renderAiMessages();
+
+      try {
+        const convId = await reserveQuotaAndSaveUserMsg(persistedText);
+        const reply = await callGeminiRest({
+          parts,
+          systemText: AI_SYSTEM_PROMPT,
+          onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
+        });
+        state.aiStreamingText = "";
+        await saveAiModelMsg(convId, reply);
+      } catch (err) {
+        state.aiStreamingText = "";
+        showToast(err.message || "AI request failed");
+      } finally {
+        state.aiBusy = false;
+        renderAiMessages();
+      }
+    };
+
+    /* WhatsApp-style Voice Notes in AI Chat */
+    function pickRecorderMimeType() {
+      if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return "";
+      const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac", "audio/ogg"];
+      return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    }
+
+    window.toggleVoiceNoteRecording = async function () {
+      if (state.aiBusy) return;
+      if (mediaRecorder && mediaRecorder.state === "recording") { stopAndSendVoiceNote(); return; }
+      if (!hasFullAccess() && state.aiUsedToday >= DAILY_FREE_AI_LIMIT) {
+        openPaywallModal(`Free accounts include ${DAILY_FREE_AI_LIMIT} AI requests/day. Upgrade to Pro for unlimited BlockMaster AI.`);
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+        showToast("Voice note recording unavailable in this browser. Try Live Voice or type.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+        const preferredMime = pickRecorderMimeType();
+        mediaRecorder = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.start(250);
+        recordSeconds = 0;
+        document.getElementById("aiRecordingBar").style.display = "flex";
+        document.getElementById("aiRecordingTimer").textContent = "Recording voice note... 0:00";
+        clearInterval(recordTimerId);
+        recordTimerId = setInterval(() => {
+          recordSeconds++;
+          document.getElementById("aiRecordingTimer").textContent = `Recording voice note... 0:${String(recordSeconds).padStart(2, "0")}`;
+        }, 1000);
+      } catch (_) {
+        showToast("Microphone permission denied.");
+      }
+    };
+
+    window.cancelVoiceNoteRecording = function () {
+      clearInterval(recordTimerId);
+      document.getElementById("aiRecordingBar").style.display = "none";
+      if (mediaRecorder) {
+        mediaRecorder.onstop = null;
+        try { mediaRecorder.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        try { if (mediaRecorder.state !== "inactive") mediaRecorder.stop(); } catch (_) {}
+        mediaRecorder = null;
+      }
+      recordedChunks = [];
+    };
+
+    window.stopAndSendVoiceNote = function () {
+      if (!mediaRecorder) return;
+      clearInterval(recordTimerId);
+      document.getElementById("aiRecordingBar").style.display = "none";
+      const dur = Math.max(1, recordSeconds);
+      const mr = mediaRecorder;
+      mediaRecorder = null;
+      mr.onstop = async () => {
+        try { mr.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        if (!hasFullAccess() && state.aiUsedToday >= DAILY_FREE_AI_LIMIT) {
+          openPaywallModal(`Free accounts include ${DAILY_FREE_AI_LIMIT} AI requests/day. Upgrade to Pro for unlimited BlockMaster AI.`);
+          return;
+        }
+        const rawMime = mr.mimeType || recordedChunks[0]?.type || "audio/webm";
+        const cleanMime = rawMime.split(";")[0] || "audio/webm";
+        const blob = new Blob(recordedChunks, { type: cleanMime });
+        if (!blob || blob.size < 128) {
+          showToast("Voice note was too short. Hold/record a second and try again.");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const dataUrl = String(reader.result || "");
+          const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+          if (b64.length < 40) {
+            showToast("No audio captured — please try again.");
+            return;
+          }
+          const label = `🎤 Voice Note (0:${String(dur).padStart(2, "0")})`;
+          state.aiBusy = true;
+          state.aiStreamingText = "Listening to your voice note...";
+          renderAiMessages();
+          try {
+            const convId = await reserveQuotaAndSaveUserMsg(label);
+            const parts = [{ inlineData: { mimeType: cleanMime, data: b64 } }];
+            if (state.aiPlanContextBase64) parts.push({ inlineData: { mimeType: "image/jpeg", data: state.aiPlanContextBase64 } });
+            parts.push({ text: "Listen carefully to this voice note from the user and answer their exact engineering/block question thoroughly." });
+            const reply = await callGeminiRest({
+              parts,
+              systemText: AI_SYSTEM_PROMPT,
+              onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
+            });
+            state.aiStreamingText = "";
+            await saveAiModelMsg(convId, reply);
+          } catch (err) {
+            state.aiStreamingText = "";
+            showToast(err.message || "Could not process voice note.");
+          } finally {
+            state.aiBusy = false;
+            renderAiMessages();
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+      try { mr.stop(); } catch (_) {}
+    };
+
+    /* 2D Plan to 3D Calculator Extractor (Pro Feature) */
+    window.extractPlanToCalculator = async function () {
+      if (!hasFullAccess()) {
+        openPaywallModal("2D Architectural Drawing-to-3D Sync is a Block Master Pro feature. Upgrade to send AI drawings straight to the 3D Calculator.");
+        return;
+      }
+      const btn = document.getElementById("aiExtractBtn");
+      btn.disabled = true; btn.textContent = "Extracting...";
+      try {
+        const parts = [];
+        if (state.aiPlanContextBase64) parts.push({ inlineData: { mimeType: "image/jpeg", data: state.aiPlanContextBase64 } });
+        parts.push({
+          text: `Return ONLY valid JSON matching this schema: {"projectName":string,"blockWidthInches":9|6|4,"walls":[{"label":string,"x1M":number,"y1M":number,"x2M":number,"y2M":number,"lengthM":number,"heightM":number,"isExterior":boolean,"doorCount":number,"windowCount":number,"doorPositions":[number],"windowPositions":[number]}]}. Extract the exact building walls and partitions discussed.`
+        });
+        const jsonStr = await callGeminiRest({
+          parts,
+          systemText: "You are an architectural CAD digitizer. Return strict JSON coordinates in meters.",
+          responseMimeType: "application/json"
+        });
+        const clean = jsonStr.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        const parsed = JSON.parse(clean);
+        const walls = Array.isArray(parsed.walls) ? parsed.walls.slice(0, 36) : [];
+        if (!walls.length) throw new Error("No wall segments detected.");
+
+        const bw = [4, 6, 9].includes(Math.round(parsed.blockWidthInches)) ? Math.round(parsed.blockWidthInches) : 9;
+        const bwMm = bw === 9 ? 225 : bw === 6 ? 150 : 100;
+        const wallDimText = walls.map((w) => `${Math.max(0.5, Number(w.lengthM) || 4)},${Math.max(1, Number(w.heightM) || 3)},${w.doorCount || 0},${w.windowCount || 0}`).join("|");
+        const layoutJson = JSON.stringify(walls.map((w) => ({
+          label: w.label || "",
+          x1: Number(w.x1M) || 0, y1: Number(w.y1M) || 0, x2: Number(w.x2M) || 4, y2: Number(w.y2M) || 0,
+          ext: w.isExterior !== false,
+          doors: Array.isArray(w.doorPositions) ? w.doorPositions : [],
+          wins: Array.isArray(w.windowPositions) ? w.windowPositions : []
+        })));
+
+        state.activeProject = {
+          ...createDefaultProject(state.user.uid),
+          name: parsed.projectName || "AI Extracted Floor Plan",
+          blockWidthInches: bw,
+          blockWidthMm: bwMm,
+          wallCount: walls.length,
+          wallLengthM: Number(walls[0].lengthM) || 4,
+          wallHeightM: Number(walls[0].heightM) || 3,
+          wallDimensionsText: wallDimText,
+          wallLayoutJson: layoutJson
+        };
+        state.activeCadWallTab = 0;
+        closeAiOverlay();
+        switchTab(1);
+        showToast(`Loaded ${walls.length} exact walls into 3D Calculator!`);
+      } catch (err) {
+        showToast(err.message || "Could not extract 3D geometry.");
+      } finally {
+        btn.disabled = false; btn.textContent = "Send to Calculator";
+      }
+    };
+
+    /* BlockMaster Live Voice Overlay */
+    window.openLiveVoiceOverlay = function () {
+      if (!hasFullAccess()) {
+        openPaywallModal("Hands-Free Live Voice AI Chat is a Block Master Pro feature.");
+        return;
+      }
+      document.getElementById("liveVoiceOverlay").classList.add("open");
+      updateLiveGenderUI();
+      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+      setLivePhase("PAUSED", "TAP START LISTENING");
+    };
+    window.closeLiveVoiceOverlay = function () {
+      stopLiveListening();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      document.getElementById("liveVoiceOverlay").classList.remove("open");
+    };
+    window.setLiveVoiceGender = function (g) {
+      state.liveGender = g;
+      localStorage.setItem("bm_voice_gender", g);
+      updateLiveGenderUI();
+    };
+    function updateLiveGenderUI() {
+      document.getElementById("voiceFemaleBtn").classList.toggle("active", state.liveGender === "FEMALE");
+      document.getElementById("voiceMaleBtn").classList.toggle("active", state.liveGender === "MALE");
+    }
+    window.toggleLiveMute = function () {
+      state.liveMuted = !state.liveMuted;
+      if (state.liveMuted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+      document.getElementById("liveMuteBtn").textContent = state.liveMuted ? "Unmute Audio" : "Mute Audio";
+    };
+    function setLivePhase(phase, label) {
+      state.livePhase = phase;
+      const orb = document.getElementById("liveVoiceOrb");
+      orb.className = "voice-orb " + phase.toLowerCase();
+      document.getElementById("livePhaseLabel").textContent = label;
+    }
+
+    function pickSpeechVoice(gender) {
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const en = voices.filter((v) => (v.lang || "").toLowerCase().startsWith("en"));
+      const pool = en.length ? en : voices;
+      const maleHints = ["male", "daniel", "arthur", "oliver", "ryan", "guy", "davis", "brian", "george"];
+      const femHints = ["female", "samantha", "karen", "serena", "aria", "jenny", "sonia", "libby", "victoria", "kate"];
+      let best = null, bestScore = -999;
+      pool.forEach((v) => {
+        const n = (v.name || "").toLowerCase();
+        const isM = maleHints.some((h) => n.includes(h) && !n.includes("female"));
+        const isF = femHints.some((h) => n.includes(h));
+        let sc = v.localService ? 30 : 10;
+        if (gender === "FEMALE") sc += (isF ? 200 : 0) - (isM ? 180 : 0);
+        else sc += (isM ? 200 : 0) - (isF ? 180 : 0);
+        if (sc > bestScore) { bestScore = sc; best = v; }
+      });
+      return best;
+    }
+
+    function speakLiveText(text) {
+      if (state.liveMuted || !("speechSynthesis" in window)) { setLivePhase("PAUSED", "READY"); return; }
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/[*_#`]/g, "").trim();
+      const utt = new SpeechSynthesisUtterance(clean);
+      const v = pickSpeechVoice(state.liveGender);
+      if (v) utt.voice = v;
+      utt.pitch = state.liveGender === "MALE" ? 0.92 : 1.04;
+      utt.rate = 1.04;
+      utt.onstart = () => setLivePhase("SPEAKING", "SPEAKING");
+      utt.onend = () => { setLivePhase("PAUSED", "TAP TO SPEAK"); };
+      window.speechSynthesis.speak(utt);
+    }
+
+    window.toggleLiveListening = function () {
+      if (state.liveRunning) { stopLiveListening(); return; }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        const manual = prompt("Speech recognition is not built into this browser. Type what you'd like to ask BlockMaster Live:");
+        if (manual && manual.trim()) handleLiveSpokenTurn(manual.trim());
+        return;
+      }
+      const rec = new SR();
+      rec.lang = "en-US";
+      rec.interimResults = false;
+      state.recognition = rec;
+      state.liveRunning = true;
+      document.getElementById("liveMicActionBtn").textContent = "Stop Listening";
+      setLivePhase("LISTENING", "LISTENING...");
+      rec.onresult = (e) => {
+        const spoken = e.results?.[0]?.[0]?.transcript || "";
+        stopLiveListening();
+        if (spoken.trim()) handleLiveSpokenTurn(spoken.trim());
+      };
+      rec.onerror = () => { stopLiveListening(); setLivePhase("PAUSED", "TAP START LISTENING"); };
+      rec.onend = () => { if (state.liveRunning) stopLiveListening(); };
+      try { rec.start(); } catch (_) { stopLiveListening(); }
+    };
+
+    function stopLiveListening() {
+      state.liveRunning = false;
+      const btn = document.getElementById("liveMicActionBtn");
+      if (btn) btn.textContent = "Start Listening";
+      if (state.recognition) { try { state.recognition.stop(); } catch (_) {} state.recognition = null; }
+      if (state.livePhase === "LISTENING") setLivePhase("PAUSED", "TAP START LISTENING");
+    }
+
+    async function handleLiveSpokenTurn(spoken) {
+      document.getElementById("liveUserCaption").textContent = "You: " + spoken;
+      document.getElementById("liveAiCaption").textContent = "Thinking...";
+      setLivePhase("THINKING", "THINKING...");
+      try {
+        const convId = await reserveQuotaAndSaveUserMsg(spoken);
+        const reply = await callGeminiRest({
+          parts: [{ text: spoken }],
+          systemText: "You are BlockMaster Live, a fast, warm civil engineering voice assistant. Reply cleanly in 2 to 4 crisp spoken sentences with no markdown or asterisks.",
+          isVoiceTurn: true
+        });
+        document.getElementById("liveAiCaption").textContent = reply;
+        await saveAiModelMsg(convId, reply);
+        speakLiveText(reply);
+      } catch (err) {
+        setLivePhase("PAUSED", "ERROR");
+        document.getElementById("liveAiCaption").textContent = err.message || "Error connecting to AI.";
+      }
+    }
+
+    /* Settings, Civil Handbook, Notifications, Welcome Plans, OPay Paywall & Admin */
+    window.openAppModal = function (title, html) {
+      document.getElementById("appModalTitle").innerHTML = title;
+      document.getElementById("appModalBody").innerHTML = html;
+      document.getElementById("appModal").classList.add("open");
+    };
+    window.closeAppModal = function () {
+      document.getElementById("appModal").classList.remove("open");
+    };
+
+    function openWelcomePlansModal() {
+      openAppModal("Choose Your Plan", `
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">
+          Start calculating immediately with Free Tier, or unlock unlimited BlockMaster AI, 2D-to-3D plan sync &amp; Live Voice.
+        </p>
+        ${Object.values(PRO_PLANS).map((pl) => `
+          <div class="card" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin-bottom:8px;" onclick="closeAppModal(); openPaywallModal('Upgrade to ${pl.label}', '${pl.id}');">
+            <div><strong style="font-size:13.5px;">${pl.label}</strong><div style="font-size:11px;color:var(--text-muted);">${pl.days} days full access &bull; Easy bank transfer</div></div>
+            <strong style="color:var(--primary);font-size:15px;">&#8358;${pl.priceNaira.toLocaleString()}</strong>
+          </div>
+        `).join("")}
+        <button type="button" class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="closeAppModal()">Continue with Free Plan</button>
+      `);
+    }
+
+    window.openSettingsModal = function () {
+      const u = state.user;
+      const adm = isAdminUser(u);
+      openAppModal("App Settings", `
+        <div class="card" style="background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.3);">
+          <div class="row-between">
+            <div style="min-width:0;">
+              <strong style="font-size:13px;color:var(--primary);">${escapeHtml(u?.displayName || "Active Cloud Account")}</strong>
+              <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(u?.email || "")}</div>
+            </div>
+            <button type="button" class="btn btn-red" style="min-height:36px;padding:6px 10px;font-size:11.5px;" onclick="signOutApp()">Sign Out</button>
+          </div>
+        </div>
+
+        <div class="card" style="cursor:pointer;background:${hasFullAccess() ? "rgba(16,185,129,0.14)" : "rgba(59,130,246,0.14)"};border-color:${hasFullAccess() ? "var(--success)" : "var(--primary)"};" onclick="${adm ? "openAdminSubscriptionModal()" : "openPaywallModal('Upgrade to unlock unlimited AI, 2D-to-3D sync & Live Voice.')"}">
+          <div class="row-between">
+            <div>
+              <strong style="font-size:13px;">${adm ? "Admin &bull; Full Feature Access" : (state.entitlement.isProActive ? `Pro Active (${state.entitlement.activePlanId.toUpperCase()})` : "Free Plan &bull; Upgrade to Pro")}</strong>
+              <div style="font-size:11px;color:var(--text-muted);">${adm ? `Pending requests: ${state.pendingAdminRequests.length}` : "&#8358;500/wk &bull; &#8358;1,500/mo &bull; &#8358;15,000/yr via Bank Transfer"}</div>
+            </div>
+            <span>&rsaquo;</span>
+          </div>
+        </div>
+
+        ${!isStandaloneMode() ? `
+          <button type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px;" onclick="closeAppModal(); triggerHomeScreenInstall();">
+            Add Icon to Home Screen (Fullscreen)
+          </button>
+        ` : ""}
+
+        <div class="card row-between">
+          <strong style="font-size:13.5px;">Dark Mode</strong>
+          <input type="checkbox" ${state.isDark ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--primary);" onchange="toggleDarkModeApp()" />
+        </div>
+
+        <button type="button" class="btn btn-subtle" style="width:100%;justify-content:space-between;margin-bottom:8px;" onclick="openCivilHandbookModal()">
+          <span><strong>CIVIL HANDBOOK</strong> &mdash; Masonry specs</span><span>&rsaquo;</span>
+        </button>
+
+        <details class="card" style="margin-bottom:8px;">
+          <summary style="font-size:12px;font-weight:800;cursor:pointer;">ABOUT THIS APP</summary>
+          <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
+            Block Master is a civil engineering suite for masons, quantity surveyors, and builders featuring live 3D sandcrete block modeling, wall layout exclusions, and BOQ reporting. Build Version: ${APP_VERSION}.
+          </p>
+        </details>
+
+        <details class="card" style="margin-bottom:8px;">
+          <summary style="font-size:12px;font-weight:800;cursor:pointer;">ABOUT BLOCKS &amp; MASONRY</summary>
+          <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
+            9-inch (225mm) load-bearing external walls; 6-inch (150mm) internal partitions; 4-inch (100mm) light walls. Standard 1:6 mortar mix with 10–12.5mm joints.
+          </p>
+        </details>
+
+        <details class="card" style="margin-bottom:12px;">
+          <summary style="font-size:12px;font-weight:800;cursor:pointer;">ABOUT CREATOR</summary>
+          <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
+            <strong>Akinyemi Joseph Olusegun</strong> &mdash; AJO Studio. Building software to make site calculations and 3D modeling fast and accurate.
+          </p>
+        </details>
+
+        <div class="section-kicker">SHARE APP WITH FRIENDS</div>
+        <div class="grid-3" style="margin-bottom:8px;">
+          <button type="button" class="btn btn-green" style="min-height:40px;font-size:12px;" onclick="shareAppInvite('whatsapp')">WhatsApp</button>
+          <button type="button" class="btn btn-ig" style="min-height:40px;font-size:12px;" onclick="shareAppInvite('instagram')">Instagram</button>
+          <button type="button" class="btn btn-dark" style="min-height:40px;font-size:12px;" onclick="shareAppInvite('x')">X</button>
+        </div>
+        <button type="button" class="btn btn-subtle" style="width:100%;min-height:40px;font-size:12px;" onclick="shareAppInvite('more')">More Share Options / Copy Link</button>
+      `);
+    };
+
+    window.shareAppInvite = function (channel) {
+      const appUrl = window.location.href.split("?")[0];
+      const msg = `Check out Block Master by AJO — 3D Sandcrete Block Calculator, Naira BOQ & BlockMaster AI: ${appUrl}`;
+      if (channel === "whatsapp") {
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+      } else if (channel === "x") {
+        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+      } else if (channel === "instagram") {
+        copyText(msg, "App link copied! Paste into Instagram DM or story.");
+      } else if (navigator.share) {
+        navigator.share({ title: "Block Master by AJO", text: msg, url: appUrl }).catch(() => copyText(appUrl, "App link copied!"));
+      } else {
+        copyText(appUrl, "App link copied!");
+      }
+    };
+
+    window.toggleDarkModeApp = function () { state.isDark = !state.isDark; applyTheme(); };
+    window.signOutApp = async function () {
+      closeAppModal();
+      clearSubscriptions();
+      await signOut(auth);
+    };
+
+    window.openCivilHandbookModal = function () {
+      openAppModal("CIVIL HANDBOOK", `
+        <ul style="padding-left:18px;font-size:12.5px;color:var(--text-muted);line-height:1.65;display:flex;flex-direction:column;gap:8px;">
+          <li><strong>Nigeria Standard Sizes:</strong> 9&quot; (225mm) external load-bearing walls, 6&quot; (150mm) partitions, 4&quot; (100mm) light walls.</li>
+          <li><strong>Standard Openings:</strong> Door opening 0.9m &times; 2.1m; Window 1.2m &times; 1.2m.</li>
+          <li><strong>Mortar Joints:</strong> 10mm to 12.5mm horizontal and vertical bed joints.</li>
+          <li><strong>Wastage Buffer:</strong> 5% to 10% accounts for breakage and corner cuts.</li>
+          <li><strong>Grand Total Formula:</strong> (Rate/Block &times; Blocks incl. Wastage) + Logistics.</li>
+        </ul>
+      `);
+    };
+
+    window.openNotificationsModal = async function () {
+      openAppModal("NOTIFICATIONS & UPDATES", `<div id="notifModalInner" style="font-size:12.5px;color:var(--text-muted);">Loading updates...</div>`);
+      let version = APP_VERSION;
+      let items = [];
+      try {
+        const vs = await rtdbGet(rtdbRef(rtdb, "app_meta/latest_version"));
+        if (vs.exists()) version = vs.val();
+        const ns = await rtdbGet(rtdbRef(rtdb, "notifications"));
+        if (ns.exists() && typeof ns.val() === "object") items = Object.values(ns.val()).reverse();
+      } catch (_) {}
+
+      const inner = document.getElementById("notifModalInner");
+      if (!inner) return;
+      inner.innerHTML = `
+        <div style="margin-bottom:10px;">Current Version: <strong>${APP_VERSION}</strong> (Server: ${escapeHtml(version)})</div>
+        ${items.length ? items.map((n) => `
+          <div class="card" style="padding:10px;margin-bottom:8px;">
+            <div class="row-between"><strong style="font-size:12px;color:var(--primary);">${escapeHtml(n.title || "")}</strong><span style="font-size:10.5px;">${escapeHtml(n.date || "")}</span></div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${escapeHtml(n.content || "")}</div>
+          </div>
+        `).join("") : `<div class="card">Welcome to Block Master Web App! All calculations sync cleanly with your Android cloud account.</div>`}
+        ${isAdminUser() ? `
+          <div class="card" style="border-color:var(--warning);">
+            <strong style="font-size:12px;color:var(--warning);">Developer Broadcast Studio</strong>
+            <div class="field" style="margin-top:8px;"><label>Bulletin Title</label><input id="devBullTitle" class="input" type="text" placeholder="e.g. New Naira Template" /></div>
+            <div class="field"><label>Description</label><textarea id="devBullBody" class="input" rows="2"></textarea></div>
+            <button type="button" class="btn btn-primary" style="width:100%;" onclick="publishAdminBroadcast()">Publish Bulletin</button>
+          </div>
+        ` : ""}
+      `;
+    };
+
+    window.publishAdminBroadcast = async function () {
+      const title = (document.getElementById("devBullTitle")?.value || "").trim();
+      const content = (document.getElementById("devBullBody")?.value || "").trim();
+      if (!title || !content) return;
+      try {
+        await rtdbSet(rtdbPush(rtdbRef(rtdb, "notifications")), { title, content, date: new Date().toLocaleDateString("en-GB", { month: "short", year: "numeric" }) });
+        showToast("Broadcast published!");
+        openNotificationsModal();
+      } catch (_) { showToast("Could not write broadcast (check RTDB rules)."); }
+    };
+
+    /* OPay Transfer Pro Paywall & Admin Portal */
+    window.openPaywallModal = function (reason, defaultPlan = "monthly") {
+      window.__selectedPayPlan = defaultPlan;
+      const code = `BM-${(state.user?.uid || "USER").slice(0, 6).toUpperCase()}`;
+      const b = state.billingInfo;
+      openAppModal("Block Master Pro (OPay Pay)", `
+        <div class="card" style="background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.35);font-size:12px;">${escapeHtml(reason)}</div>
+        <div class="section-kicker">Step 1: Choose Plan (Naira)</div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+          ${Object.values(PRO_PLANS).map((pl) => `
+            <label class="card row-between" style="margin:0;cursor:pointer;padding:10px 12px;">
+              <span><input type="radio" name="proPlanPick" value="${pl.id}" ${pl.id === defaultPlan ? "checked" : ""} onchange="window.__selectedPayPlan='${pl.id}'" /> <strong>${pl.label}</strong> (${pl.days}d)</span>
+              <strong style="color:var(--primary);">&#8358;${pl.priceNaira.toLocaleString()}</strong>
+            </label>
+          `).join("")}
+        </div>
+        <div class="section-kicker">Step 2: Easy Bank Transfer Details</div>
+        <div class="card" style="background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.4);">
+          <div style="font-size:12px;margin-bottom:4px;">Bank: <strong>${escapeHtml(b.bankName)}</strong></div>
+          <div style="font-size:12px;margin-bottom:4px;">Account Name: <strong>${escapeHtml(b.accountName)}</strong></div>
+          ${b.accountNumber ? `
+            <div class="row-between" style="margin-top:6px;">
+              <div><div style="font-size:10.5px;color:var(--text-muted);">OPay Account No.</div><strong style="font-size:18px;color:var(--success);">${b.accountNumber}</strong></div>
+              <button type="button" class="btn btn-subtle" style="min-height:36px;" onclick="copyText('${b.accountNumber}', 'OPay account copied!')">Copy</button>
+            </div>
+            <div style="font-size:11px;color:var(--primary);margin-top:6px;font-weight:700;">Include transfer code: ${code}</div>
+          ` : `<div style="font-size:12px;color:var(--danger);">Admin has not published OPay details yet. Email ${SUPPORT_EMAIL}.</div>`}
+        </div>
+        <div class="section-kicker">Step 3: Submit Transfer Verification</div>
+        <div class="field"><label>Your Bank App</label><input id="paySenderBank" class="input" value="OPay" /></div>
+        <div class="field"><label>Sender Account Name</label><input id="paySenderName" class="input" placeholder="Name on your bank transfer" /></div>
+        <div class="field"><label>Transaction Reference / Session ID</label><input id="payRefInput" class="input" placeholder="e.g. 24121300894123" /></div>
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitTransferVerification()">Submit Transfer for Verification</button>
+      `);
+    };
+
+    window.submitTransferVerification = async function () {
+      const plan = PRO_PLANS[window.__selectedPayPlan || "monthly"];
+      const bank = (document.getElementById("paySenderBank")?.value || "").trim();
+      const sender = (document.getElementById("paySenderName")?.value || "").trim();
+      const ref = (document.getElementById("payRefInput")?.value || "").trim();
+      if (sender.length < 2 || ref.length < 4) { showToast("Enter your sender name and transaction reference."); return; }
+      const reqId = "req_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      try {
+        await setDoc(doc(firestore, "subscription_requests", reqId), {
+          userId: state.user.uid,
+          userEmail: state.user.email || "",
+          senderName: `${sender} (${bank || "Bank"})`.slice(0, 100),
+          planId: plan.id,
+          amountNaira: plan.priceNaira,
+          paymentMethod: "opay_transfer",
+          paymentRef: ref.slice(0, 120),
+          status: "pending",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        closeAppModal();
+        showToast("Receipt submitted! Your Pro plan activates once verified.");
+      } catch (err) {
+        showToast(err.message || "Failed to submit request.");
+      }
+    };
+
+    window.openAdminSubscriptionModal = function () {
+      const b = state.billingInfo;
+      openAppModal("Admin OPay & Pro Manager", `
+        <div class="section-kicker">Encrypted OPay Receiving Account</div>
+        <div class="field"><label>Bank Name</label><input id="admBank" class="input" value="${escapeHtml(b.bankName)}" /></div>
+        <div class="field"><label>Account Name</label><input id="admName" class="input" value="${escapeHtml(b.accountName)}" /></div>
+        <div class="field"><label>10-Digit OPay Account No.</label><input id="admAcc" class="input" value="${escapeHtml(b.accountNumber)}" maxlength="10" /></div>
+        <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:14px;" onclick="saveAdminBillingConfig()">Encrypt &amp; Save OPay Config</button>
+
+        <div class="section-kicker">Pending Verification Requests (${state.pendingAdminRequests.length})</div>
+        ${state.pendingAdminRequests.map((r) => `
+          <div class="card" style="padding:10px;">
+            <strong style="font-size:12.5px;">${escapeHtml(r.senderName)} (${escapeHtml(r.planId)} - &#8358;${r.amountNaira})</strong>
+            <div style="font-size:11px;color:var(--text-muted);margin:3px 0;">${escapeHtml(r.userEmail)} &bull; Ref: ${escapeHtml(r.paymentRef)}</div>
+            <div class="grid-2" style="margin-top:6px;">
+              <button type="button" class="btn btn-green" style="min-height:36px;" onclick="adminApproveRequest('${escapeHtml(r.id)}')">Approve</button>
+              <button type="button" class="btn btn-red" style="min-height:36px;" onclick="adminRejectRequest('${escapeHtml(r.id)}')">Reject</button>
+            </div>
+          </div>
+        `).join("") || `<div style="font-size:12px;color:var(--text-muted);">No pending requests.</div>`}
+      `);
+    };
+
+    window.saveAdminBillingConfig = async function () {
+      const bankName = (document.getElementById("admBank")?.value || "").trim().slice(0, 80);
+      const accountName = (document.getElementById("admName")?.value || "").trim().slice(0, 80);
+      const acc = (document.getElementById("admAcc")?.value || "").replace(/\D/g, "");
+      if (bankName.length < 2 || accountName.length < 2) { showToast("Enter valid bank and account name."); return; }
+      if (acc.length !== 10) { showToast("Enter a valid 10-digit OPay account number."); return; }
+      try {
+        const encryptedPayload = await encryptBillingEnvelope({ bankName, accountName, accountNumber: acc, whatsappNumber: "" });
+        await setDoc(doc(firestore, "app_config", "billing"), {
+          bankName,
+          maskedAccount: "******" + acc.slice(-4),
+          encryptedPayload,
+          updatedAt: serverTimestamp()
+        });
+        showToast("Encrypted OPay details saved!");
+      } catch (err) { showToast(err.message || "Error saving config."); }
+    };
+
+    window.adminApproveRequest = async function (reqId) {
+      const req = state.pendingAdminRequests.find((x) => x.id === reqId);
+      if (!req) { showToast("Request no longer pending."); return; }
+      const plan = PRO_PLANS[req.planId] || PRO_PLANS.monthly;
+      const validAmt = [500, 1500, 15000].includes(Number(req.amountNaira)) ? Number(req.amountNaira) : plan.priceNaira;
+      const safeRef = String(req.paymentRef || "admin_ok").trim().slice(0, 120);
+      const expiresAtMs = Date.now() + plan.days * 86400000;
+      try {
+        await setDoc(doc(firestore, "users", req.userId, "entitlement", "current"), {
+          planId: plan.id,
+          amountNaira: validAmt,
+          expiresAtMs,
+          paymentMethod: "opay_transfer",
+          paymentRef: safeRef.length >= 2 ? safeRef : "admin_ok",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        await updateDoc(doc(firestore, "subscription_requests", reqId), { status: "approved", updatedAt: serverTimestamp() });
+        showToast("Pro subscription activated!");
+        openAdminSubscriptionModal();
+      } catch (err) { showToast(err.message || "Approval failed."); }
+    };
+
+    window.adminRejectRequest = async function (reqId) {
+      try {
+        await updateDoc(doc(firestore, "subscription_requests", reqId), { status: "rejected", updatedAt: serverTimestamp() });
+        showToast("Request rejected.");
+        openAdminSubscriptionModal();
+      } catch (_) {}
+    };
+
+    /* Bootstrap App */
+    applyTheme();
+    setupPwaInstaller();
+
+    window.addEventListener("resize", () => {
+      if (state.activeTab === 1 && state.user) {
+        drawSingleBlock3D();
+        drawCalcWall3D();
+      }
+    });
+
+    const aiPromptEl = document.getElementById("aiPromptInput");
+    if (aiPromptEl) {
+      aiPromptEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendAiPrompt();
+        }
+      });
+    }
+
+    getRedirectResult(auth).catch((err) => {
+      if (err) showToast(friendlyAuthError(err));
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      const splash = document.getElementById("splashScreen");
+      setTimeout(() => splash.classList.add("hide"), 350);
+
+      if (user && !user.emailVerified) {
+        state.verifyEmail = user.email || "";
+        state.authMode = "verify";
+        state.user = null;
+        document.getElementById("authedChrome").style.display = "none";
+        document.getElementById("dashFab").classList.remove("show");
+        document.getElementById("authView").style.display = "flex";
+        renderAuthScreen();
+        return;
+      }
+
+      state.user = user || null;
+      if (user) {
+        document.getElementById("authView").style.display = "none";
+        document.getElementById("authedChrome").style.display = "flex";
+        state.activeProject = createDefaultProject(user.uid);
+        bindUserSubscriptions(user);
+        switchTab(state.activeTab);
+      } else {
+        clearSubscriptions();
+        document.getElementById("authedChrome").style.display = "none";
+        document.getElementById("dashFab").classList.remove("show");
+        document.getElementById("authView").style.display = "flex";
+        state.authMode = "login";
+        renderAuthScreen();
+      }
+    });
+  </script>
+</body>
+</html>

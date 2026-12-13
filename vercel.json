@@ -37,6 +37,27 @@
           "value": "nosniff"
         }
       ]
+    },
+    {
+      "source": "/webapp/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/app",
+      "destination": "/webapp/",
+      "permanent": false
+    },
+    {
+      "source": "/app/",
+      "destination": "/webapp/",
+      "permanent": false
     }
   ],
   "rewrites": [

@@ -171,14 +171,26 @@ service cloud.firestore {
     }
 
     match /app_config/{docId} {
-      allow get: if docId == 'billing' && (isVerifiedSignedIn() || isAdmin());
+      allow get: if (docId == 'billing' || docId == 'web_ai') && (isVerifiedSignedIn() || isAdmin());
       allow list: if isAdmin();
       allow create, update: if isAdmin() &&
                                docId == 'billing' &&
                                incoming().keys().hasAll(['bankName', 'maskedAccount', 'encryptedPayload', 'updatedAt']) &&
                                incoming().keys().hasOnly(['bankName', 'maskedAccount', 'encryptedPayload', 'updatedAt']) &&
                                isValidBillingConfig(incoming());
-      allow delete: if isAdmin() && docId == 'billing';
+      allow create, update: if isAdmin() &&
+                               docId == 'web_ai' &&
+                               incoming().keys().hasAll(['recaptchaSiteKey', 'recaptchaMode', 'webAppId', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['recaptchaSiteKey', 'recaptchaMode', 'webAppId', 'updatedAt']) &&
+                               incoming().recaptchaSiteKey is string &&
+                               incoming().recaptchaSiteKey.size() <= 200 &&
+                               incoming().recaptchaMode is string &&
+                               incoming().recaptchaMode in ['v3', 'enterprise'] &&
+                               incoming().webAppId is string &&
+                               incoming().webAppId.size() <= 120 &&
+                               incoming().updatedAt is timestamp &&
+                               incoming().updatedAt <= request.time;
+      allow delete: if isAdmin() && (docId == 'billing' || docId == 'web_ai');
     }
 
     match /users/{userId} {

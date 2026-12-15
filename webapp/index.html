@@ -1021,10 +1021,17 @@
       remove as rtdbRemove,
       push as rtdbPush
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+    import {
+      initializeAppCheck,
+      ReCaptchaV3Provider,
+      ReCaptchaEnterpriseProvider,
+      getToken as getFirebaseAppCheckToken
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app-check.js";
 
     const FIREBASE_PROJECT_ID = "block-60f36";
     const FIRESTORE_DB_ID = "ai-studio-android-blockmas-b5a6aa20-c56e-4fba-a695-fbdad94e422b";
     const FIREBASE_API_KEY = "AIzaSyBxH-y_Qaqfy8GLB9AW72ObsHFr6cj1EcY";
+    const FIREBASE_APP_ID = "1:751288838716:android:c35766a68663b978383139";
     const ADMIN_EMAIL = "akinyemijoseph2947080@gmail.com";
     const SUPPORT_EMAIL = "blockmaster3dbyajo@gmail.com";
     const APP_VERSION = "v2.1.2026 Pro";
@@ -1038,7 +1045,7 @@
       projectId: FIREBASE_PROJECT_ID,
       storageBucket: "block-60f36.firebasestorage.app",
       messagingSenderId: "751288838716",
-      appId: "1:751288838716:android:c35766a68663b978383139"
+      appId: FIREBASE_APP_ID
     });
     const auth = getAuth(fbApp);
     const firestore = initializeFirestore(fbApp, {}, FIRESTORE_DB_ID);
@@ -1097,8 +1104,16 @@
       livePhase: "PAUSED",
       liveMuted: false,
       liveRunning: false,
-      recognition: null
+      recognition: null,
+      webAiConfig: {
+        recaptchaSiteKey: (localStorage.getItem("bm_web_recaptcha_key") || "").trim(),
+        recaptchaMode: localStorage.getItem("bm_web_recaptcha_mode") || "v3",
+        webAppId: (localStorage.getItem("bm_web_app_id") || "").trim()
+      }
     };
+
+    let webAppCheckInstance = null;
+    let webAppCheckInitKey = "";
 
     let unsubs = [];
     let deferredInstallPrompt = null;
@@ -1976,6 +1991,22 @@
         if (dec) state.billingInfo = dec;
       }, () => {});
       unsubs.push(unsubBill);
+
+      // Firestore Public Web App Check Config (optional reCAPTCHA site key for static browser AI)
+      const webAiRef = doc(firestore, "app_config", "web_ai");
+      const unsubWebAi = onSnapshot(webAiRef, (snap) => {
+        if (!snap.exists()) return;
+        const d = snap.data() || {};
+        if (d.recaptchaSiteKey) {
+          state.webAiConfig = {
+            recaptchaSiteKey: String(d.recaptchaSiteKey || "").trim(),
+            recaptchaMode: d.recaptchaMode === "enterprise" ? "enterprise" : "v3",
+            webAppId: String(d.webAppId || "").trim()
+          };
+          initBrowserAppCheckIfConfigured();
+        }
+      }, () => {});
+      unsubs.push(unsubWebAi);
 
       // Firestore Today's AI Quota
       const qRef = doc(firestore, "users", uid, "ai_quota", todayDateKey());
@@ -4226,8 +4257,73 @@
       });
     }
 
+    function initBrowserAppCheckIfConfigured() {
+      const siteKey = (state.webAiConfig?.recaptchaSiteKey || localStorage.getItem("bm_web_recaptcha_key") || "").trim();
+      if (!siteKey) return null;
+      const mode = (state.webAiConfig?.recaptchaMode || localStorage.getItem("bm_web_recaptcha_mode") || "v3");
+      const keyTag = `${mode}:${siteKey}`;
+      if (webAppCheckInstance && webAppCheckInitKey === keyTag) return webAppCheckInstance;
+      try {
+        const provider = mode === "enterprise"
+          ? new ReCaptchaEnterpriseProvider(siteKey)
+          : new ReCaptchaV3Provider(siteKey);
+        webAppCheckInstance = initializeAppCheck(fbApp, { provider, isTokenAutoRefreshEnabled: true });
+        webAppCheckInitKey = keyTag;
+        return webAppCheckInstance;
+      } catch (_) {
+        return webAppCheckInstance;
+      }
+    }
+
+    async function getBrowserAppCheckTokenValue() {
+      const inst = initBrowserAppCheckIfConfigured();
+      if (!inst) return "";
+      try {
+        const res = await getFirebaseAppCheckToken(inst, false);
+        return res?.token || "";
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function applyModelThinkingConfig(baseBody, model) {
+      const copy = JSON.parse(JSON.stringify(baseBody));
+      const gc = (copy.generationConfig = copy.generationConfig || {});
+      if (model.includes("hydrogen") || model.includes("3.8")) {
+        gc.thinkingConfig = { thinkingLevel: "LOW" };
+      } else if (model.includes("3.5-flash-lite")) {
+        gc.thinkingConfig = { thinkingLevel: "MINIMAL" };
+      } else {
+        delete gc.thinkingConfig;
+      }
+      return copy;
+    }
+
+    async function readSseResponseStream(res, onChunk) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "", full = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr || jsonStr === "[DONE]") continue;
+          try {
+            const parsed = JSON.parse(jsonStr);
+            const delta = parsed?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
+            if (delta) { full += delta; onChunk(delta, full); }
+          } catch (_) {}
+        }
+      }
+      return full.trim();
+    }
+
     async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, includeHistory = true, onChunk }) {
-      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
       const historyContents = includeHistory
         ? state.aiMessages.slice(-(isVoiceTurn ? 8 : 16)).map((m) => ({
             role: m.role === "user" ? "user" : "model",
@@ -4242,67 +4338,141 @@
         ...(responseMimeType ? { responseMimeType } : {}),
         ...(responseSchema ? { responseSchema } : {})
       };
+      const baseBody = {
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents: historyContents,
+        generationConfig: baseGenConfig
+      };
 
+      const idToken = state.user ? await state.user.getIdToken().catch(() => "") : "";
       let lastErr = null;
-      for (const model of models) {
-        const body = {
-          systemInstruction: { parts: [{ text: systemText }] },
-          contents: historyContents,
-          generationConfig: baseGenConfig
-        };
+      let sawAuthOrConfigBlock = false;
+
+      // Tier 1: Authenticated same-origin /api/ai proxy (Vercel / Cloud Run / web_server)
+      if (idToken) {
         const ctrl = new AbortController();
         const tid = setTimeout(() => ctrl.abort(), 45000);
         try {
-          if (onChunk) {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${FIREBASE_API_KEY}`;
-            const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
-            if (!res.ok) throw new Error(`AI service HTTP ${res.status}`);
-            const reader = res.body.getReader();
-            const decoder = new TextDecoder();
-            let buf = "", full = "";
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              buf += decoder.decode(value, { stream: true });
-              const lines = buf.split("\n");
-              buf = lines.pop() || "";
-              for (const line of lines) {
-                if (!line.startsWith("data:")) continue;
-                const jsonStr = line.slice(5).trim();
-                if (!jsonStr || jsonStr === "[DONE]") continue;
-                try {
-                  const parsed = JSON.parse(jsonStr);
-                  const delta = parsed?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
-                  if (delta) { full += delta; onChunk(delta, full); }
-                } catch (_) {}
-              }
+          const proxyRes = await fetch("/api/ai", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${idToken}`
+            },
+            body: JSON.stringify({ stream: Boolean(onChunk), body: baseBody }),
+            signal: ctrl.signal
+          });
+          if (proxyRes.ok) {
+            if (onChunk) {
+              const streamed = await readSseResponseStream(proxyRes, onChunk);
+              if (streamed) return streamed;
+            } else {
+              const data = await proxyRes.json();
+              const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
+              if (txt.trim()) return txt.trim();
             }
-            if (full.trim()) return full.trim();
-          } else {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${FIREBASE_API_KEY}`;
-            const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
-            if (!res.ok) {
-              // If schema was rejected by fallback model, retry once without responseSchema
-              if (res.status === 400 && responseSchema) {
-                const retryBody = { ...body, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } };
-                const res2 = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retryBody), signal: ctrl.signal });
-                if (res2.ok) {
-                  const d2 = await res2.json();
-                  const t2 = d2?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
-                  if (t2.trim()) return t2.trim();
-                }
-              }
-              throw new Error(`AI service HTTP ${res.status}`);
-            }
-            const data = await res.json();
-            const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
-            if (txt.trim()) return txt.trim();
+          } else if (![404, 405, 501, 503].includes(proxyRes.status)) {
+            const errJson = await proxyRes.json().catch(() => ({}));
+            if (proxyRes.status === 401 || proxyRes.status === 403) sawAuthOrConfigBlock = true;
+            lastErr = new Error(errJson?.error || `AI service HTTP ${proxyRes.status}`);
           }
         } catch (err) {
-          lastErr = err?.name === "AbortError" ? new Error("AI request timed out.") : err;
+          if (err?.name === "AbortError") lastErr = new Error("AI request timed out.");
         } finally {
           clearTimeout(tid);
         }
+      }
+
+      // Tier 2: Direct Firebase AI Logic (firebasevertexai.googleapis.com) when browser Web App Check is configured
+      const appCheckToken = await getBrowserAppCheckTokenValue();
+      const targetAppId = (state.webAiConfig?.webAppId || FIREBASE_APP_ID).trim();
+      if (appCheckToken) {
+        const aiLogicModels = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
+        for (const model of aiLogicModels) {
+          const body = applyModelThinkingConfig(baseBody, model);
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 45000);
+          try {
+            const action = onChunk ? "streamGenerateContent?alt=sse" : "generateContent";
+            const url = `https://firebasevertexai.googleapis.com/v1beta/projects/${FIREBASE_PROJECT_ID}/models/${model}:${action}`;
+            const headers = {
+              "Content-Type": "application/json",
+              "x-goog-api-key": FIREBASE_API_KEY,
+              "X-Firebase-AppId": targetAppId,
+              "X-Firebase-AppCheck": appCheckToken,
+              ...(idToken ? { "Authorization": `Firebase ${idToken}` } : {})
+            };
+            let res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: ctrl.signal });
+            if (res.status === 400 && responseSchema) {
+              const retryBody = applyModelThinkingConfig({ ...baseBody, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } }, model);
+              res = await fetch(url, { method: "POST", headers, body: JSON.stringify(retryBody), signal: ctrl.signal });
+            }
+            if (!res.ok) {
+              if (res.status === 401 || res.status === 403) sawAuthOrConfigBlock = true;
+              throw new Error(`AI service HTTP ${res.status}`);
+            }
+            if (onChunk) {
+              const streamed = await readSseResponseStream(res, onChunk);
+              if (streamed) return streamed;
+            } else {
+              const data = await res.json();
+              const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
+              if (txt.trim()) return txt.trim();
+            }
+          } catch (err) {
+            lastErr = err?.name === "AbortError" ? new Error("AI request timed out.") : err;
+          } finally {
+            clearTimeout(tid);
+          }
+        }
+      }
+
+      // Tier 3: Optional on-device Gemini API Key saved by the user in Settings -> Web AI Connection
+      const localGeminiKey = (localStorage.getItem("bm_user_gemini_key") || "").trim();
+      if (localGeminiKey) {
+        const directModels = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+        for (const model of directModels) {
+          const body = applyModelThinkingConfig(baseBody, model);
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 45000);
+          try {
+            const url = onChunk
+              ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(localGeminiKey)}`
+              : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(localGeminiKey)}`;
+            let res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
+            if (res.status === 400 && responseSchema) {
+              const retryBody = applyModelThinkingConfig({ ...baseBody, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } }, model);
+              res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retryBody), signal: ctrl.signal });
+            }
+            if (!res.ok) {
+              if (res.status === 401 || res.status === 403) sawAuthOrConfigBlock = true;
+              throw new Error(`AI service HTTP ${res.status}`);
+            }
+            if (onChunk) {
+              const streamed = await readSseResponseStream(res, onChunk);
+              if (streamed) return streamed;
+            } else {
+              const data = await res.json();
+              const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
+              if (txt.trim()) return txt.trim();
+            }
+          } catch (err) {
+            lastErr = err?.name === "AbortError" ? new Error("AI request timed out.") : err;
+          } finally {
+            clearTimeout(tid);
+          }
+        }
+      }
+
+      if (!appCheckToken && !localGeminiKey) {
+        const setupErr = new Error("Web AI needs server proxy credentials or a Web AI key. Opening Web AI Setup...");
+        setupErr.code = "WEB_AI_NEEDS_SETUP";
+        throw setupErr;
+      }
+      if (sawAuthOrConfigBlock) {
+        const setupErr = new Error("Web AI authorization failed (401/403). Check your Web AI connection settings.");
+        setupErr.code = "WEB_AI_NEEDS_SETUP";
+        throw setupErr;
       }
       throw lastErr || new Error("Unable to reach BlockMaster AI right now.");
     }
@@ -4422,6 +4592,7 @@
       } catch (err) {
         state.aiStreamingText = "";
         showToast(err.message || "AI request failed");
+        if (err?.code === "WEB_AI_NEEDS_SETUP") openWebAiSetupModal();
       } finally {
         state.aiBusy = false;
         renderAiMessages();
@@ -4531,6 +4702,7 @@
           } catch (err) {
             state.aiStreamingText = "";
             showToast(err.message || "Could not process voice note.");
+            if (err?.code === "WEB_AI_NEEDS_SETUP") openWebAiSetupModal();
           } finally {
             state.aiBusy = false;
             renderAiMessages();
@@ -4750,6 +4922,7 @@
         showToast(`Loaded ${nextProject.wallCount} exact walls${storeyMsg} into 3D Calculator!`);
       } catch (err) {
         showToast(err.message || "Could not extract 3D geometry.");
+        if (err?.code === "WEB_AI_NEEDS_SETUP") openWebAiSetupModal();
       } finally {
         btn.disabled = false; btn.textContent = "Send to Calculator";
       }
@@ -4876,6 +5049,7 @@
       } catch (err) {
         setLivePhase("PAUSED", "ERROR");
         document.getElementById("liveAiCaption").textContent = err.message || "Error connecting to AI.";
+        if (err?.code === "WEB_AI_NEEDS_SETUP") openWebAiSetupModal();
       }
     }
 
@@ -4939,6 +5113,10 @@
           <input type="checkbox" ${state.isDark ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--primary);" onchange="toggleDarkModeApp()" />
         </div>
 
+        <button type="button" class="btn btn-subtle" style="width:100%;justify-content:space-between;margin-bottom:8px;" onclick="openWebAiSetupModal()">
+          <span><strong>WEB AI CONNECTION</strong> &mdash; Browser AI &amp; App Check</span><span>&rsaquo;</span>
+        </button>
+
         <button type="button" class="btn btn-subtle" style="width:100%;justify-content:space-between;margin-bottom:8px;" onclick="openCivilHandbookModal()">
           <span><strong>CIVIL HANDBOOK</strong> &mdash; Masonry specs</span><span>&rsaquo;</span>
         </button>
@@ -4995,6 +5173,98 @@
       closeAppModal();
       clearSubscriptions();
       await signOut(auth);
+    };
+
+    window.openWebAiSetupModal = function () {
+      const adm = isAdminUser(state.user);
+      const savedKey = localStorage.getItem("bm_user_gemini_key") || "";
+      const recKey = state.webAiConfig?.recaptchaSiteKey || localStorage.getItem("bm_web_recaptcha_key") || "";
+      const recMode = state.webAiConfig?.recaptchaMode || localStorage.getItem("bm_web_recaptcha_mode") || "v3";
+      const webAppId = state.webAiConfig?.webAppId || localStorage.getItem("bm_web_app_id") || "";
+      openAppModal("WEB AI CONNECTION", `
+        <div class="card" style="background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.3);font-size:12px;line-height:1.55;">
+          Firebase AI Logic requires an authenticated server proxy (<code>/api/ai</code>) or Firebase Web App Check in browsers. Configure any option below once:
+        </div>
+
+        <div class="section-kicker">Option A: On-Device Gemini API Key (Instant on Any Browser)</div>
+        <div class="card">
+          <div class="field">
+            <label>Personal Gemini API Key (stored only on this browser)</label>
+            <input id="localGeminiKeyInput" class="input" type="password" value="${escapeHtml(savedKey)}" placeholder="AIza..." />
+          </div>
+          <div class="grid-2">
+            <button type="button" class="btn btn-primary" onclick="saveLocalGeminiKey()">Save Key</button>
+            <button type="button" class="btn btn-subtle" onclick="clearLocalGeminiKey()">Clear Key</button>
+          </div>
+        </div>
+
+        ${adm ? `
+          <div class="section-kicker">Option B (Admin): Firebase Web App Check for All Users</div>
+          <div class="card">
+            <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;line-height:1.5;">
+              Either set <code>FIREBASE_APPCHECK_DEBUG_TOKEN</code> or <code>GEMINI_API_KEY</code> in Vercel / hosting environment variables for zero-setup <code>/api/ai</code>, OR paste your public Firebase Web App Check reCAPTCHA site key below:
+            </div>
+            <div class="field">
+              <label>Public reCAPTCHA Site Key</label>
+              <input id="admRecaptchaKey" class="input" type="text" value="${escapeHtml(recKey)}" placeholder="6Lc..." />
+            </div>
+            <div class="grid-2" style="margin-bottom:8px;">
+              <div class="field" style="margin:0;">
+                <label>reCAPTCHA Mode</label>
+                <select id="admRecaptchaMode" class="input">
+                  <option value="v3" ${recMode === "v3" ? "selected" : ""}>reCAPTCHA v3</option>
+                  <option value="enterprise" ${recMode === "enterprise" ? "selected" : ""}>reCAPTCHA Enterprise</option>
+                </select>
+              </div>
+              <div class="field" style="margin:0;">
+                <label>Firebase Web App ID (optional)</label>
+                <input id="admWebAppId" class="input" type="text" value="${escapeHtml(webAppId)}" placeholder="1:751288838716:web:..." />
+              </div>
+            </div>
+            <button type="button" class="btn btn-green" style="width:100%;" onclick="saveAdminWebAiConfig()">Save Public Web AI Config</button>
+          </div>
+        ` : ""}
+      `);
+    };
+
+    window.saveLocalGeminiKey = function () {
+      const v = (document.getElementById("localGeminiKeyInput")?.value || "").trim();
+      if (!v) { showToast("Paste a Gemini API key or tap Clear Key."); return; }
+      localStorage.setItem("bm_user_gemini_key", v);
+      closeAppModal();
+      showToast("Gemini API key saved on this device! Try BlockMaster AI now.");
+    };
+
+    window.clearLocalGeminiKey = function () {
+      localStorage.removeItem("bm_user_gemini_key");
+      const inp = document.getElementById("localGeminiKeyInput");
+      if (inp) inp.value = "";
+      showToast("Saved device Gemini key cleared.");
+    };
+
+    window.saveAdminWebAiConfig = async function () {
+      const recaptchaSiteKey = (document.getElementById("admRecaptchaKey")?.value || "").trim();
+      const recaptchaMode = (document.getElementById("admRecaptchaMode")?.value || "v3") === "enterprise" ? "enterprise" : "v3";
+      const webAppId = (document.getElementById("admWebAppId")?.value || "").trim();
+      if (!recaptchaSiteKey) { showToast("Enter your public reCAPTCHA Site Key."); return; }
+      localStorage.setItem("bm_web_recaptcha_key", recaptchaSiteKey);
+      localStorage.setItem("bm_web_recaptcha_mode", recaptchaMode);
+      localStorage.setItem("bm_web_app_id", webAppId);
+      state.webAiConfig = { recaptchaSiteKey, recaptchaMode, webAppId };
+      initBrowserAppCheckIfConfigured();
+      try {
+        await setDoc(doc(firestore, "app_config", "web_ai"), {
+          recaptchaSiteKey,
+          recaptchaMode,
+          webAppId,
+          updatedAt: serverTimestamp()
+        });
+        closeAppModal();
+        showToast("Public Web App Check config saved for all PWA users!");
+      } catch (err) {
+        closeAppModal();
+        showToast("Saved locally (deploy Firestore rules to share globally).");
+      }
     };
 
     window.openCivilHandbookModal = function () {

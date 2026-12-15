@@ -1,6 +1,11 @@
 import http.server
+import json
 import os
+import re
 import socketserver
+import time
+import urllib.error
+import urllib.request
 
 PORT = int(os.environ.get('PORT', 3000))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -8,6 +13,86 @@ INDEX_FILE = os.path.join(BASE_DIR, 'index.html')
 LOCAL_APK_FILE = os.path.join(BASE_DIR, 'app-debug.apk')
 APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', 'APK_DOWNLOAD', 'app-debug.apk'))
 FALLBACK_APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', '.build-outputs', 'app-debug.apk'))
+ENV_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', '.env'))
+
+FIREBASE_PROJECT_ID = 'block-60f36'
+FIREBASE_API_KEY = os.environ.get('FIREBASE_WEB_API_KEY', 'AIzaSyBxH-y_Qaqfy8GLB9AW72ObsHFr6cj1EcY')
+FIREBASE_APP_ID = os.environ.get('FIREBASE_APP_ID', '1:751288838716:android:c35766a68663b978383139')
+_APPCHECK_CACHE = {'token': '', 'expires_at': 0.0}
+
+
+def _read_server_secret(name):
+    val = (os.environ.get(name) or '').strip()
+    if val and val != 'configure_in_secrets':
+        return val
+    if os.path.exists(ENV_FILE):
+        try:
+            with open(ENV_FILE, 'r', encoding='utf-8') as f:
+                for raw in f:
+                    line = raw.strip()
+                    if not line or line.startswith('#') or '=' not in line:
+                        continue
+                    k, v = line.split('=', 1)
+                    if k.strip() == name:
+                        cleaned = v.strip().strip('"').strip("'")
+                        if cleaned and cleaned != 'configure_in_secrets':
+                            return cleaned
+        except Exception:
+            pass
+    return ''
+
+
+def _verify_firebase_user(auth_header):
+    if not auth_header or not auth_header.startswith('Bearer '):
+        return False
+    id_token = auth_header[7:].strip()
+    if len(id_token) < 20:
+        return False
+    req = urllib.request.Request(
+        f'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={FIREBASE_API_KEY}',
+        data=json.dumps({'idToken': id_token}).encode('utf-8'),
+        headers={'Content-Type': 'application/json'},
+        method='POST',
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            users = data.get('users') or []
+            return bool(users and users[0].get('localId'))
+    except Exception:
+        return False
+
+
+def _get_appcheck_token(debug_token):
+    now = time.time()
+    if _APPCHECK_CACHE['token'] and now < _APPCHECK_CACHE['expires_at'] - 120:
+        return _APPCHECK_CACHE['token']
+    req = urllib.request.Request(
+        f'https://firebaseappcheck.googleapis.com/v1/projects/{FIREBASE_PROJECT_ID}/apps/{FIREBASE_APP_ID}:exchangeDebugToken?key={FIREBASE_API_KEY}',
+        data=json.dumps({'debugToken': debug_token}).encode('utf-8'),
+        headers={'Content-Type': 'application/json'},
+        method='POST',
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        data = json.loads(resp.read().decode('utf-8'))
+        ttl_str = str(data.get('ttl', '3600s'))
+        m = re.search(r'\d+', ttl_str)
+        ttl_sec = int(m.group(0)) if m else 3600
+        _APPCHECK_CACHE['token'] = data['token']
+        _APPCHECK_CACHE['expires_at'] = now + ttl_sec
+        return data['token']
+
+
+def _with_thinking_config(body, model):
+    cloned = json.loads(json.dumps(body or {}))
+    gc = cloned.setdefault('generationConfig', {})
+    if 'hydrogen' in model or '3.8' in model:
+        gc.setdefault('thinkingConfig', {'thinkingLevel': 'LOW'})
+    elif '3.5-flash-lite' in model:
+        gc.setdefault('thinkingConfig', {'thinkingLevel': 'MINIMAL'})
+    else:
+        gc.pop('thinkingConfig', None)
+    return cloned
 
 
 def resolve_apk_path():
@@ -118,6 +203,15 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
     def _clean_path(self):
         return self.path.split('?', 1)[0].split('#', 1)[0]
 
+    def _send_json(self, code, obj):
+        body = json.dumps(obj).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _send_html_headers(self, content_length=None):
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
@@ -136,6 +230,102 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Content-Length', str(os.path.getsize(apk_path)))
         self.end_headers()
+
+    def do_POST(self):
+        if self._clean_path() != '/api/ai':
+            self.send_error(404, 'Not Found')
+            return
+
+        gemini_key = _read_server_secret('GEMINI_API_KEY')
+        debug_tok = _read_server_secret('FIREBASE_APPCHECK_DEBUG_TOKEN')
+        if not gemini_key and not debug_tok:
+            self._send_json(503, {'error': 'NO_SERVER_AI_CREDENTIALS'})
+            return
+
+        if not _verify_firebase_user(self.headers.get('Authorization', '')):
+            self._send_json(401, {'error': 'UNAUTHENTICATED'})
+            return
+
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            payload = json.loads(self.rfile.read(length).decode('utf-8'))
+        except Exception:
+            self._send_json(400, {'error': 'BAD_REQUEST'})
+            return
+
+        stream = bool(payload.get('stream'))
+        action = 'streamGenerateContent?alt=sse' if stream else 'generateContent'
+        base_body = payload.get('body') or {}
+
+        try:
+            if debug_tok:
+                ac_tok = _get_appcheck_token(debug_tok)
+                last_code, last_msg = 502, ''
+                for model in ('gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'):
+                    m_body = _with_thinking_config(base_body, model)
+                    url = f'https://firebasevertexai.googleapis.com/v1beta/projects/{FIREBASE_PROJECT_ID}/models/{model}:{action}'
+                    headers = {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': FIREBASE_API_KEY,
+                        'X-Firebase-AppId': FIREBASE_APP_ID,
+                        'X-Firebase-AppCheck': ac_tok,
+                    }
+                    try:
+                        req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
+                        with urllib.request.urlopen(req, timeout=45) as resp:
+                            raw = resp.read()
+                            self.send_response(200)
+                            self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
+                            self.send_header('Cache-Control', 'no-store')
+                            self.send_header('Content-Length', str(len(raw)))
+                            self.end_headers()
+                            self.wfile.write(raw)
+                            return
+                    except urllib.error.HTTPError as e:
+                        last_code = e.code
+                        last_msg = e.read().decode('utf-8', errors='ignore')[:240]
+                        if last_code == 400 and (m_body.get('generationConfig') or {}).get('responseSchema'):
+                            m_body['generationConfig'].pop('responseSchema', None)
+                            try:
+                                req2 = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
+                                with urllib.request.urlopen(req2, timeout=45) as resp2:
+                                    raw2 = resp2.read()
+                                    self.send_response(200)
+                                    self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
+                                    self.send_header('Cache-Control', 'no-store')
+                                    self.send_header('Content-Length', str(len(raw2)))
+                                    self.end_headers()
+                                    self.wfile.write(raw2)
+                                    return
+                            except Exception:
+                                pass
+                if not gemini_key:
+                    self._send_json(last_code, {'error': f'AI service HTTP {last_code}', 'detail': last_msg})
+                    return
+
+            if gemini_key:
+                last_code, last_msg = 502, ''
+                for model in ('gemini-2.5-flash', 'gemini-2.0-flash'):
+                    sep = '&' if '?' in action else '?'
+                    url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:{action}{sep}key={gemini_key}'
+                    m_body = _with_thinking_config(base_body, model)
+                    try:
+                        req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers={'Content-Type': 'application/json'}, method='POST')
+                        with urllib.request.urlopen(req, timeout=45) as resp:
+                            raw = resp.read()
+                            self.send_response(200)
+                            self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
+                            self.send_header('Cache-Control', 'no-store')
+                            self.send_header('Content-Length', str(len(raw)))
+                            self.end_headers()
+                            self.wfile.write(raw)
+                            return
+                    except urllib.error.HTTPError as e:
+                        last_code = e.code
+                        last_msg = e.read().decode('utf-8', errors='ignore')[:240]
+                self._send_json(last_code, {'error': f'AI service HTTP {last_code}', 'detail': last_msg})
+        except Exception as exc:
+            self._send_json(502, {'error': str(exc)})
 
     def do_HEAD(self):
         try:

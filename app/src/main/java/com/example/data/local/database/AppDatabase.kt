@@ -12,7 +12,7 @@ import com.example.data.local.entity.BlockProject
 import com.example.data.local.entity.User
 import com.example.data.local.entity.ConsoleLog
 
-@Database(entities = [BlockProject::class, User::class, ConsoleLog::class], version = 7, exportSchema = false)
+@Database(entities = [BlockProject::class, User::class, ConsoleLog::class], version = 8, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun blockProjectDao(): BlockProjectDao
     abstract fun userDao(): UserDao
@@ -27,6 +27,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE block_projects ADD COLUMN mixCementParts REAL NOT NULL DEFAULT 1.0")
+                db.execSQL("ALTER TABLE block_projects ADD COLUMN mixSandParts REAL NOT NULL DEFAULT 6.0")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -34,7 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "block_calculator_database"
                 )
-                .addMigrations(MIGRATION_6_7)
+                .addMigrations(MIGRATION_6_7, MIGRATION_7_8)
                 .fallbackToDestructiveMigration()
                 .build()
                 INSTANCE = instance

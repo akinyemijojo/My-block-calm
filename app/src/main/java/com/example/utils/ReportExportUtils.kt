@@ -84,18 +84,26 @@ fun buildNeatShareableReport(
         val avgHeight = if (walls.isNotEmpty()) walls.map { it.height }.average() else p.wallHeightM
         val rawBlocksRounded = kotlin.math.ceil(m.rawBlockCount).toInt()
         val extraWastageBlocks = (m.finalBlockCount - rawBlocksRounded).coerceAtLeast(0)
+        val mixStr = "${if (m.mixCementParts % 1.0 == 0.0) m.mixCementParts.toInt() else formatNum(m.mixCementParts, 1)}:${if (m.mixSandParts % 1.0 == 0.0) m.mixSandParts.toInt() else formatNum(m.mixSandParts, 1)}"
 
         sb.append("${index + 1}. ${p.name.trim().uppercase(Locale.getDefault())}\n")
         sb.append("   Block Type      : ${formatNum(p.blockWidthInches, 1)}\" (${p.blockWidthMm.toInt()}mm) Sandcrete Hollow\n")
         sb.append("   Walls Summary   : ${walls.size} wall(s) | Total Length ${formatNum(totalLength, 1)}m | Avg Height ${formatNum(avgHeight, 1)}m\n")
         sb.append("   Area Breakdown  : Gross ${formatNum(m.grossWallAreaM2)} m2 - Openings ${formatNum(m.openingsAreaM2)} m2 (${totalDoors}D, ${totalWindows}W) = Net ${formatNum(m.netWallAreaM2)} m2\n")
         sb.append("   Blocks Needed   : ${m.finalBlockCount} pcs (incl. ${p.wastageFactorPercent.toInt()}% wastage = +$extraWastageBlocks pcs)\n")
-        sb.append("   Mortar Est.     : ${m.cementBagsCount} cement bag(s) | ${formatNum(m.sandTonnes)} tonnes sharp sand\n")
+        sb.append("   Block Mix ($mixStr): ${m.cementBagsCount} cement bag(s) | ${formatNum(m.sandTonnes)} tonnes sharp sand\n")
         sb.append("   Pricing Detail  : ${formatReportMoney(p.pricePerBlockNaira, currencySymbol)} / block\n")
         sb.append("   Blocks Subtotal : ${formatReportMoney(m.blockCost, currencySymbol)}\n")
         sb.append("   Logistics Fee   : ${formatReportMoney(p.transportationCostNaira, currencySymbol)}\n")
         sb.append("   Project Total   : ${formatReportMoney(m.totalBoqCost, currencySymbol)}\n\n")
     }
+
+    val mixLabels = entries.map { e ->
+        val c = e.metrics.mixCementParts
+        val s = e.metrics.mixSandParts
+        "${if (c % 1.0 == 0.0) c.toInt() else formatNum(c, 1)}:${if (s % 1.0 == 0.0) s.toInt() else formatNum(s, 1)}"
+    }.distinct()
+    val summaryMixTag = if (mixLabels.size == 1) "${mixLabels.first()} block mix" else "block mix"
 
     sb.append("----------------------------------------\n")
     sb.append("COMBINED PROJECT SUMMARY\n")
@@ -104,7 +112,7 @@ fun buildNeatShareableReport(
     sb.append("Openings Deducted  : ${formatNum(totalOpeningsArea)} m2\n")
     sb.append("Net Wall Area      : ${formatNum(totalNetArea)} m2\n")
     sb.append("Total Hollow Blocks: $totalBlocks pcs\n")
-    sb.append("Estimated Cement   : $totalCementBags bag(s) (1:6 mortar guide)\n")
+    sb.append("Estimated Cement   : $totalCementBags bag(s) ($summaryMixTag)\n")
     sb.append("Estimated Sand     : ${formatNum(totalSandTonnes)} tonnes sharp sand\n")
     sb.append("Total Blocks Cost  : ${formatReportMoney(totalBlocksCost, currencySymbol)}\n")
     sb.append("Total Logistics    : ${formatReportMoney(totalLogistics, currencySymbol)}\n")
@@ -331,7 +339,7 @@ private fun renderPdfBytes(
     sy += 16f
     drawRow("Total Sandcrete Hollow Blocks:", "$totalBlocks pcs", leftColX, rightColX, sy, true)
     sy += 16f
-    drawRow("Estimated Mortar Materials:", "$totalCement cement bags  |  ${formatNum(totalSand)} tonnes sharp sand", leftColX, rightColX, sy)
+    drawRow("Estimated Block Mix:", "$totalCement cement bags  |  ${formatNum(totalSand)} tonnes sharp sand", leftColX, rightColX, sy)
     sy += 16f
     drawRow("Blocks Subtotal + Logistics:", "${formatReportMoney(totalBlocksCost, safeCurrency)}  +  ${formatReportMoney(totalLogistics, safeCurrency)}", leftColX, rightColX, sy)
     sy += 20f
@@ -390,8 +398,9 @@ private fun renderPdfBytes(
             true
         )
         cy += 15f
+        val pMixStr = "${if (m.mixCementParts % 1.0 == 0.0) m.mixCementParts.toInt() else formatNum(m.mixCementParts, 1)}:${if (m.mixSandParts % 1.0 == 0.0) m.mixSandParts.toInt() else formatNum(m.mixSandParts, 1)}"
         drawRow(
-            "Mortar Materials Guide:",
+            "Block Mix ($pMixStr Molding):",
             "${m.cementBagsCount} cement bag(s)  |  ${formatNum(m.sandTonnes)} tonnes sharp sand",
             leftColX,
             rightColX,
@@ -516,7 +525,7 @@ private fun renderDocxBytes(
                 docxKeyValueRow("Openings Deducted (Doors & Windows)", "${formatNum(totalOpenings)} m²"),
                 docxKeyValueRow("Net Wall Surface Area", "${formatNum(totalNetArea)} m²", boldValue = true),
                 docxKeyValueRow("Total Sandcrete Hollow Blocks (incl. Wastage)", "$totalBlocks pcs", boldValue = true),
-                docxKeyValueRow("Estimated Cement (1:6 Mortar Guide)", "$totalCement bag(s)"),
+                docxKeyValueRow("Estimated Cement (Block Mix)", "$totalCement bag(s)"),
                 docxKeyValueRow("Estimated Sharp Sand", "${formatNum(totalSand)} tonnes"),
                 docxKeyValueRow("Total Blocks Cost", formatReportMoney(totalBlocksCost, currencySymbol)),
                 docxKeyValueRow("Total Logistics & Delivery", formatReportMoney(totalLogistics, currencySymbol)),
@@ -544,7 +553,7 @@ private fun renderDocxBytes(
                     docxKeyValueRow("Openings Deducted", "$totalDoors Door(s), $totalWindows Window(s) (${formatNum(m.openingsAreaM2)} m²)"),
                     docxKeyValueRow("Net Wall Area", "${formatNum(m.netWallAreaM2)} m²"),
                     docxKeyValueRow("Blocks Required", "${m.finalBlockCount} pcs (incl. ${p.wastageFactorPercent.toInt()}% wastage = +$extraWastage pcs)", boldValue = true),
-                    docxKeyValueRow("Mortar Materials Estimate", "${m.cementBagsCount} cement bag(s) & ${formatNum(m.sandTonnes)} tonnes sharp sand"),
+                    docxKeyValueRow("Block Mix Materials Estimate", "${m.cementBagsCount} cement bag(s) & ${formatNum(m.sandTonnes)} tonnes sharp sand"),
                     docxKeyValueRow("Unit Rate & Logistics", "${formatReportMoney(p.pricePerBlockNaira, currencySymbol)} / block • Logistics ${formatReportMoney(p.transportationCostNaira, currencySymbol)}"),
                     docxKeyValueRow("Project Subtotal", formatReportMoney(m.totalBoqCost, currencySymbol), boldValue = true)
                 ).joinToString("\n")

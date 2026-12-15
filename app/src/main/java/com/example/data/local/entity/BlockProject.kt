@@ -36,8 +36,10 @@ data class BlockProject(
     val windowWidthM: Double = 1.2,
     val windowHeightM: Double = 1.2,
     
-    // Wastage and margins
+    // Wastage and block molding mix ratio (by volume, e.g. 1:6 Nigeria NIS 87)
     val wastageFactorPercent: Double = 10.0,
+    val mixCementParts: Double = 1.0,
+    val mixSandParts: Double = 6.0,
     
     // Estimation prices (Naira ₦)
     val pricePerBlockNaira: Double = 850.0,
@@ -87,6 +89,10 @@ data class BlockProject(
     }
 
     fun getParsedWalls(intendedSize: Int): List<ParsedWall> {
+        val defFirstDoorW = if (doorWidthM > 0.0) doorWidthM else 0.9
+        val defFirstDoorH = if (doorHeightM > 0.0) doorHeightM else 2.1
+        val defFirstWinW = if (windowWidthM > 0.0) windowWidthM else 1.2
+        val defFirstWinH = if (windowHeightM > 0.0) windowHeightM else 1.2
         val list = mutableListOf<ParsedWall>()
         if (wallDimensionsText.isNotEmpty()) {
             try {
@@ -97,11 +103,32 @@ data class BlockProject(
                     val height = parts.getOrNull(1)?.safeToDoubleOrNull() ?: wallHeightM
                     val doors = parts.getOrNull(2)?.toIntOrNull()
                     val windows = parts.getOrNull(3)?.toIntOrNull()
-                    
-                    val finalDoors = doors ?: if (list.isEmpty() && intendedSize == 1) doorCount else 0
-                    val finalWindows = windows ?: if (list.isEmpty() && intendedSize == 1) windowCount else 0
-                    
-                    list.add(ParsedWall(length, height, finalDoors, finalWindows))
+                    val isFirst = list.isEmpty()
+
+                    val finalDoors = doors ?: if (isFirst && intendedSize == 1) doorCount else 0
+                    val finalWindows = windows ?: if (isFirst && intendedSize == 1) windowCount else 0
+
+                    val dw = parts.getOrNull(4)?.safeToDoubleOrNull()
+                        ?: if (isFirst) defFirstDoorW else 0.9
+                    val dh = parts.getOrNull(5)?.safeToDoubleOrNull()
+                        ?: if (isFirst) defFirstDoorH else 2.1
+                    val ww = parts.getOrNull(6)?.safeToDoubleOrNull()
+                        ?: if (isFirst) defFirstWinW else 1.2
+                    val wh = parts.getOrNull(7)?.safeToDoubleOrNull()
+                        ?: if (isFirst) defFirstWinH else 1.2
+
+                    list.add(
+                        ParsedWall(
+                            length = length,
+                            height = height,
+                            doorCount = finalDoors,
+                            windowCount = finalWindows,
+                            doorWidthM = dw,
+                            doorHeightM = dh,
+                            windowWidthM = ww,
+                            windowHeightM = wh
+                        )
+                    )
                 }
             } catch (e: Exception) {
                 // Return fallback below
@@ -113,7 +140,18 @@ data class BlockProject(
                 val isFirst = list.isEmpty()
                 val defaultDoors = if (isFirst) doorCount else 0
                 val defaultWindows = if (isFirst) windowCount else 0
-                list.add(ParsedWall(wallLengthM, wallHeightM, defaultDoors, defaultWindows))
+                list.add(
+                    ParsedWall(
+                        length = wallLengthM,
+                        height = wallHeightM,
+                        doorCount = defaultDoors,
+                        windowCount = defaultWindows,
+                        doorWidthM = if (isFirst) defFirstDoorW else 0.9,
+                        doorHeightM = if (isFirst) defFirstDoorH else 2.1,
+                        windowWidthM = if (isFirst) defFirstWinW else 1.2,
+                        windowHeightM = if (isFirst) defFirstWinH else 1.2
+                    )
+                )
             }
         } else if (list.size > intendedSize) {
             return list.take(intendedSize)
@@ -130,8 +168,18 @@ data class ParsedWall(
     val length: Double,
     val height: Double,
     val doorCount: Int = 0,
-    val windowCount: Int = 0
+    val windowCount: Int = 0,
+    val doorWidthM: Double = 0.9,
+    val doorHeightM: Double = 2.1,
+    val windowWidthM: Double = 1.2,
+    val windowHeightM: Double = 1.2
 )
+
+fun serializeParsedWalls(walls: List<ParsedWall>): String {
+    return walls.joinToString("|") { w ->
+        "${w.length},${w.height},${w.doorCount},${w.windowCount},${w.doorWidthM},${w.doorHeightM},${w.windowWidthM},${w.windowHeightM}"
+    }
+}
 
 data class WallLayoutSegment(
     val label: String = "",

@@ -8,6 +8,7 @@ import com.example.data.local.entity.BlockProject
 import com.example.data.local.entity.ParsedWall
 import com.example.data.local.entity.WallLayoutSegment
 import com.example.data.local.entity.encodeWallLayoutJson
+import com.example.data.local.entity.serializeParsedWalls
 import com.example.data.remote.AiChatRepository
 import com.example.data.remote.AiConversationDoc
 import com.example.data.remote.DailyQuotaExceededException
@@ -1065,9 +1066,7 @@ class AiChatViewModel(
             ""
         }
 
-        val serialized = finalWalls.joinToString("|") {
-            "${it.length},${it.height},${it.doorCount},${it.windowCount}"
-        }
+        val serialized = serializeParsedWalls(finalWalls)
 
         return BlockProject(
             id = 0,

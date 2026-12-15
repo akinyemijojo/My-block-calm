@@ -50,6 +50,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.FirebaseBroadcastManager
 import com.example.data.local.entity.BlockProject
+import com.example.data.local.entity.serializeParsedWalls
 import com.example.data.remote.AiChatRepository
 import com.example.data.remote.EntitlementStatus
 import com.example.data.remote.SubscriptionPlan
@@ -1231,11 +1232,18 @@ fun CalculatorScreen(
             OutlinedTextField(
                 value = if (project.wallCount == 0) "" else project.wallCount.toString(),
                 onValueChange = {
-                    val v = (it.toIntOrNull() ?: 0).coerceIn(0, 100)
+                    val digitsOnly = it.filter { ch -> ch.isDigit() }
+                    val v = (digitsOnly.toIntOrNull() ?: 0).coerceIn(0, 100)
                     onUpdateProject { p ->
-                        val currentWalls = p.getWallListScaled(v)
-                        val serialized = currentWalls.joinToString("|") { w -> "${w.first},${w.second}" }
-                        p.copy(wallCount = v, wallDimensionsText = serialized)
+                        if (v == 0) {
+                            p.copy(wallCount = 0)
+                        } else {
+                            val currentWalls = p.getParsedWalls(v)
+                            p.copy(
+                                wallCount = v,
+                                wallDimensionsText = serializeParsedWalls(currentWalls)
+                            )
+                        }
                     }
                 },
                 label = { Text("No. of Walls") },
@@ -1249,7 +1257,14 @@ fun CalculatorScreen(
                     value = if (project.wallLengthM == 0.0) "" else project.wallLengthM.toString(),
                     onValueChange = {
                         val v = it.safeToDoubleOrNull() ?: 0.0
-                        onUpdateProject { p -> p.copy(wallLengthM = v) }
+                        onUpdateProject { p ->
+                            if (p.wallDimensionsText.isNotEmpty()) {
+                                val updated = p.getParsedWalls(1).mapIndexed { i, w -> if (i == 0) w.copy(length = v) else w }
+                                p.copy(wallLengthM = v, wallDimensionsText = serializeParsedWalls(updated))
+                            } else {
+                                p.copy(wallLengthM = v)
+                            }
+                        }
                     },
                     label = { Text("Length L (m)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
@@ -1262,7 +1277,14 @@ fun CalculatorScreen(
                     value = if (project.wallHeightM == 0.0) "" else project.wallHeightM.toString(),
                     onValueChange = {
                         val v = it.safeToDoubleOrNull() ?: 0.0
-                        onUpdateProject { p -> p.copy(wallHeightM = v) }
+                        onUpdateProject { p ->
+                            if (p.wallDimensionsText.isNotEmpty()) {
+                                val updated = p.getParsedWalls(1).mapIndexed { i, w -> if (i == 0) w.copy(height = v) else w }
+                                p.copy(wallHeightM = v, wallDimensionsText = serializeParsedWalls(updated))
+                            } else {
+                                p.copy(wallHeightM = v)
+                            }
+                        }
                     },
                     label = { Text("Height H (m)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
@@ -1280,11 +1302,11 @@ fun CalculatorScreen(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)
         )
-        val wallsSpec = project.getParsedWalls(project.wallCount)
+        val wallsSpec = project.getParsedWalls(project.wallCount.coerceAtLeast(1))
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp),
+                .padding(bottom = 16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
         ) {
@@ -1293,6 +1315,44 @@ fun CalculatorScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 wallsSpec.forEachIndexed { idx, wall ->
+                    var doorWText by remember(project.id, idx) {
+                        mutableStateOf(if (wall.doorWidthM == 0.0) "" else wall.doorWidthM.toString())
+                    }
+                    var doorHText by remember(project.id, idx) {
+                        mutableStateOf(if (wall.doorHeightM == 0.0) "" else wall.doorHeightM.toString())
+                    }
+                    var winWText by remember(project.id, idx) {
+                        mutableStateOf(if (wall.windowWidthM == 0.0) "" else wall.windowWidthM.toString())
+                    }
+                    var winHText by remember(project.id, idx) {
+                        mutableStateOf(if (wall.windowHeightM == 0.0) "" else wall.windowHeightM.toString())
+                    }
+
+                    LaunchedEffect(wall.doorWidthM) {
+                        val parsed = doorWText.safeToDoubleOrNull() ?: 0.0
+                        if (kotlin.math.abs(parsed - wall.doorWidthM) > 1e-6) {
+                            doorWText = if (wall.doorWidthM == 0.0) "" else wall.doorWidthM.toString()
+                        }
+                    }
+                    LaunchedEffect(wall.doorHeightM) {
+                        val parsed = doorHText.safeToDoubleOrNull() ?: 0.0
+                        if (kotlin.math.abs(parsed - wall.doorHeightM) > 1e-6) {
+                            doorHText = if (wall.doorHeightM == 0.0) "" else wall.doorHeightM.toString()
+                        }
+                    }
+                    LaunchedEffect(wall.windowWidthM) {
+                        val parsed = winWText.safeToDoubleOrNull() ?: 0.0
+                        if (kotlin.math.abs(parsed - wall.windowWidthM) > 1e-6) {
+                            winWText = if (wall.windowWidthM == 0.0) "" else wall.windowWidthM.toString()
+                        }
+                    }
+                    LaunchedEffect(wall.windowHeightM) {
+                        val parsed = winHText.safeToDoubleOrNull() ?: 0.0
+                        if (kotlin.math.abs(parsed - wall.windowHeightM) > 1e-6) {
+                            winHText = if (wall.windowHeightM == 0.0) "" else wall.windowHeightM.toString()
+                        }
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1330,9 +1390,9 @@ fun CalculatorScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            
+
                             Text(
-                                text = "L: ${wall.length}m | H: ${wall.height}m | Doors: ${wall.doorCount} | Windows: ${wall.windowCount}",
+                                text = "L: ${wall.length}m | H: ${wall.height}m | ${wall.doorCount}D | ${wall.windowCount}W",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp
@@ -1350,8 +1410,8 @@ fun CalculatorScreen(
                                     val v = valStr.safeToDoubleOrNull() ?: 0.0
                                     val updatedList = wallsSpec.toMutableList()
                                     updatedList[idx] = wall.copy(length = v)
-                                    val serialized = updatedList.joinToString("|") { "${it.length},${it.height},${it.doorCount},${it.windowCount}" }
-                                    onUpdateProject { p -> 
+                                    val serialized = serializeParsedWalls(updatedList)
+                                    onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
                                             wallLengthM = if (idx == 0) v else p.wallLengthM
@@ -1372,8 +1432,8 @@ fun CalculatorScreen(
                                     val v = valStr.safeToDoubleOrNull() ?: 0.0
                                     val updatedList = wallsSpec.toMutableList()
                                     updatedList[idx] = wall.copy(height = v)
-                                    val serialized = updatedList.joinToString("|") { "${it.length},${it.height},${it.doorCount},${it.windowCount}" }
-                                    onUpdateProject { p -> 
+                                    val serialized = serializeParsedWalls(updatedList)
+                                    onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
                                             wallHeightM = if (idx == 0) v else p.wallHeightM
@@ -1389,10 +1449,10 @@ fun CalculatorScreen(
                             )
                         }
 
-                        // Openings edit inputs
+                        // Doors row: Count + Door W (m) + Door H (m)
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             OutlinedTextField(
                                 value = if (wall.doorCount == 0) "0" else wall.doorCount.toString(),
@@ -1400,37 +1460,135 @@ fun CalculatorScreen(
                                     val v = (valStr.toIntOrNull() ?: 0).coerceIn(0, 10)
                                     val updatedList = wallsSpec.toMutableList()
                                     updatedList[idx] = wall.copy(doorCount = v)
-                                    val serialized = updatedList.joinToString("|") { "${it.length},${it.height},${it.doorCount},${it.windowCount}" }
-                                    onUpdateProject { p -> 
+                                    val serialized = serializeParsedWalls(updatedList)
+                                    onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
                                             doorCount = if (idx == 0) v else p.doorCount
-                                        ) 
+                                        )
                                     }
                                 },
-                                label = { Text("Doors Count", fontSize = 11.sp) },
+                                label = { Text("Doors", fontSize = 11.sp) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                                singleLine = true,
+                                modifier = Modifier.weight(0.9f),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+
+                            OutlinedTextField(
+                                value = doorWText,
+                                onValueChange = { valStr ->
+                                    doorWText = valStr
+                                    val v = valStr.safeToDoubleOrNull() ?: 0.0
+                                    val updatedList = wallsSpec.toMutableList()
+                                    updatedList[idx] = wall.copy(doorWidthM = v)
+                                    val serialized = serializeParsedWalls(updatedList)
+                                    onUpdateProject { p ->
+                                        p.copy(
+                                            wallDimensionsText = serialized,
+                                            doorWidthM = if (idx == 0 && v > 0.0) v else p.doorWidthM
+                                        )
+                                    }
+                                },
+                                label = { Text("Door W(m)", fontSize = 11.sp) },
+                                placeholder = { Text("0.9") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(6.dp)
                             )
 
                             OutlinedTextField(
+                                value = doorHText,
+                                onValueChange = { valStr ->
+                                    doorHText = valStr
+                                    val v = valStr.safeToDoubleOrNull() ?: 0.0
+                                    val updatedList = wallsSpec.toMutableList()
+                                    updatedList[idx] = wall.copy(doorHeightM = v)
+                                    val serialized = serializeParsedWalls(updatedList)
+                                    onUpdateProject { p ->
+                                        p.copy(
+                                            wallDimensionsText = serialized,
+                                            doorHeightM = if (idx == 0 && v > 0.0) v else p.doorHeightM
+                                        )
+                                    }
+                                },
+                                label = { Text("Door H(m)", fontSize = 11.sp) },
+                                placeholder = { Text("2.1") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                        }
+
+                        // Windows row: Count + Win W (m) + Win H (m)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedTextField(
                                 value = if (wall.windowCount == 0) "0" else wall.windowCount.toString(),
                                 onValueChange = { valStr ->
                                     val v = (valStr.toIntOrNull() ?: 0).coerceIn(0, 10)
                                     val updatedList = wallsSpec.toMutableList()
                                     updatedList[idx] = wall.copy(windowCount = v)
-                                    val serialized = updatedList.joinToString("|") { "${it.length},${it.height},${it.doorCount},${it.windowCount}" }
-                                    onUpdateProject { p -> 
+                                    val serialized = serializeParsedWalls(updatedList)
+                                    onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
                                             windowCount = if (idx == 0) v else p.windowCount
-                                        ) 
+                                        )
                                     }
                                 },
-                                label = { Text("Windows Count", fontSize = 11.sp) },
+                                label = { Text("Windows", fontSize = 11.sp) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                                singleLine = true,
+                                modifier = Modifier.weight(0.9f),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+
+                            OutlinedTextField(
+                                value = winWText,
+                                onValueChange = { valStr ->
+                                    winWText = valStr
+                                    val v = valStr.safeToDoubleOrNull() ?: 0.0
+                                    val updatedList = wallsSpec.toMutableList()
+                                    updatedList[idx] = wall.copy(windowWidthM = v)
+                                    val serialized = serializeParsedWalls(updatedList)
+                                    onUpdateProject { p ->
+                                        p.copy(
+                                            wallDimensionsText = serialized,
+                                            windowWidthM = if (idx == 0 && v > 0.0) v else p.windowWidthM
+                                        )
+                                    }
+                                },
+                                label = { Text("Win W(m)", fontSize = 11.sp) },
+                                placeholder = { Text("1.2") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+
+                            OutlinedTextField(
+                                value = winHText,
+                                onValueChange = { valStr ->
+                                    winHText = valStr
+                                    val v = valStr.safeToDoubleOrNull() ?: 0.0
+                                    val updatedList = wallsSpec.toMutableList()
+                                    updatedList[idx] = wall.copy(windowHeightM = v)
+                                    val serialized = serializeParsedWalls(updatedList)
+                                    onUpdateProject { p ->
+                                        p.copy(
+                                            wallDimensionsText = serialized,
+                                            windowHeightM = if (idx == 0 && v > 0.0) v else p.windowHeightM
+                                        )
+                                    }
+                                },
+                                label = { Text("Win H(m)", fontSize = 11.sp) },
+                                placeholder = { Text("1.2") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(6.dp)
@@ -1439,77 +1597,6 @@ fun CalculatorScreen(
                     }
                 }
             }
-        }
-
-        // Structural Openings Layout values (Windows & Doors layout parameters)
-        Text(
-            text = "STANDARD OPENINGS DIMENSIONS (DOORS / WINDOWS)",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = if (project.doorWidthM == 0.0) "" else project.doorWidthM.toString(),
-                onValueChange = {
-                    val v = it.safeToDoubleOrNull() ?: 0.0
-                    onUpdateProject { p -> p.copy(doorWidthM = v) }
-                },
-                label = { Text("Standard Door Width(m)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(8.dp)
-            )
-
-            OutlinedTextField(
-                value = if (project.doorHeightM == 0.0) "" else project.doorHeightM.toString(),
-                onValueChange = {
-                    val v = it.safeToDoubleOrNull() ?: 0.0
-                    onUpdateProject { p -> p.copy(doorHeightM = v) }
-                },
-                label = { Text("Standard Door Height(m)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(8.dp)
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = if (project.windowWidthM == 0.0) "" else project.windowWidthM.toString(),
-                onValueChange = {
-                    val v = it.safeToDoubleOrNull() ?: 0.0
-                    onUpdateProject { p -> p.copy(windowWidthM = v) }
-                },
-                label = { Text("Standard Window Width(m)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(8.dp)
-            )
-
-            OutlinedTextField(
-                value = if (project.windowHeightM == 0.0) "" else project.windowHeightM.toString(),
-                onValueChange = {
-                    val v = it.safeToDoubleOrNull() ?: 0.0
-                    onUpdateProject { p -> p.copy(windowHeightM = v) }
-                },
-                label = { Text("Standard Window Height(m)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(8.dp)
-            )
         }
 
         // Wastage margin slider
@@ -1610,9 +1697,212 @@ fun CalculatorScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = String.format("%.2f m²", calculations.netWallAreaM2),
+                        text = String.format(Locale.US, "%.2f m²", calculations.netWallAreaM2),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // Sandcrete Block Molding Materials Calculation (Nigerian NIS 87 Volume Method)
+        val mixCTextInit = if (project.mixCementParts % 1.0 == 0.0) project.mixCementParts.toInt().toString() else project.mixCementParts.toString()
+        val mixSTextInit = if (project.mixSandParts % 1.0 == 0.0) project.mixSandParts.toInt().toString() else project.mixSandParts.toString()
+        var mixCementText by remember(project.id) { mutableStateOf(mixCTextInit) }
+        var mixSandText by remember(project.id) { mutableStateOf(mixSTextInit) }
+
+        LaunchedEffect(project.mixCementParts) {
+            val parsed = mixCementText.safeToDoubleOrNull() ?: 0.0
+            if (kotlin.math.abs(parsed - project.mixCementParts) > 1e-6) {
+                mixCementText = if (project.mixCementParts % 1.0 == 0.0) project.mixCementParts.toInt().toString() else project.mixCementParts.toString()
+            }
+        }
+        LaunchedEffect(project.mixSandParts) {
+            val parsed = mixSandText.safeToDoubleOrNull() ?: 0.0
+            if (kotlin.math.abs(parsed - project.mixSandParts) > 1e-6) {
+                mixSandText = if (project.mixSandParts % 1.0 == 0.0) project.mixSandParts.toInt().toString() else project.mixSandParts.toString()
+            }
+        }
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 24.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "SANDCRETE BLOCK MOLDING MATERIALS (BY VOLUME)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Nigeria NIS 87 volume method for making the calculated blocks",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+                )
+
+                // Preset Mix Ratio chips + custom ratio inputs
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(5.0, 6.0, 7.0, 8.0).forEach { sandPreset ->
+                        val isSelected = kotlin.math.abs(project.mixCementParts - 1.0) < 0.01 &&
+                            kotlin.math.abs(project.mixSandParts - sandPreset) < 0.01
+                        OutlinedButton(
+                            onClick = {
+                                mixCementText = "1"
+                                mixSandText = sandPreset.toInt().toString()
+                                onUpdateProject { p -> p.copy(mixCementParts = 1.0, mixSandParts = sandPreset) }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 38.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+                                contentColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            ),
+                            border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        ) {
+                            Text("1:${sandPreset.toInt()}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = mixCementText,
+                        onValueChange = { valStr ->
+                            mixCementText = valStr
+                            val v = valStr.safeToDoubleOrNull() ?: 0.0
+                            onUpdateProject { p -> p.copy(mixCementParts = v) }
+                        },
+                        label = { Text("Cement Part", fontSize = 11.sp) },
+                        placeholder = { Text("1") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    Text(":", fontWeight = FontWeight.Black, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+                    OutlinedTextField(
+                        value = mixSandText,
+                        onValueChange = { valStr ->
+                            mixSandText = valStr
+                            val v = valStr.safeToDoubleOrNull() ?: 0.0
+                            onUpdateProject { p -> p.copy(mixSandParts = v) }
+                        },
+                        label = { Text("Sharp Sand Part", fontSize = 11.sp) },
+                        placeholder = { Text("6") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+                val totalParts = calculations.mixCementParts + calculations.mixSandParts
+                val cFmt = if (calculations.mixCementParts % 1.0 == 0.0) calculations.mixCementParts.toInt().toString() else String.format(Locale.US, "%.1f", calculations.mixCementParts)
+                val sFmt = if (calculations.mixSandParts % 1.0 == 0.0) calculations.mixSandParts.toInt().toString() else String.format(Locale.US, "%.1f", calculations.mixSandParts)
+                val pFmt = if (totalParts % 1.0 == 0.0) totalParts.toInt().toString() else String.format(Locale.US, "%.1f", totalParts)
+
+                Text(
+                    text = String.format(
+                        Locale.US,
+                        "Dry mix vol: %d pcs × %.4f m³ × 1.25 = %.2f m³ (Mix %s:%s)",
+                        calculations.finalBlockCount,
+                        calculations.solidVolumePerBlockM3,
+                        calculations.dryMixVolumeM3,
+                        cFmt,
+                        sFmt
+                    ),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Cement (50kg bags @ 1440 kg/m³)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "%s/%s × %.2f m³ = %.3f m³ ÷ 0.0347 = %.2f",
+                                cFmt,
+                                pFmt,
+                                calculations.dryMixVolumeM3,
+                                calculations.cementVolumeM3,
+                                calculations.exactCementBags
+                            ),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = "${calculations.cementBagsCount} bag(s)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Sharp Sand (@ 1600 kg/m³)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "%s/%s × %.2f m³ = %.2f m³ × 1.60 t/m³",
+                                sFmt,
+                                pFmt,
+                                calculations.dryMixVolumeM3,
+                                calculations.sandVolumeM3
+                            ),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = String.format(Locale.US, "%.2f tonnes", calculations.sandTonnes),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -2096,9 +2386,15 @@ fun ShareScreen(
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.surfaceVariant)
 
+                    val mixTags = reportEntries.map { e ->
+                        val c = e.metrics.mixCementParts
+                        val s = e.metrics.mixSandParts
+                        "${if (c % 1.0 == 0.0) c.toInt() else String.format(Locale.US, "%.1f", c)}:${if (s % 1.0 == 0.0) s.toInt() else String.format(Locale.US, "%.1f", s)}"
+                    }.distinct()
+                    val cementSummaryLabel = if (mixTags.size == 1) "Estimated Cement (${mixTags.first()}):" else "Estimated Cement:"
                     SummaryLineMetric(label = "Net Wall Surface Area:", value = String.format(Locale.US, "%.2f m²", totalNetAreaCombined))
                     SummaryLineMetric(label = "Total Hollow Blocks:", value = "$totalBlocksCombined pcs")
-                    SummaryLineMetric(label = "Estimated Cement (1:6):", value = "$totalCementBags bag(s)")
+                    SummaryLineMetric(label = cementSummaryLabel, value = "$totalCementBags bag(s)")
                     SummaryLineMetric(label = "Estimated Sharp Sand:", value = String.format(Locale.US, "%.2f tonnes", totalSandTons))
                     SummaryLineMetric(label = "Logistics & Delivery:", value = formatCurrency(totalTransportCost, currency))
 

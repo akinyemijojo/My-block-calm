@@ -1,6 +1,6 @@
 # Block Master by AJO — Release & GitHub Commit Summary
 
-**Updated:** December 13, 2026  
+**Updated:** December 14, 2026  
 **Targets Ready to Commit:** Android App (`app/`, synced APKs) + Landing Page (`web_server/index.html`, `index.html`) + Web App / PWA (`web_server/webapp/`, `webapp/`, `vercel.json`)
 
 ---
@@ -8,7 +8,9 @@
 ## 0. New: Block Master Web App / PWA (iPhone, iPad, Mac, Windows & Browser)
 
 - **Full-Feature Web App / PWA (`web_server/webapp/` mirrored to `webapp/`):**
-  - Reproduces the Android app faithfully in the browser: Splash (`from AJO`), Google & Email Sign-In/Verification, Welcome Plans modal, Dashboard saved projects, Calculator (`9"`, `6"`, `4"` & custom mm, multiple walls & openings), interactive Single Block & 3D CAD Wall Visualizer, Naira BOQ Estimate, multi-project Share (`WhatsApp`, `Email`, `X Post`, `Instagram`, downloadable `.pdf` & `.docx`), `BlockMaster AI` (image upload, WhatsApp-style voice notes, Pro 2D-to-3D plan sync), `Live Voice` (Male/Female AI voices), `Civil Handbook`, `OPay Pro Paywall` (AES-256-GCM encrypted sync), and Admin/Broadcast tools.
+  - Reproduces the Android app faithfully in the browser: Splash (`from AJO`), Google & Email Sign-In/Verification, Welcome Plans modal, Dashboard saved projects, Calculator (`9"`, `6"`, `4"` & custom mm, multiple walls & per-wall openings), interactive Single Block & 3D CAD Wall Visualizer, Naira BOQ Estimate, multi-project Share (`WhatsApp`, `Email`, `X Post`, `Instagram`, downloadable `.pdf` & `.docx`), `BlockMaster AI` (image upload, WhatsApp-style voice notes, Pro 2D-to-3D plan sync), `Live Voice` (Male/Female AI voices), `Civil Handbook`, `OPay Pro Paywall` (AES-256-GCM encrypted sync), and Admin/Broadcast tools.
+  - Fixed the `No. of Walls` calculator input so it defaults to `1` while allowing full deletion/editing without snapping back or appending extra digits, and added per-wall **Door W / Door H** (default `0.9m × 2.1m`) and **Window W / Window H** (default `1.2m × 1.2m`) dimensions synced with metrics and 3D CAD cutouts.
+  - Added editable **Cement : Sharp Sand** mix ratio inputs (`1:5`, `1:6`, `1:7`, `1:8` presets or custom ratio by volume) and a **Sandcrete Block Molding Materials (By Volume)** calculation card on the Calculation page using Nigeria NIS 87 standards (hollow-core net solid volume, `1.25` dry compaction factor, `1440 kg/m³` 50kg cement bag density, `1600 kg/m³` sharp sand density), flowing automatically into Complete Report Summary and exported reports without changing the Estimate page.
   - Configured with `manifest.webmanifest`, `sw.js`, `viewport-fit=cover`, `apple-mobile-web-app-capable="yes"`, and Block Master PNG icons (`icon-192.png`, `icon-512.png`, `apple-touch-icon.png`) so Android/Chrome prompts 1-click Home Screen installation and iPhone/iPad Safari guides users straight to **Share → Add to Home Screen** for full-screen standalone launch.
 - **Landing Page & Vercel Routing Updates (`web_server/index.html`, `index.html`, `vercel.json`):**
   - Added clear **Open Web App (iPhone & Other Devices)** buttons in the Hero CTA row, mobile drawer, and iPhone/Desktop download guide modal pointing to `./webapp/?install=1`, plus `/app` & `/app/` redirects to `/webapp/` in `vercel.json`.
@@ -19,6 +21,11 @@
 ---
 
 ## 1. Android App Updates (`app/`)
+
+- **Sandcrete Block Molding Calculation & Mix Ratio (`BlockProject.kt`, `AppDatabase.kt`, `BlockViewModel.kt`, `MainActivity.kt`, `ReportExportUtils.kt`):**
+  - Added editable **Cement : Sharp Sand** mix ratio controls (`1:5`, `1:6`, `1:7`, `1:8` presets + custom volumetric inputs) and Nigeria NIS 87 volume-method calculations (`1440 kg/m³` cement, `1600 kg/m³` sharp sand, `1.25` compaction factor) displayed cleanly on the Calculator screen and flowing into Complete Report Summary and reports without changing the Estimate screen.
+- **Per-Wall Door & Window Dimensions (`BlockProject.kt`, `BlockViewModel.kt`, `BlockVisualizer.kt`, `MainActivity.kt`):**
+  - Replaced the single global once-for-all door/window dimensions section with per-wall **Door W (m)**, **Door H (m)** (`0.9 × 2.1` default), **Win W (m)**, and **Win H (m)** (`1.2 × 1.2` default) inputs inside every wall card, synced across area calculations, exports, and 3D CAD cutouts, while preserving existing wall counts/openings when editing `No. of Walls`.
 
 - **Neat Report Formatting & Share Options (`MainActivity.kt`, `app/src/main/java/com/example/utils/ReportExportUtils.kt`):**
   - Cleaned up and structured the saved calculation & Naira BOQ report format so quantities, block sizes, cement/sand mortar breakdown, wastage buffers, and totals read clearly.

@@ -300,6 +300,13 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         
         // BOQ / Bills of Quantities
         val blockCost: Double = 0.0,
+        val mixCementParts: Double = 1.0,
+        val mixSandParts: Double = 6.0,
+        val solidVolumePerBlockM3: Double = 0.01526,
+        val dryMixVolumeM3: Double = 0.0,
+        val cementVolumeM3: Double = 0.0,
+        val sandVolumeM3: Double = 0.0,
+        val exactCementBags: Double = 0.0,
         val cementBagsCount: Int = 0,
         val cementBagsCost: Double = 0.0,
         val sandTonnes: Double = 0.0,
@@ -321,8 +328,12 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         val grossWallArea = wallsList.sumOf { it.length * it.height }
 
         val totalOpeningsArea = wallsList.sumOf { wall ->
-            val wallDoorArea = proj.doorWidthM * proj.doorHeightM * wall.doorCount
-            val wallWindowArea = proj.windowWidthM * proj.windowHeightM * wall.windowCount
+            val dw = if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9
+            val dh = if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1
+            val ww = if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2
+            val wh = if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2
+            val wallDoorArea = dw * dh * wall.doorCount
+            val wallWindowArea = ww * wh * wall.windowCount
             wallDoorArea + wallWindowArea
         }
         val netWallArea = max(0.0, grossWallArea - totalOpeningsArea)
@@ -331,22 +342,39 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         val wastageFactorMultiplier = 1.0 + (proj.wastageFactorPercent / 100.0)
         val finalCount = ceil(rawCount * wastageFactorMultiplier).toInt()
 
-        // Cement efficiency factor depending on block size/thickness
-        // 9 inches (225mm) -> ~50 blocks per bag of cement
-        // 6 inches (150mm) -> ~65 blocks per bag of cement
-        // 4 inches (100mm) -> ~80 blocks per bag of cement
-        val blocksPerBag = when {
-            proj.blockWidthMm >= 210.0 -> 50
-            proj.blockWidthMm >= 140.0 -> 65
-            else -> 80
+        // Nigerian Standard (NIS 87) Volume Method for molding hollow sandcrete blocks:
+        // 1. Net solid volume per hollow block = (L * H * W in m3) * solid core fraction
+        //    9" (>=210mm): ~33% hollow cores -> 67% solid (~0.01526 m3 for 450x225x225)
+        //    6" (>=140mm): ~30% hollow cores -> 70% solid (~0.01063 m3 for 450x225x150)
+        //    4" (<140mm):  ~25% hollow cores -> 75% solid (~0.00759 m3 for 450x225x100)
+        val bLenM = (if (proj.blockLengthMm > 0.0) proj.blockLengthMm else 450.0) / 1000.0
+        val bHtM = (if (proj.blockHeightMm > 0.0) proj.blockHeightMm else 225.0) / 1000.0
+        val bWidthM = (if (proj.blockWidthMm > 0.0) proj.blockWidthMm else 225.0) / 1000.0
+        val solidFraction = when {
+            proj.blockWidthMm >= 210.0 -> 0.67
+            proj.blockWidthMm >= 140.0 -> 0.70
+            else -> 0.75
         }
+        val solidVolPerBlockM3 = bLenM * bHtM * bWidthM * solidFraction
+        val wetSolidVolM3 = finalCount * solidVolPerBlockM3
+        // Compaction / bulking dry volume factor = 1.25 for machine/tamped sandcrete
+        val dryVolFactor = 1.25
+        val dryMixVolM3 = wetSolidVolM3 * dryVolFactor
 
-        val cementBagsFraction = if (blocksPerBag > 0) finalCount.toDouble() / blocksPerBag else 0.0
-        val cementBags = ceil(cementBagsFraction).toInt()
+        val cParts = if (proj.mixCementParts > 0.0) proj.mixCementParts else 1.0
+        val sParts = if (proj.mixSandParts > 0.0) proj.mixSandParts else 6.0
+        val totalMixParts = cParts + sParts
+
+        // Standard Nigeria OPC cement: 50kg bag @ 1440 kg/m3 bulk density -> 0.034722 m3 per bag
+        val oneBagCementVolM3 = 50.0 / 1440.0
+        val cementVolM3 = dryMixVolM3 * (cParts / totalMixParts)
+        val cementBagsFraction = cementVolM3 / oneBagCementVolM3
+        val cementBags = if (finalCount > 0) ceil(cementBagsFraction).toInt() else 0
         val cementCost = cementBags * proj.pricePerCementBagNaira
 
-        // Sand tonnage estimator: roughly 0.35 tonnes of sharp sand per bag of cement mixed 1:6
-        val calculatedSandTonnes = cementBags * 0.35
+        // Standard Nigeria sharp sand bulk density: 1600 kg/m3 = 1.60 tonnes/m3
+        val sandVolM3 = dryMixVolM3 * (sParts / totalMixParts)
+        val calculatedSandTonnes = sandVolM3 * 1.60
         val sandCost = calculatedSandTonnes * proj.pricePerSandTonneNaira
 
         val blocksCost = finalCount * proj.pricePerBlockNaira
@@ -362,6 +390,13 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
             rawBlockCount = rawCount,
             finalBlockCount = finalCount,
             blockCost = blocksCost,
+            mixCementParts = cParts,
+            mixSandParts = sParts,
+            solidVolumePerBlockM3 = solidVolPerBlockM3,
+            dryMixVolumeM3 = dryMixVolM3,
+            cementVolumeM3 = cementVolM3,
+            sandVolumeM3 = sandVolM3,
+            exactCementBags = cementBagsFraction,
             cementBagsCount = cementBags,
             cementBagsCost = cementCost,
             sandTonnes = calculatedSandTonnes,

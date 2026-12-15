@@ -1103,6 +1103,8 @@
         windowWidthM: 1.2,
         windowHeightM: 1.2,
         wastageFactorPercent: 10.0,
+        mixCementParts: 1.0,
+        mixSandParts: 6.0,
         pricePerBlockNaira: 850.0,
         pricePerCementBagNaira: 9500.0,
         pricePerSandTonneNaira: 12000.0,
@@ -1289,6 +1291,10 @@
     /* Engineering Formulas (Exact parity with BlockProject.kt & BlockViewModel.kt) */
     function getParsedWalls(p) {
       const intended = Math.max(1, parseInt(p.wallCount, 10) || 1);
+      const defDW = Number(p.doorWidthM) > 0 ? Number(p.doorWidthM) : 0.9;
+      const defDH = Number(p.doorHeightM) > 0 ? Number(p.doorHeightM) : 2.1;
+      const defWW = Number(p.windowWidthM) > 0 ? Number(p.windowWidthM) : 1.2;
+      const defWH = Number(p.windowHeightM) > 0 ? Number(p.windowHeightM) : 1.2;
       const list = [];
       if (p.wallDimensionsText && p.wallDimensionsText.trim()) {
         const segs = p.wallDimensionsText.split("|");
@@ -1298,11 +1304,19 @@
           const h = parseFloat(parts[1]);
           const d = parts[2] !== undefined && parts[2] !== "" ? parseInt(parts[2], 10) : (list.length === 0 && intended === 1 ? (p.doorCount || 0) : 0);
           const w = parts[3] !== undefined && parts[3] !== "" ? parseInt(parts[3], 10) : (list.length === 0 && intended === 1 ? (p.windowCount || 0) : 0);
+          const dw = parseFloat(parts[4]);
+          const dh = parseFloat(parts[5]);
+          const ww = parseFloat(parts[6]);
+          const wh = parseFloat(parts[7]);
           list.push({
-            length: Number.isFinite(len) && len > 0 ? len : (p.wallLengthM || 15),
-            height: Number.isFinite(h) && h > 0 ? h : (p.wallHeightM || 3),
+            length: Number.isFinite(len) && len >= 0 ? len : (p.wallLengthM || 15),
+            height: Number.isFinite(h) && h >= 0 ? h : (p.wallHeightM || 3),
             doorCount: Number.isFinite(d) ? d : 0,
-            windowCount: Number.isFinite(w) ? w : 0
+            windowCount: Number.isFinite(w) ? w : 0,
+            doorWidthM: Number.isFinite(dw) && dw >= 0 ? dw : defDW,
+            doorHeightM: Number.isFinite(dh) && dh >= 0 ? dh : defDH,
+            windowWidthM: Number.isFinite(ww) && ww >= 0 ? ww : defWW,
+            windowHeightM: Number.isFinite(wh) && wh >= 0 ? wh : defWH
           });
         }
       }
@@ -1312,16 +1326,26 @@
           length: p.wallLengthM || 15,
           height: p.wallHeightM || 3,
           doorCount: isFirst ? (p.doorCount || 0) : 0,
-          windowCount: isFirst ? (p.windowCount || 0) : 0
+          windowCount: isFirst ? (p.windowCount || 0) : 0,
+          doorWidthM: isFirst ? defDW : 0.9,
+          doorHeightM: isFirst ? defDH : 2.1,
+          windowWidthM: isFirst ? defWW : 1.2,
+          windowHeightM: isFirst ? defWH : 1.2
         });
       }
       return list.slice(0, intended);
     }
 
+    function serializeWalls(walls) {
+      return walls.map((w) =>
+        `${w.length},${w.height},${w.doorCount},${w.windowCount},${w.doorWidthM},${w.doorHeightM},${w.windowWidthM},${w.windowHeightM}`
+      ).join("|");
+    }
+
     function updateWallAt(p, index, patch) {
       const walls = getParsedWalls(p);
       walls[index] = { ...walls[index], ...patch };
-      const serialized = walls.map((w) => `${w.length},${w.height},${w.doorCount},${w.windowCount}`).join("|");
+      const serialized = serializeWalls(walls);
       const totalDoors = walls.reduce((acc, w) => acc + (parseInt(w.doorCount, 10) || 0), 0);
       const totalWins = walls.reduce((acc, w) => acc + (parseInt(w.windowCount, 10) || 0), 0);
       return {
@@ -1329,6 +1353,10 @@
         wallDimensionsText: serialized,
         wallLengthM: walls[0]?.length ?? p.wallLengthM,
         wallHeightM: walls[0]?.height ?? p.wallHeightM,
+        doorWidthM: walls[0]?.doorWidthM ?? p.doorWidthM,
+        doorHeightM: walls[0]?.doorHeightM ?? p.doorHeightM,
+        windowWidthM: walls[0]?.windowWidthM ?? p.windowWidthM,
+        windowHeightM: walls[0]?.windowHeightM ?? p.windowHeightM,
         doorCount: totalDoors,
         windowCount: totalWins
       };
@@ -1337,17 +1365,19 @@
     function calculateMetrics(p) {
       const walls = getParsedWalls(p);
       let gross = 0;
-      let totalDoors = 0;
-      let totalWins = 0;
+      let openings = 0;
       walls.forEach((w) => {
         const h = w.height > 0 ? w.height : 3.0;
         const l = w.length > 0 ? w.length : 15.0;
         gross += l * h;
-        totalDoors += Math.max(0, w.doorCount || 0);
-        totalWins += Math.max(0, w.windowCount || 0);
+        const dc = Math.max(0, w.doorCount || 0);
+        const wc = Math.max(0, w.windowCount || 0);
+        const dw = Number(w.doorWidthM) > 0 ? Number(w.doorWidthM) : 0.9;
+        const dh = Number(w.doorHeightM) > 0 ? Number(w.doorHeightM) : 2.1;
+        const ww = Number(w.windowWidthM) > 0 ? Number(w.windowWidthM) : 1.2;
+        const wh = Number(w.windowHeightM) > 0 ? Number(w.windowHeightM) : 1.2;
+        openings += dc * dw * dh + wc * ww * wh;
       });
-      const openings = totalDoors * ((p.doorWidthM || 0.9) * (p.doorHeightM || 2.1)) +
-                       totalWins * ((p.windowWidthM || 1.2) * (p.windowHeightM || 1.2));
       const net = Math.max(0, gross - openings);
       const mortarJointMm = 12.5;
       const bLen = (p.blockLengthMm || 450) + mortarJointMm;
@@ -1357,9 +1387,21 @@
       const wastePct = Number(p.wastageFactorPercent) || 0;
       const finalBlocks = wastePct > 0 ? Math.ceil(rawBlocks * (1 + wastePct / 100.0)) : Math.ceil(rawBlocks);
       const bWidth = Number(p.blockWidthMm) || 225;
-      const blocksPerBag = bWidth >= 210 ? 50 : (bWidth >= 140 ? 65 : 80);
-      const cementBags = finalBlocks > 0 ? Math.max(1, Math.ceil(finalBlocks / blocksPerBag)) : 0;
-      const sandTonnes = cementBags * 0.35;
+      const bLenM = (Number(p.blockLengthMm) || 450) / 1000.0;
+      const bHtM = (Number(p.blockHeightMm) || 225) / 1000.0;
+      const bWidM = bWidth / 1000.0;
+      const solidFraction = bWidth >= 210 ? 0.67 : (bWidth >= 140 ? 0.70 : 0.75);
+      const solidVolPerBlockM3 = bLenM * bHtM * bWidM * solidFraction;
+      const dryMixVolumeM3 = finalBlocks * solidVolPerBlockM3 * 1.25;
+      const mixCementParts = Number(p.mixCementParts) > 0 ? Number(p.mixCementParts) : 1.0;
+      const mixSandParts = Number(p.mixSandParts) > 0 ? Number(p.mixSandParts) : 6.0;
+      const totalMixParts = mixCementParts + mixSandParts;
+      const oneBagCementVolM3 = 50.0 / 1440.0; // Nigeria 50kg OPC cement @ 1440 kg/m3
+      const cementVolumeM3 = dryMixVolumeM3 * (mixCementParts / totalMixParts);
+      const exactCementBags = cementVolumeM3 / oneBagCementVolM3;
+      const cementBags = finalBlocks > 0 ? Math.max(1, Math.ceil(exactCementBags)) : 0;
+      const sandVolumeM3 = dryMixVolumeM3 * (mixSandParts / totalMixParts);
+      const sandTonnes = sandVolumeM3 * 1.60; // Nigeria sharp sand @ 1600 kg/m3
       const blockCost = finalBlocks * (Number(p.pricePerBlockNaira) || 0);
       const totalBoqCost = blockCost + (Number(p.transportationCostNaira) || 0);
       return {
@@ -1368,6 +1410,13 @@
         netWallAreaM2: net,
         rawBlockCount: rawBlocks,
         finalBlockCount: finalBlocks,
+        mixCementParts,
+        mixSandParts,
+        solidVolPerBlockM3,
+        dryMixVolumeM3,
+        cementVolumeM3,
+        sandVolumeM3,
+        exactCementBags,
         cementBagsCount: cementBags,
         sandTonnes,
         blockCost,
@@ -1921,22 +1970,12 @@
         <div class="section-kicker">Wall Layout &amp; Openings</div>
         <div class="card">
           <div class="grid-2">
-            <div class="field"><label>No. of Walls</label><input class="input" type="number" min="1" max="36" value="${p.wallCount}" oninput="onWallCountChanged(this.value)" /></div>
+            <div class="field"><label for="calcWallCountIn">No. of Walls</label><input id="calcWallCountIn" class="input" type="number" inputmode="numeric" min="1" max="36" value="${p.wallCount}" oninput="onWallCountChanged(this.value)" onblur="onWallCountBlur(this)" /></div>
             <div class="field"><label>Wastage Buffer (%)</label><input class="input" type="number" min="0" max="35" value="${p.wastageFactorPercent}" oninput="onWastageChanged(this.value)" /></div>
           </div>
-          ${walls.map((w, idx) => `
-            <div style="padding-top:10px;margin-top:8px;border-top:1px solid var(--border);">
-              <div style="font-size:11.5px;font-weight:800;color:var(--primary);margin-bottom:6px;">Wall ${idx + 1}</div>
-              <div class="grid-2" style="margin-bottom:6px;">
-                <div class="field" style="margin:0;"><label>Length (m)</label><input class="input" type="number" step="0.1" value="${w.length}" oninput="onSingleWallChanged(${idx}, 'length', this.value)" /></div>
-                <div class="field" style="margin:0;"><label>Height (m)</label><input class="input" type="number" step="0.1" value="${w.height}" oninput="onSingleWallChanged(${idx}, 'height', this.value)" /></div>
-              </div>
-              <div class="grid-2">
-                <div class="field" style="margin:0;"><label>Doors (${p.doorWidthM}m&times;${p.doorHeightM}m)</label><input class="input" type="number" min="0" value="${w.doorCount}" oninput="onSingleWallChanged(${idx}, 'doorCount', this.value)" /></div>
-                <div class="field" style="margin:0;"><label>Windows (${p.windowWidthM}m&times;${p.windowHeightM}m)</label><input class="input" type="number" min="0" value="${w.windowCount}" oninput="onSingleWallChanged(${idx}, 'windowCount', this.value)" /></div>
-              </div>
-            </div>
-          `).join("")}
+          <div id="wallsListContainer">
+            ${renderWallCardsHtml(walls)}
+          </div>
         </div>
 
         <!-- CAD 3D Wall Visualizer -->
@@ -1950,12 +1989,9 @@
               <button type="button" id="calcCadSpinBtn" class="cad-pill ${state.cadSpin ? "active" : ""}" onclick="toggleCalcCadSpin()">${state.cadSpin ? "Spin" : "Paused"}</button>
             </div>
           </div>
-          ${(walls.length > 1 || aiLayouts.length > 0) ? `
-            <div class="cad-tabs">
-              <button type="button" class="cad-pill ${state.activeCadWallTab === 0 ? "active" : ""}" onclick="setCalcWallTab(0)">All Walls (3D)</button>
-              ${walls.map((_, i) => `<button type="button" class="cad-pill ${state.activeCadWallTab === i + 1 ? "active" : ""}" onclick="setCalcWallTab(${i + 1})">Wall ${i + 1}</button>`).join("")}
-            </div>
-          ` : ""}
+          <div id="calcCadWallTabsWrap">
+            ${renderCalcWallTabsHtml(walls, aiLayouts)}
+          </div>
           <div class="cad-canvas-wrap" id="calcCadViewport">
             <canvas id="calcWall3dCanvas"></canvas>
             <div class="cad-zoom-col">
@@ -1972,14 +2008,48 @@
         </div>
 
         <!-- Result Summary Strip -->
-        <div class="card-soft" style="margin-bottom:14px;">
+        <div class="card-soft" style="margin-bottom:10px;">
           <div style="font-size:11px;font-weight:800;color:var(--primary);letter-spacing:0.05em;">TOTAL ESTIMATED BLOCKS REQUIRED</div>
           <div class="row-between" style="margin-top:4px;">
             <div id="calcTotalBlocksVal" style="font-size:28px;font-weight:900;">${m.finalBlockCount} pcs</div>
             <div style="text-align:right;font-size:12px;color:var(--text-muted);">
-              Net Area: <strong id="calcNetAreaVal" style="color:var(--text);">${formatNum(m.netWallAreaM2)} m&sup2;</strong><br>
-              Mortar: <strong id="calcMortarVal" style="color:var(--text);">${m.cementBagsCount} bags / ${formatNum(m.sandTonnes)}t</strong>
+              Net Area:<br>
+              <strong id="calcNetAreaVal" style="color:var(--text);font-size:14px;">${formatNum(m.netWallAreaM2)} m&sup2;</strong>
             </div>
+          </div>
+        </div>
+
+        <!-- Block Molding Materials Calculation (Nigeria NIS 87 Volume Method) -->
+        <div class="card" style="margin-bottom:14px;">
+          <div style="font-size:11px;font-weight:800;color:var(--primary);letter-spacing:0.04em;">SANDCRETE BLOCK MOLDING MATERIALS (BY VOLUME)</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;margin-bottom:10px;">Nigeria NIS 87 volume method for making the calculated blocks</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            ${[5, 6, 7, 8].map((s) => {
+              const active = Math.abs(m.mixCementParts - 1) < 0.01 && Math.abs(m.mixSandParts - s) < 0.01;
+              return `<button type="button" class="cad-pill mix-preset-pill ${active ? "active" : ""}" data-mix-sand="${s}" style="flex:1;padding:7px 4px;font-weight:800;" onclick="setBlockMixPreset(1, ${s})">1:${s}</button>`;
+            }).join("")}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <div class="field" style="flex:1;margin:0;"><label>Cement Part</label><input id="mixCementIn" class="input" type="number" step="0.5" value="${p.mixCementParts ?? 1}" oninput="onMixRatioChanged('mixCementParts', this.value)" /></div>
+            <strong style="padding-top:16px;color:var(--primary);font-size:16px;">:</strong>
+            <div class="field" style="flex:1;margin:0;"><label>Sharp Sand Part</label><input id="mixSandIn" class="input" type="number" step="0.5" value="${p.mixSandParts ?? 6}" oninput="onMixRatioChanged('mixSandParts', this.value)" /></div>
+          </div>
+          <div id="calcDryVolFormula" style="font-size:11px;color:var(--text-muted);padding:6px 0;border-top:1px solid var(--border);">
+            Dry mix vol: ${m.finalBlockCount} pcs &times; ${m.solidVolPerBlockM3.toFixed(4)} m&sup3; &times; 1.25 = ${formatNum(m.dryMixVolumeM3)} m&sup3; (Mix ${formatMixPart(m.mixCementParts)}:${formatMixPart(m.mixSandParts)})
+          </div>
+          <div class="row-between" style="padding:6px 0;border-top:1px solid var(--border);gap:8px;">
+            <div>
+              <div style="font-size:12px;font-weight:700;">Cement (50kg bags @ 1440 kg/m&sup3;)</div>
+              <div id="calcCementFormula" style="font-size:11px;color:var(--text-muted);">${formatMixPart(m.mixCementParts)}/${formatMixPart(m.mixCementParts + m.mixSandParts)} &times; ${formatNum(m.dryMixVolumeM3)} m&sup3; = ${m.cementVolumeM3.toFixed(3)} m&sup3; &divide; 0.0347 = ${formatNum(m.exactCementBags)}</div>
+            </div>
+            <strong id="calcCementBagsVal" style="font-size:13.5px;color:var(--primary);white-space:nowrap;">${m.cementBagsCount} bag(s)</strong>
+          </div>
+          <div class="row-between" style="padding:6px 0 0;border-top:1px solid var(--border);gap:8px;">
+            <div>
+              <div style="font-size:12px;font-weight:700;">Sharp Sand (@ 1600 kg/m&sup3;)</div>
+              <div id="calcSandFormula" style="font-size:11px;color:var(--text-muted);">${formatMixPart(m.mixSandParts)}/${formatMixPart(m.mixCementParts + m.mixSandParts)} &times; ${formatNum(m.dryMixVolumeM3)} m&sup3; = ${formatNum(m.sandVolumeM3)} m&sup3; &times; 1.60 t/m&sup3;</div>
+            </div>
+            <strong id="calcSandTonnesVal" style="font-size:13.5px;color:var(--primary);white-space:nowrap;">${formatNum(m.sandTonnes)} tonnes</strong>
           </div>
         </div>
 
@@ -1993,6 +2063,43 @@
       startCalcCadLoop();
     }
 
+    function renderWallCardsHtml(walls) {
+      return walls.map((w, idx) => `
+        <div style="padding-top:10px;margin-top:8px;border-top:1px solid var(--border);">
+          <div style="font-size:11.5px;font-weight:800;color:var(--primary);margin-bottom:6px;">Wall ${idx + 1}</div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div class="field" style="margin:0;"><label>Length (m)</label><input class="input" type="number" step="0.1" value="${w.length || ""}" placeholder="15.0" oninput="onSingleWallChanged(${idx}, 'length', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Height (m)</label><input class="input" type="number" step="0.1" value="${w.height || ""}" placeholder="3.0" oninput="onSingleWallChanged(${idx}, 'height', this.value)" /></div>
+          </div>
+          <div class="grid-3" style="margin-bottom:6px;">
+            <div class="field" style="margin:0;"><label>Doors</label><input class="input" type="number" min="0" value="${w.doorCount}" oninput="onSingleWallChanged(${idx}, 'doorCount', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Door W (m)</label><input class="input" type="number" step="0.05" value="${w.doorWidthM || ""}" placeholder="0.9" oninput="onSingleWallChanged(${idx}, 'doorWidthM', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Door H (m)</label><input class="input" type="number" step="0.05" value="${w.doorHeightM || ""}" placeholder="2.1" oninput="onSingleWallChanged(${idx}, 'doorHeightM', this.value)" /></div>
+          </div>
+          <div class="grid-3">
+            <div class="field" style="margin:0;"><label>Windows</label><input class="input" type="number" min="0" value="${w.windowCount}" oninput="onSingleWallChanged(${idx}, 'windowCount', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Win W (m)</label><input class="input" type="number" step="0.05" value="${w.windowWidthM || ""}" placeholder="1.2" oninput="onSingleWallChanged(${idx}, 'windowWidthM', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Win H (m)</label><input class="input" type="number" step="0.05" value="${w.windowHeightM || ""}" placeholder="1.2" oninput="onSingleWallChanged(${idx}, 'windowHeightM', this.value)" /></div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderCalcWallTabsHtml(walls, aiLayouts) {
+      if (walls.length <= 1 && !aiLayouts.length) return "";
+      return `
+        <div class="cad-tabs">
+          <button type="button" class="cad-pill ${state.activeCadWallTab === 0 ? "active" : ""}" onclick="setCalcWallTab(0)">All Walls (3D)</button>
+          ${walls.map((_, i) => `<button type="button" class="cad-pill ${state.activeCadWallTab === i + 1 ? "active" : ""}" onclick="setCalcWallTab(${i + 1})">Wall ${i + 1}</button>`).join("")}
+        </div>
+      `;
+    }
+
+    function formatMixPart(v) {
+      const n = Number(v) || 0;
+      return Math.abs(n - Math.round(n)) < 1e-6 ? String(Math.round(n)) : n.toFixed(1);
+    }
+
     function refreshCalcLiveOutputs() {
       const p = state.activeProject;
       const m = calculateMetrics(p);
@@ -2003,10 +2110,35 @@
       const sbHt = document.getElementById("sbHt"); if (sbHt) sbHt.textContent = `${Math.round(p.blockHeightMm)}mm`;
       const totEl = document.getElementById("calcTotalBlocksVal"); if (totEl) totEl.textContent = `${m.finalBlockCount} pcs`;
       const netEl = document.getElementById("calcNetAreaVal"); if (netEl) netEl.textContent = `${formatNum(m.netWallAreaM2)} m²`;
-      const morEl = document.getElementById("calcMortarVal"); if (morEl) morEl.textContent = `${m.cementBagsCount} bags / ${formatNum(m.sandTonnes)}t`;
+      const cFmt = formatMixPart(m.mixCementParts);
+      const sFmt = formatMixPart(m.mixSandParts);
+      const pFmt = formatMixPart(m.mixCementParts + m.mixSandParts);
+      const dryF = document.getElementById("calcDryVolFormula");
+      if (dryF) dryF.textContent = `Dry mix vol: ${m.finalBlockCount} pcs × ${m.solidVolPerBlockM3.toFixed(4)} m³ × 1.25 = ${formatNum(m.dryMixVolumeM3)} m³ (Mix ${cFmt}:${sFmt})`;
+      const cemF = document.getElementById("calcCementFormula");
+      if (cemF) cemF.textContent = `${cFmt}/${pFmt} × ${formatNum(m.dryMixVolumeM3)} m³ = ${m.cementVolumeM3.toFixed(3)} m³ ÷ 0.0347 = ${formatNum(m.exactCementBags)}`;
+      const cemV = document.getElementById("calcCementBagsVal"); if (cemV) cemV.textContent = `${m.cementBagsCount} bag(s)`;
+      const sndF = document.getElementById("calcSandFormula");
+      if (sndF) sndF.textContent = `${sFmt}/${pFmt} × ${formatNum(m.dryMixVolumeM3)} m³ = ${formatNum(m.sandVolumeM3)} m³ × 1.60 t/m³`;
+      const sndV = document.getElementById("calcSandTonnesVal"); if (sndV) sndV.textContent = `${formatNum(m.sandTonnes)} tonnes`;
+      document.querySelectorAll(".mix-preset-pill").forEach((btn) => {
+        const sVal = Number(btn.getAttribute("data-mix-sand"));
+        const match = Math.abs(m.mixCementParts - 1) < 0.01 && Math.abs(m.mixSandParts - sVal) < 0.01;
+        btn.classList.toggle("active", match);
+      });
       drawSingleBlock3D();
       drawCalcWall3D();
     }
+
+    window.setBlockMixPreset = function (c, s) {
+      state.activeProject = { ...state.activeProject, mixCementParts: c, mixSandParts: s };
+      renderActiveTab();
+    };
+    window.onMixRatioChanged = function (field, val) {
+      const v = parseFloat(val);
+      state.activeProject = { ...state.activeProject, [field]: Number.isFinite(v) && v >= 0 ? v : 0 };
+      refreshCalcLiveOutputs();
+    };
 
     window.statePatch = function (patch) {
       state.activeProject = { ...state.activeProject, ...patch };
@@ -2034,10 +2166,36 @@
       refreshCalcLiveOutputs();
     };
     window.onWallCountChanged = function (val) {
-      const cnt = Math.max(1, Math.min(36, parseInt(val, 10) || 1));
-      state.activeProject = { ...state.activeProject, wallCount: cnt, wallLayoutJson: "" };
+      const trimmed = String(val || "").trim();
+      if (trimmed === "") return; // Let user erase digits freely without snapping back to 1
+      const parsed = parseInt(trimmed, 10);
+      if (!Number.isFinite(parsed) || parsed < 1) return;
+      const cnt = Math.min(36, parsed);
+      const nextProj = { ...state.activeProject, wallCount: cnt, wallLayoutJson: "" };
+      const scaledWalls = getParsedWalls(nextProj);
+      state.activeProject = { ...nextProj, wallDimensionsText: serializeWalls(scaledWalls) };
       if (state.activeCadWallTab > cnt) state.activeCadWallTab = 0;
-      renderActiveTab();
+      const container = document.getElementById("wallsListContainer");
+      if (container) container.innerHTML = renderWallCardsHtml(scaledWalls);
+      const tabsWrap = document.getElementById("calcCadWallTabsWrap");
+      if (tabsWrap) tabsWrap.innerHTML = renderCalcWallTabsHtml(scaledWalls, []);
+      refreshCalcLiveOutputs();
+    };
+    window.onWallCountBlur = function (el) {
+      const parsed = parseInt(String(el.value || "").trim(), 10);
+      const cnt = Number.isFinite(parsed) ? Math.max(1, Math.min(36, parsed)) : 1;
+      el.value = String(cnt);
+      if (state.activeProject.wallCount !== cnt) {
+        const nextProj = { ...state.activeProject, wallCount: cnt, wallLayoutJson: "" };
+        const scaledWalls = getParsedWalls(nextProj);
+        state.activeProject = { ...nextProj, wallDimensionsText: serializeWalls(scaledWalls) };
+        if (state.activeCadWallTab > cnt) state.activeCadWallTab = 0;
+        const container = document.getElementById("wallsListContainer");
+        if (container) container.innerHTML = renderWallCardsHtml(scaledWalls);
+        const tabsWrap = document.getElementById("calcCadWallTabsWrap");
+        if (tabsWrap) tabsWrap.innerHTML = renderCalcWallTabsHtml(scaledWalls, []);
+        refreshCalcLiveOutputs();
+      }
     };
     window.onWastageChanged = function (val) {
       state.activeProject = { ...state.activeProject, wastageFactorPercent: parseFloat(val) || 0 };
@@ -2170,33 +2328,40 @@
       try { aiLayouts = p.wallLayoutJson ? JSON.parse(p.wallLayoutJson) : []; } catch (_) {}
 
       let wallConfigs = [];
+      const toDoorW = (pw) => (Number(pw?.doorWidthM) > 0 ? Number(pw.doorWidthM) : (p.doorWidthM || 0.9));
+      const toDoorH = (pw) => (Number(pw?.doorHeightM) > 0 ? Number(pw.doorHeightM) : (p.doorHeightM || 2.1));
+      const toWinW = (pw) => (Number(pw?.windowWidthM) > 0 ? Number(pw.windowWidthM) : (p.windowWidthM || 1.2));
+      const toWinH = (pw) => (Number(pw?.windowHeightM) > 0 ? Number(pw.windowHeightM) : (p.windowHeightM || 1.2));
+
       if (state.activeCadWallTab === 0 && aiLayouts.length > 0) {
         wallConfigs = aiLayouts.map((seg, i) => ({
           x1: Number(seg.x1) || 0, y1: Number(seg.y1) || 0,
           x2: Number(seg.x2) || 4, y2: Number(seg.y2) || 0,
-          h: parsedWalls[i]?.height || p.wallHeightM || 3.0,
+          h: (parsedWalls[i]?.height > 0 ? parsedWalls[i].height : p.wallHeightM) || 3.0,
           doors: Array.isArray(seg.doors) && seg.doors.length ? seg.doors : evenlySpace(parsedWalls[i]?.doorCount || 0),
-          wins: Array.isArray(seg.wins) && seg.wins.length ? seg.wins : evenlySpace(parsedWalls[i]?.windowCount || 0)
+          wins: Array.isArray(seg.wins) && seg.wins.length ? seg.wins : evenlySpace(parsedWalls[i]?.windowCount || 0),
+          dw: toDoorW(parsedWalls[i]), dh: toDoorH(parsedWalls[i]),
+          ww: toWinW(parsedWalls[i]), wh: toWinH(parsedWalls[i])
         }));
       } else if (state.activeCadWallTab === 0 && parsedWalls.length >= 2) {
-        const w1 = parsedWalls[0].length, w2 = parsedWalls[1].length;
+        const w1 = parsedWalls[0].length || 15, w2 = parsedWalls[1].length || 15;
         const w3 = parsedWalls[2]?.length || w1, w4 = parsedWalls[3]?.length || w2;
         wallConfigs = [
-          { x1: 0, y1: 0, x2: w1, y2: 0, h: parsedWalls[0].height, doors: evenlySpace(parsedWalls[0].doorCount), wins: evenlySpace(parsedWalls[0].windowCount) },
-          { x1: w1, y1: 0, x2: w1, y2: w2, h: parsedWalls[1].height, doors: evenlySpace(parsedWalls[1].doorCount), wins: evenlySpace(parsedWalls[1].windowCount) }
+          { x1: 0, y1: 0, x2: w1, y2: 0, h: parsedWalls[0].height || 3, doors: evenlySpace(parsedWalls[0].doorCount), wins: evenlySpace(parsedWalls[0].windowCount), dw: toDoorW(parsedWalls[0]), dh: toDoorH(parsedWalls[0]), ww: toWinW(parsedWalls[0]), wh: toWinH(parsedWalls[0]) },
+          { x1: w1, y1: 0, x2: w1, y2: w2, h: parsedWalls[1].height || 3, doors: evenlySpace(parsedWalls[1].doorCount), wins: evenlySpace(parsedWalls[1].windowCount), dw: toDoorW(parsedWalls[1]), dh: toDoorH(parsedWalls[1]), ww: toWinW(parsedWalls[1]), wh: toWinH(parsedWalls[1]) }
         ];
-        if (parsedWalls.length >= 3) wallConfigs.push({ x1: w1, y1: w2, x2: w1 - w3, y2: w2, h: parsedWalls[2].height, doors: evenlySpace(parsedWalls[2].doorCount), wins: evenlySpace(parsedWalls[2].windowCount) });
-        if (parsedWalls.length >= 4) wallConfigs.push({ x1: 0, y1: w4, x2: 0, y2: 0, h: parsedWalls[3].height, doors: evenlySpace(parsedWalls[3].doorCount), wins: evenlySpace(parsedWalls[3].windowCount) });
+        if (parsedWalls.length >= 3) wallConfigs.push({ x1: w1, y1: w2, x2: w1 - w3, y2: w2, h: parsedWalls[2].height || 3, doors: evenlySpace(parsedWalls[2].doorCount), wins: evenlySpace(parsedWalls[2].windowCount), dw: toDoorW(parsedWalls[2]), dh: toDoorH(parsedWalls[2]), ww: toWinW(parsedWalls[2]), wh: toWinH(parsedWalls[2]) });
+        if (parsedWalls.length >= 4) wallConfigs.push({ x1: 0, y1: w4, x2: 0, y2: 0, h: parsedWalls[3].height || 3, doors: evenlySpace(parsedWalls[3].doorCount), wins: evenlySpace(parsedWalls[3].windowCount), dw: toDoorW(parsedWalls[3]), dh: toDoorH(parsedWalls[3]), ww: toWinW(parsedWalls[3]), wh: toWinH(parsedWalls[3]) });
         for (let k = 4; k < parsedWalls.length; k++) {
           const pw = parsedWalls[k];
           const ratio = (k - 3) / (parsedWalls.length - 3 + 1);
           const yy = w2 * ratio;
-          wallConfigs.push({ x1: 0, y1: yy, x2: Math.min(w1, pw.length), y2: yy, h: pw.height, doors: evenlySpace(pw.doorCount), wins: evenlySpace(pw.windowCount) });
+          wallConfigs.push({ x1: 0, y1: yy, x2: Math.min(w1, pw.length || 15), y2: yy, h: pw.height || 3, doors: evenlySpace(pw.doorCount), wins: evenlySpace(pw.windowCount), dw: toDoorW(pw), dh: toDoorH(pw), ww: toWinW(pw), wh: toWinH(pw) });
         }
       } else {
         const selIdx = state.activeCadWallTab > 0 ? Math.min(parsedWalls.length - 1, state.activeCadWallTab - 1) : 0;
         const w = parsedWalls[selIdx] || { length: p.wallLengthM || 10, height: p.wallHeightM || 3, doorCount: 1, windowCount: 2 };
-        wallConfigs = [{ x1: 0, y1: 0, x2: w.length, y2: 0, h: w.height, doors: evenlySpace(w.doorCount), wins: evenlySpace(w.windowCount) }];
+        wallConfigs = [{ x1: 0, y1: 0, x2: w.length || 10, y2: 0, h: w.height || 3, doors: evenlySpace(w.doorCount), wins: evenlySpace(w.windowCount), dw: toDoorW(w), dh: toDoorH(w), ww: toWinW(w), wh: toWinH(w) }];
       }
 
       // Compute center bounds
@@ -2264,8 +2429,8 @@
           for (let si = 0; si < activeCols; si++) {
             const c = rev ? (activeCols - 1 - si) : si;
             const t = isOdd ? (c === 0 ? 0.25 / cols : c === cols ? (cols - 0.25) / cols : c / cols) : (c + 0.5) / cols;
-            if (wc.doors.some((dt) => Math.abs(t - dt) <= ((p.doorWidthM || 0.9) / 2 / len) && zAbs <= (p.doorHeightM || 2.1))) continue;
-            if (wc.wins.some((wt) => Math.abs(t - wt) <= ((p.windowWidthM || 1.2) / 2 / len) && zAbs >= 0.9 && zAbs <= 0.9 + (p.windowHeightM || 1.2))) continue;
+            if (wc.doors.some((dt) => Math.abs(t - dt) <= (wc.dw / 2 / len) && zAbs <= wc.dh)) continue;
+            if (wc.wins.some((wt) => Math.abs(t - wt) <= (wc.ww / 2 / len) && zAbs >= 0.9 && zAbs <= 0.9 + wc.wh)) continue;
 
             const bx = wc.x1 + t * dx, by = wc.y1 + t * dy;
             const hw = ((isOdd && (c === 0 || c === cols)) ? bLen / 4 : bLen / 2) - 0.008;
@@ -2287,7 +2452,7 @@
 
         // Amber Door & Window outlines
         wc.doors.forEach((dt) => {
-          const ox = wc.x1 + dt * dx, oy = wc.y1 + dt * dy, dw = (p.doorWidthM || 0.9) / 2, dh = p.doorHeightM || 2.1;
+          const ox = wc.x1 + dt * dx, oy = wc.y1 + dt * dy, dw = wc.dw / 2, dh = wc.dh;
           const bl = project3D(ox - dw * cosTh, oy - dw * sinTh, -midZ, yaw, pitch, scale, cx, cy);
           const br = project3D(ox + dw * cosTh, oy + dw * sinTh, -midZ, yaw, pitch, scale, cx, cy);
           const tl = project3D(ox - dw * cosTh, oy - dw * sinTh, dh - midZ, yaw, pitch, scale, cx, cy);
@@ -2296,7 +2461,7 @@
           ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.stroke();
         });
         wc.wins.forEach((wt) => {
-          const ox = wc.x1 + wt * dx, oy = wc.y1 + wt * dy, ww = (p.windowWidthM || 1.2) / 2, wh = p.windowHeightM || 1.2;
+          const ox = wc.x1 + wt * dx, oy = wc.y1 + wt * dy, ww = wc.ww / 2, wh = wc.wh;
           const bl = project3D(ox - ww * cosTh, oy - ww * sinTh, 0.9 - midZ, yaw, pitch, scale, cx, cy);
           const br = project3D(ox + ww * cosTh, oy + ww * sinTh, 0.9 - midZ, yaw, pitch, scale, cx, cy);
           const tl = project3D(ox - ww * cosTh, oy - ww * sinTh, 0.9 + wh - midZ, yaw, pitch, scale, cx, cy);
@@ -2453,13 +2618,9 @@
             <div><strong style="font-size:13px;">Wastage Buffer allowance</strong><div style="font-size:11px;color:var(--text-muted);">${Math.round(p.wastageFactorPercent)}% (+${extraBlocks} pcs included above)</div></div>
             <strong id="estWasteSubtotal" style="color:var(--text-muted);">${formatCurrency(extraBlocks * (p.pricePerBlockNaira || 0))}</strong>
           </div>
-          <div class="row-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
+          <div class="row-between" style="padding-top:8px;">
             <div><strong style="font-size:13px;">Transportation &amp; Delivery</strong><div style="font-size:11px;color:var(--text-muted);">1 Lump sum</div></div>
             <strong id="estTransportSubtotal" style="color:var(--primary);">${formatCurrency(p.transportationCostNaira)}</strong>
-          </div>
-          <div class="row-between" style="padding-top:8px;">
-            <div><strong style="font-size:13px;">Mortar Reference (1:6 guide)</strong><div style="font-size:11px;color:var(--text-muted);">Sandcrete laying estimate</div></div>
-            <strong style="font-size:12px;">${m.cementBagsCount} bags / ${formatNum(m.sandTonnes)}t sand</strong>
           </div>
         </div>
 
@@ -2511,24 +2672,28 @@
         totBlocks += m.finalBlockCount; totCement += m.cementBagsCount; totSand += m.sandTonnes;
         totBlockCost += m.blockCost; totLog += (p.transportationCostNaira || 0); grandTotal += m.totalBoqCost;
 
+        const pMixStr = `${formatMixPart(m.mixCementParts)}:${formatMixPart(m.mixSandParts)}`;
         lines.push(`${idx + 1}. ${(p.name || "Project").trim().toUpperCase()}`);
         lines.push(`   Block Type      : ${formatNum(p.blockWidthInches, 1)}" (${Math.round(p.blockWidthMm)}mm) Sandcrete Hollow`);
         lines.push(`   Walls Summary   : ${walls.length} wall(s) | Total Length ${formatNum(totLen, 1)}m | Avg Height ${formatNum(avgH, 1)}m`);
         lines.push(`   Area Breakdown  : Gross ${formatNum(m.grossWallAreaM2)} m2 - Openings ${formatNum(m.openingsAreaM2)} m2 (${doors}D, ${wins}W) = Net ${formatNum(m.netWallAreaM2)} m2`);
         lines.push(`   Blocks Needed   : ${m.finalBlockCount} pcs (incl. ${Math.round(p.wastageFactorPercent)}% wastage = +${extra} pcs)`);
-        lines.push(`   Mortar Est.     : ${m.cementBagsCount} cement bag(s) | ${formatNum(m.sandTonnes)} tonnes sharp sand`);
+        lines.push(`   Block Mix (${pMixStr}): ${m.cementBagsCount} cement bag(s) | ${formatNum(m.sandTonnes)} tonnes sharp sand`);
         lines.push(`   Pricing Detail  : ${formatCurrency(p.pricePerBlockNaira)} / block`);
         lines.push(`   Blocks Subtotal : ${formatCurrency(m.blockCost)}`);
         lines.push(`   Logistics Fee   : ${formatCurrency(p.transportationCostNaira)}`);
         lines.push(`   Project Total   : ${formatCurrency(m.totalBoqCost)}`, "");
       });
 
+      const mixLabels = [...new Set(entries.map((e) => `${formatMixPart(e.metrics.mixCementParts)}:${formatMixPart(e.metrics.mixSandParts)}`))];
+      const summaryMixTag = mixLabels.length === 1 ? `${mixLabels[0]} block mix` : "block mix";
+
       lines.push("----------------------------------------", "COMBINED PROJECT SUMMARY", "----------------------------------------");
       lines.push(`Gross Wall Area    : ${formatNum(totGross)} m2`);
       lines.push(`Openings Deducted  : ${formatNum(totOpen)} m2`);
       lines.push(`Net Wall Area      : ${formatNum(totNet)} m2`);
       lines.push(`Total Hollow Blocks: ${totBlocks} pcs`);
-      lines.push(`Estimated Cement   : ${totCement} bag(s) (1:6 mortar guide)`);
+      lines.push(`Estimated Cement   : ${totCement} bag(s) (${summaryMixTag})`);
       lines.push(`Estimated Sand     : ${formatNum(totSand)} tonnes sharp sand`);
       lines.push(`Total Blocks Cost  : ${formatCurrency(totBlockCost)}`);
       lines.push(`Total Logistics    : ${formatCurrency(totLog)}`);
@@ -2547,6 +2712,8 @@
       const totTrans = entries.reduce((a, e) => a + (Number(e.project.transportationCostNaira) || 0), 0);
       const totGrand = entries.reduce((a, e) => a + e.metrics.totalBoqCost, 0);
       const allSel = state.projects.length > 0 && state.selectedShareIds.size === state.projects.length;
+      const summaryMixTags = [...new Set(entries.map((e) => `${formatMixPart(e.metrics.mixCementParts)}:${formatMixPart(e.metrics.mixSandParts)}`))];
+      const cementSummaryLabel = summaryMixTags.length === 1 ? `Estimated Cement (${summaryMixTags[0]}):` : "Estimated Cement:";
 
       el.innerHTML = `
         <div class="card">
@@ -2580,7 +2747,7 @@
           <div class="card">
             <div class="row-between" style="padding:4px 0;font-size:12.5px;"><span style="color:var(--text-muted);">Net Wall Surface Area:</span><strong>${formatNum(totNet)} m&sup2;</strong></div>
             <div class="row-between" style="padding:4px 0;font-size:12.5px;"><span style="color:var(--text-muted);">Total Hollow Blocks:</span><strong>${totBlocks} pcs</strong></div>
-            <div class="row-between" style="padding:4px 0;font-size:12.5px;"><span style="color:var(--text-muted);">Estimated Cement (1:6):</span><strong>${totCement} bag(s)</strong></div>
+            <div class="row-between" style="padding:4px 0;font-size:12.5px;"><span style="color:var(--text-muted);">${cementSummaryLabel}</span><strong>${totCement} bag(s)</strong></div>
             <div class="row-between" style="padding:4px 0;font-size:12.5px;"><span style="color:var(--text-muted);">Estimated Sharp Sand:</span><strong>${formatNum(totSand)} tonnes</strong></div>
             <div class="row-between" style="padding:4px 0 8px;border-bottom:1px solid var(--border);font-size:12.5px;"><span style="color:var(--text-muted);">Logistics &amp; Delivery:</span><strong>${formatCurrency(totTrans)}</strong></div>
             <div class="row-between" style="padding-top:10px;">

@@ -244,7 +244,11 @@ private data class WallConfig(
     val doorCount: Int = 0,
     val windowCount: Int = 0,
     val doorTs: List<Float> = emptyList(),
-    val windowTs: List<Float> = emptyList()
+    val windowTs: List<Float> = emptyList(),
+    val doorWidthM: Float = 0.9f,
+    val doorHeightM: Float = 2.1f,
+    val windowWidthM: Float = 1.2f,
+    val windowHeightM: Float = 1.2f
 )
 
 private fun resolveOpeningPositions(
@@ -537,6 +541,10 @@ fun WallBlockVisualizer(
                                 val wc = wall.windowCount
                                 val dTs = resolveOpeningPositions(dc, seg?.doorPositions.orEmpty(), 0.2f, 0.8f)
                                 val wTs = resolveOpeningPositions(wc, seg?.windowPositions.orEmpty(), 0.18f, 0.82f)
+                                val dw = (if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9).toFloat()
+                                val dh = (if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1).toFloat()
+                                val ww = (if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2).toFloat()
+                                val wh = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat()
 
                                 if (seg != null && seg.geometricLengthM >= 0.2) {
                                     val x1 = seg.x1M.toFloat()
@@ -564,7 +572,11 @@ fun WallBlockVisualizer(
                                             doorCount = dc,
                                             windowCount = wc,
                                             doorTs = dTs,
-                                            windowTs = wTs
+                                            windowTs = wTs,
+                                            doorWidthM = dw,
+                                            doorHeightM = dh,
+                                            windowWidthM = ww,
+                                            windowHeightM = wh
                                         )
                                     )
                                 } else {
@@ -584,7 +596,11 @@ fun WallBlockVisualizer(
                                             doorCount = dc,
                                             windowCount = wc,
                                             doorTs = dTs,
-                                            windowTs = wTs
+                                            windowTs = wTs,
+                                            doorWidthM = dw,
+                                            doorHeightM = dh,
+                                            windowWidthM = ww,
+                                            windowHeightM = wh
                                         )
                                     )
                                 }
@@ -603,17 +619,21 @@ fun WallBlockVisualizer(
                                 val wc = wall.windowCount
                                 val dTs = resolveOpeningPositions(dc, emptyList(), 0.2f, 0.8f)
                                 val wTs = resolveOpeningPositions(wc, emptyList(), 0.2f, 0.8f)
+                                val dw = (if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9).toFloat()
+                                val dh = (if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1).toFloat()
+                                val ww = (if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2).toFloat()
+                                val wh = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat()
 
                                 when (i) {
-                                    0 -> uncenteredWalls.add(WallConfig(i, "Wall 1", -hX, -fBoundY, hX, -fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs))
-                                    1 -> uncenteredWalls.add(WallConfig(i, "Wall 2", hX, fBoundY, -hX, fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs))
-                                    2 -> uncenteredWalls.add(WallConfig(i, "Wall 3", -fBoundX, fBoundY, -fBoundX, -fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs))
-                                    3 -> uncenteredWalls.add(WallConfig(i, "Wall 4", fBoundX, -fBoundY, fBoundX, fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs))
+                                    0 -> uncenteredWalls.add(WallConfig(i, "Wall 1", -hX, -fBoundY, hX, -fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                    1 -> uncenteredWalls.add(WallConfig(i, "Wall 2", hX, fBoundY, -hX, fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                    2 -> uncenteredWalls.add(WallConfig(i, "Wall 3", -fBoundX, fBoundY, -fBoundX, -fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                    3 -> uncenteredWalls.add(WallConfig(i, "Wall 4", fBoundX, -fBoundY, fBoundX, fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs, dw, dh, ww, wh))
                                     else -> {
                                         val extraCount = (walls.size - 4).coerceAtLeast(1)
                                         val frac = (i - 3).toFloat() / (extraCount + 1).toFloat()
                                         val partitionY = -fBoundY + frac * (2f * fBoundY)
-                                        uncenteredWalls.add(WallConfig(i, "Wall ${i + 1}", -hX, partitionY, hX, partitionY, heightVal, lengthVal, false, dc, wc, dTs, wTs))
+                                        uncenteredWalls.add(WallConfig(i, "Wall ${i + 1}", -hX, partitionY, hX, partitionY, heightVal, lengthVal, false, dc, wc, dTs, wTs, dw, dh, ww, wh))
                                     }
                                 }
                             }
@@ -631,6 +651,10 @@ fun WallBlockVisualizer(
                             val h = focusedWall.height.toFloat().coerceAtLeast(0.5f)
                             val dTs = resolveOpeningPositions(focusedWall.doorCount, seg?.doorPositions.orEmpty(), 0.2f, 0.8f)
                             val wTs = resolveOpeningPositions(focusedWall.windowCount, seg?.windowPositions.orEmpty(), 0.18f, 0.82f)
+                            val dw = (if (focusedWall.doorWidthM > 0.0) focusedWall.doorWidthM else 0.9).toFloat()
+                            val dh = (if (focusedWall.doorHeightM > 0.0) focusedWall.doorHeightM else 2.1).toFloat()
+                            val ww = (if (focusedWall.windowWidthM > 0.0) focusedWall.windowWidthM else 1.2).toFloat()
+                            val wh = (if (focusedWall.windowHeightM > 0.0) focusedWall.windowHeightM else 1.2).toFloat()
                             uncenteredWalls.add(
                                 WallConfig(
                                     index = selectedIdx,
@@ -645,7 +669,11 @@ fun WallBlockVisualizer(
                                     doorCount = focusedWall.doorCount,
                                     windowCount = focusedWall.windowCount,
                                     doorTs = dTs,
-                                    windowTs = wTs
+                                    windowTs = wTs,
+                                    doorWidthM = dw,
+                                    doorHeightM = dh,
+                                    windowWidthM = ww,
+                                    windowHeightM = wh
                                 )
                             )
                         }
@@ -786,10 +814,6 @@ fun WallBlockVisualizer(
                     val blockHeight = (project?.blockHeightMm?.toFloat()?.div(1000f)) ?: 0.225f
                     val baseBlockWidth = (project?.blockWidthMm?.toFloat()?.div(1000f)) ?: 0.225f
 
-                    val doorW = (project?.doorWidthM?.toFloat()) ?: 0.9f
-                    val doorH = (project?.doorHeightM?.toFloat()) ?: 2.1f
-                    val windowW = (project?.windowWidthM?.toFloat()) ?: 1.2f
-                    val windowH = (project?.windowHeightM?.toFloat()) ?: 1.2f
                     val sillHeight = 0.9f
 
                     val useFullPlanPanels = (activeWallTab == 0 && wallsToDraw.size > 4)
@@ -797,6 +821,10 @@ fun WallBlockVisualizer(
                     sortedWalls.forEach { wc ->
                         val wallAngle = atan2(wc.y2 - wc.y1, wc.x2 - wc.x1)
                         val wallWidthM = if (wc.isExterior) baseBlockWidth else min(baseBlockWidth, 0.15f)
+                        val doorW = wc.doorWidthM
+                        val doorH = wc.doorHeightM
+                        val windowW = wc.windowWidthM
+                        val windowH = wc.windowHeightM
 
                         if (useFullPlanPanels) {
                             // High-FPS architectural 3D BIM wall panel extrusion with real cut-out door/window bays + masonry bond lines

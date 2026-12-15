@@ -289,8 +289,24 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    data class StoreyMetrics(
+        val floorIndex: Int,
+        val floorName: String,
+        val wallCount: Int,
+        val totalLengthM: Double,
+        val avgHeightM: Double,
+        val doorCount: Int,
+        val windowCount: Int,
+        val grossAreaM2: Double,
+        val openingsAreaM2: Double,
+        val netAreaM2: Double,
+        val standaloneBlockCount: Int
+    )
+
     // Direct metric estimation calculation data structure
     data class ProjectMetrics(
+        val storeyCount: Int = 1,
+        val storeyBreakdown: List<StoreyMetrics> = emptyList(),
         val grossWallAreaM2: Double = 0.0,
         val openingsAreaM2: Double = 0.0,
         val netWallAreaM2: Double = 0.0,
@@ -326,8 +342,42 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         val avgBlockHeightWithMortarM = (effHtMm + mortarJointMm) / 1000.0
         val blockFaceAreaWithMortar = avgBlockLengthWithMortarM * avgBlockHeightWithMortarM
 
-        // Multiwall calculations: sum the areas of all individual walls
+        // Multiwall + Multi-storey calculations: sum areas across all walls of all storeys
         val wallsList = proj.getParsedWalls(proj.wallCount)
+        val effStoreyCount = proj.getEffectiveStoreyCount()
+        val wastageFactorMultiplier = 1.0 + (proj.wastageFactorPercent.coerceAtLeast(0.0) / 100.0)
+
+        val perStorey = (0 until effStoreyCount).map { floorIdx ->
+            val floorWalls = wallsList.filter { it.floorIndex == floorIdx }
+            val fGross = floorWalls.sumOf { max(0.0, it.length) * max(0.0, it.height) }
+            val fOpenings = floorWalls.sumOf { wall ->
+                val dw = if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9
+                val dh = if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1
+                val ww = if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2
+                val wh = if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2
+                (dw * dh * wall.doorCount.coerceAtLeast(0)) + (ww * wh * wall.windowCount.coerceAtLeast(0))
+            }
+            val fNet = max(0.0, fGross - fOpenings)
+            val fRaw = if (blockFaceAreaWithMortar > 0.0) fNet / blockFaceAreaWithMortar else 0.0
+            val fBlocks = if (fRaw <= 0.0) 0 else ceil((fRaw * wastageFactorMultiplier) - 1e-9).toInt().coerceAtLeast(0)
+            val fTotalLen = floorWalls.sumOf { max(0.0, it.length) }
+            val fAvgH = if (floorWalls.isNotEmpty()) floorWalls.map { max(0.0, it.height) }.average() else proj.wallHeightM
+
+            StoreyMetrics(
+                floorIndex = floorIdx,
+                floorName = BlockProject.formatStoreyName(floorIdx),
+                wallCount = floorWalls.size,
+                totalLengthM = fTotalLen,
+                avgHeightM = fAvgH,
+                doorCount = floorWalls.sumOf { it.doorCount.coerceAtLeast(0) },
+                windowCount = floorWalls.sumOf { it.windowCount.coerceAtLeast(0) },
+                grossAreaM2 = fGross,
+                openingsAreaM2 = fOpenings,
+                netAreaM2 = fNet,
+                standaloneBlockCount = fBlocks
+            )
+        }
+
         val grossWallArea = wallsList.sumOf { max(0.0, it.length) * max(0.0, it.height) }
 
         val totalOpeningsArea = wallsList.sumOf { wall ->
@@ -342,7 +392,6 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         val netWallArea = max(0.0, grossWallArea - totalOpeningsArea)
 
         val rawCount = if (blockFaceAreaWithMortar > 0.0) netWallArea / blockFaceAreaWithMortar else 0.0
-        val wastageFactorMultiplier = 1.0 + (proj.wastageFactorPercent.coerceAtLeast(0.0) / 100.0)
         val finalCount = if (rawCount <= 0.0) 0 else ceil((rawCount * wastageFactorMultiplier) - 1e-9).toInt().coerceAtLeast(0)
 
         // Nigerian Standard (NIS 87) Volume Method for molding hollow sandcrete blocks:
@@ -386,6 +435,8 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         val combinedTotal = blocksCost + proj.transportationCostNaira
 
         return ProjectMetrics(
+            storeyCount = effStoreyCount,
+            storeyBreakdown = perStorey,
             grossWallAreaM2 = grossWallArea,
             openingsAreaM2 = totalOpeningsArea,
             netWallAreaM2 = netWallArea,

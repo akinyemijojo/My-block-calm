@@ -238,4 +238,120 @@ class AiPlanSanitizerTest {
         val m4 = vm.calculateProjectMetrics(fourInch)
         assertEquals(0.45 * 0.225 * 0.10 * 0.75, m4.solidVolumePerBlockM3, 1e-6)
     }
+
+    @Test
+    fun parseAndSanitize_multiStoreyPreservesStackedFootprintsPerFloorAndComputesBreakdown() {
+        val wallsArr = JSONArray().apply {
+            // Ground floor (floorIndex = 0)
+            put(
+                JSONObject().apply {
+                    put("floorIndex", 0)
+                    put("label", "GF North Wall")
+                    put("x1M", 0.0); put("y1M", 0.0); put("x2M", 10.0); put("y2M", 0.0)
+                    put("lengthM", 10.0); put("heightM", 3.0); put("isExterior", true)
+                    put("doorCount", 1); put("doorWidthM", 1.2); put("doorHeightM", 2.1)
+                    put("windowCount", 2); put("windowWidthM", 1.2); put("windowHeightM", 1.2)
+                    put("doorPositions", JSONArray(listOf(0.5)))
+                    put("windowPositions", JSONArray(listOf(0.2, 0.8)))
+                }
+            )
+            put(
+                JSONObject().apply {
+                    put("floorIndex", 0)
+                    put("label", "GF West Wall")
+                    put("x1M", 0.0); put("y1M", 0.0); put("x2M", 0.0); put("y2M", 8.0)
+                    put("lengthM", 8.0); put("heightM", 3.0); put("isExterior", true)
+                    put("doorCount", 0); put("windowCount", 1); put("windowWidthM", 1.2); put("windowHeightM", 1.2)
+                    put("windowPositions", JSONArray(listOf(0.5)))
+                }
+            )
+            // First floor (floorIndex = 1) with IDENTICAL footprint coordinates (must NOT deduplicate against GF!)
+            put(
+                JSONObject().apply {
+                    put("floorIndex", 1)
+                    put("label", "1F North Wall")
+                    put("x1M", 0.0); put("y1M", 0.0); put("x2M", 10.0); put("y2M", 0.0)
+                    put("lengthM", 10.0); put("heightM", 3.0); put("isExterior", true)
+                    put("doorCount", 0)
+                    put("windowCount", 2); put("windowWidthM", 1.5); put("windowHeightM", 1.2)
+                    put("windowPositions", JSONArray(listOf(0.3, 0.7)))
+                }
+            )
+            put(
+                JSONObject().apply {
+                    put("floorIndex", 1)
+                    put("label", "1F West Wall")
+                    put("x1M", 0.0); put("y1M", 0.0); put("x2M", 0.0); put("y2M", 8.0)
+                    put("lengthM", 8.0); put("heightM", 3.0); put("isExterior", true)
+                    put("doorCount", 0); put("windowCount", 1); put("windowWidthM", 1.2); put("windowHeightM", 1.2)
+                    put("windowPositions", JSONArray(listOf(0.5)))
+                }
+            )
+        }
+
+        val payload = JSONObject().apply {
+            put("projectName", "2-Storey Duplex")
+            put("storeyCount", 2)
+            put("blockWidthInches", 9.0)
+            put("walls", wallsArr)
+        }.toString()
+
+        val project = AiPlanSanitizer.parseAndSanitizePlanJson(payload, userId = "user_ms")
+        assertEquals(2, project.storeyCount)
+        assertEquals(4, project.wallCount)
+
+        val parsed = project.getParsedWalls(project.wallCount)
+        assertEquals(listOf(0, 0, 1, 1), parsed.map { it.floorIndex })
+
+        val layout = decodeWallLayoutJson(project.wallLayoutJson)
+        assertEquals(listOf(0, 0, 1, 1), layout.map { it.floorIndex })
+
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = BlockViewModel(app)
+        val metrics = vm.calculateProjectMetrics(project)
+        assertEquals(2, metrics.storeyCount)
+        assertEquals(2, metrics.storeyBreakdown.size)
+        assertEquals(0, metrics.storeyBreakdown[0].floorIndex)
+        assertEquals(2, metrics.storeyBreakdown[0].wallCount)
+        assertEquals(1, metrics.storeyBreakdown[0].doorCount)
+        assertEquals(3, metrics.storeyBreakdown[0].windowCount)
+        assertEquals(1, metrics.storeyBreakdown[1].floorIndex)
+        assertEquals(2, metrics.storeyBreakdown[1].wallCount)
+        assertEquals(0, metrics.storeyBreakdown[1].doorCount)
+        assertEquals(3, metrics.storeyBreakdown[1].windowCount)
+        assertEquals(
+            metrics.storeyBreakdown[0].netAreaM2 + metrics.storeyBreakdown[1].netAreaM2,
+            metrics.netWallAreaM2,
+            0.001
+        )
+    }
+
+    @Test
+    fun storeyEditingHelpers_updateStoreysAndCopyFloorIndependently() {
+        val base = BlockProject(
+            name = "Multi Storey Manual",
+            storeyCount = 1,
+            wallCount = 1,
+            wallDimensionsText = "12.0,3.0,1,2,0.9,2.1,1.2,1.2,0"
+        )
+        val twoStoreys = base.withStoreyCountUpdated(2)
+        assertEquals(2, twoStoreys.storeyCount)
+        assertEquals(2, twoStoreys.wallCount)
+
+        // Add another wall only to 1st Floor (floorIndex = 1)
+        val moreOnFloor1 = twoStoreys.withWallCountForStorey(floorIdx = 1, newFloorWallCount = 3)
+        assertEquals(4, moreOnFloor1.wallCount)
+        val walls = moreOnFloor1.getParsedWalls(moreOnFloor1.wallCount)
+        assertEquals(1, walls.count { it.floorIndex == 0 })
+        assertEquals(3, walls.count { it.floorIndex == 1 })
+
+        // Expand to 3 storeys and copy Floor 1 into Floor 2
+        val threeStoreys = moreOnFloor1.withStoreyCountUpdated(3).withStoreyCopiedFrom(sourceFloorIdx = 1, targetFloorIdx = 2)
+        val copiedWalls = threeStoreys.getParsedWalls(threeStoreys.wallCount)
+        assertEquals(3, threeStoreys.storeyCount)
+        assertEquals(1, copiedWalls.count { it.floorIndex == 0 })
+        assertEquals(3, copiedWalls.count { it.floorIndex == 1 })
+        assertEquals(3, copiedWalls.count { it.floorIndex == 2 })
+        assertEquals(7, threeStoreys.wallCount)
+    }
 }

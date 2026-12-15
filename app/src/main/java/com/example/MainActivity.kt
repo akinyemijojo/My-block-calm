@@ -959,8 +959,9 @@ fun SavedProjectItem(
                             modifier = Modifier.padding(horizontal = 4.dp)
                         )
                     }
+                    val effStoreys = project.getEffectiveStoreyCount()
                     Text(
-                        text = "•  ${project.wallCount} Wall(s)",
+                        text = if (effStoreys > 1) "•  $effStoreys Storeys • ${project.wallCount} Wall(s)" else "•  ${project.wallCount} Wall(s)",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1213,46 +1214,142 @@ fun CalculatorScreen(
             }
         }
 
-        // Structural Wall Parameter inputs
+        // Structural Wall & Storey Parameter inputs
         Text(
-            text = "STRUCTURAL WALL CONFIGURATION",
+            text = "BUILDING STOREYS & WALL CONFIGURATION",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
+        val effectiveStoreys = project.getEffectiveStoreyCount()
+        var activeEditorStorey by remember(project.id, project.timestamp) { mutableStateOf(0) }
+        val safeEditorStorey = activeEditorStorey.coerceIn(0, effectiveStoreys - 1)
+        LaunchedEffect(effectiveStoreys) {
+            if (activeEditorStorey >= effectiveStoreys) {
+                activeEditorStorey = (effectiveStoreys - 1).coerceAtLeast(0)
+            }
+        }
+
+        val allWallsSpec = project.getParsedWalls(project.wallCount.coerceAtLeast(1))
+        val floorWallIndices = allWallsSpec.indices.filter { allWallsSpec[it].floorIndex == safeEditorStorey }
+        val activeFloorWallCount = floorWallIndices.size.coerceAtLeast(1)
+
+        var storeyCountText by remember(project.id, project.timestamp) {
+            mutableStateOf(effectiveStoreys.toString())
+        }
+        LaunchedEffect(effectiveStoreys) {
+            val parsed = storeyCountText.toIntOrNull()
+            if (parsed != null && parsed != effectiveStoreys) {
+                storeyCountText = effectiveStoreys.toString()
+            }
+        }
+
+        var floorWallCountText by remember(project.id, project.timestamp, safeEditorStorey) {
+            mutableStateOf(activeFloorWallCount.toString())
+        }
+        LaunchedEffect(activeFloorWallCount, safeEditorStorey) {
+            val parsed = floorWallCountText.toIntOrNull()
+            if (parsed != null && parsed != activeFloorWallCount) {
+                floorWallCountText = activeFloorWallCount.toString()
+            }
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp),
+                .padding(bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
-                value = if (project.wallCount == 0) "" else project.wallCount.toString(),
-                onValueChange = {
-                    val digitsOnly = it.filter { ch -> ch.isDigit() }
-                    val v = (digitsOnly.toIntOrNull() ?: 0).coerceIn(0, 100)
-                    onUpdateProject { p ->
-                        if (v == 0) {
-                            p.copy(wallCount = 0)
-                        } else {
-                            val currentWalls = p.getParsedWalls(v)
-                            p.copy(
-                                wallCount = v,
-                                wallDimensionsText = serializeParsedWalls(currentWalls)
-                            )
-                        }
+                value = storeyCountText,
+                onValueChange = { raw ->
+                    val digitsOnly = raw.filter { ch -> ch.isDigit() }.take(2)
+                    storeyCountText = digitsOnly
+                    val v = digitsOnly.toIntOrNull()
+                    if (v != null && v in 1..20) {
+                        onUpdateProject { p -> p.withStoreyCountUpdated(v) }
                     }
                 },
-                label = { Text("No. of Walls") },
+                label = { Text("No. of Storeys (Floors)") },
+                placeholder = { Text("1") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                modifier = Modifier.weight(1f),
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("storey_count_input"),
                 shape = RoundedCornerShape(8.dp)
             )
 
-            if (project.wallCount <= 1) {
+            OutlinedTextField(
+                value = floorWallCountText,
+                onValueChange = { raw ->
+                    val digitsOnly = raw.filter { ch -> ch.isDigit() }.take(2)
+                    floorWallCountText = digitsOnly
+                    val v = digitsOnly.toIntOrNull()
+                    if (v != null && v in 1..60) {
+                        onUpdateProject { p -> p.withWallCountForStorey(safeEditorStorey, v) }
+                    }
+                },
+                label = { Text(if (effectiveStoreys > 1) "Walls (${BlockProject.formatStoreyName(safeEditorStorey)})" else "No. of Walls") },
+                placeholder = { Text("1") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("floor_wall_count_input"),
+                shape = RoundedCornerShape(8.dp)
+            )
+        }
+
+        // Independent Storey Selector Strip (each floor manages its own walls & openings smoothly)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            for (f in 0 until effectiveStoreys) {
+                val fCount = allWallsSpec.count { it.floorIndex == f }
+                val isSelectedFloor = safeEditorStorey == f
+                FilterChip(
+                    selected = isSelectedFloor,
+                    onClick = { activeEditorStorey = f },
+                    label = {
+                        Text(
+                            text = "${BlockProject.formatStoreyShort(f)} ($fCount)",
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelectedFloor) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                )
+            }
+            if (safeEditorStorey > 0) {
+                OutlinedButton(
+                    onClick = {
+                        onUpdateProject { p -> p.withStoreyCopiedFrom(safeEditorStorey - 1, safeEditorStorey) }
+                        Toast.makeText(
+                            context,
+                            "Copied ${BlockProject.formatStoreyName(safeEditorStorey - 1)} walls to ${BlockProject.formatStoreyName(safeEditorStorey)}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Text("Copy Floor Below", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        if (allWallsSpec.size == 1 && effectiveStoreys == 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = if (project.wallLengthM == 0.0) "" else project.wallLengthM.toString(),
                     onValueChange = {
@@ -1295,14 +1392,18 @@ fun CalculatorScreen(
             }
         }
 
+        val layoutsList = remember(project.wallLayoutJson) { project.getParsedWallLayouts() }
         Text(
-            text = "INDIVIDUAL WALL SPECIFICATIONS (METER & OPENINGS)",
+            text = if (effectiveStoreys > 1) {
+                "${BlockProject.formatStoreyName(safeEditorStorey).uppercase(Locale.US)} — WALLS & OPENINGS (${floorWallIndices.size} walls)"
+            } else {
+                "INDIVIDUAL WALL SPECIFICATIONS (METER & OPENINGS)"
+            },
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
         )
-        val wallsSpec = project.getParsedWalls(project.wallCount.coerceAtLeast(1))
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1314,17 +1415,20 @@ fun CalculatorScreen(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                wallsSpec.forEachIndexed { idx, wall ->
-                    var doorWText by remember(project.id, idx) {
+                floorWallIndices.forEachIndexed { localIdx, globalIdx ->
+                    val wall = allWallsSpec[globalIdx]
+                    val wallCustomLabel = layoutsList.getOrNull(globalIdx)?.label?.takeIf { it.isNotBlank() }
+
+                    var doorWText by remember(project.id, project.timestamp, globalIdx) {
                         mutableStateOf(if (wall.doorWidthM == 0.0) "" else wall.doorWidthM.toString())
                     }
-                    var doorHText by remember(project.id, idx) {
+                    var doorHText by remember(project.id, project.timestamp, globalIdx) {
                         mutableStateOf(if (wall.doorHeightM == 0.0) "" else wall.doorHeightM.toString())
                     }
-                    var winWText by remember(project.id, idx) {
+                    var winWText by remember(project.id, project.timestamp, globalIdx) {
                         mutableStateOf(if (wall.windowWidthM == 0.0) "" else wall.windowWidthM.toString())
                     }
-                    var winHText by remember(project.id, idx) {
+                    var winHText by remember(project.id, project.timestamp, globalIdx) {
                         mutableStateOf(if (wall.windowHeightM == 0.0) "" else wall.windowHeightM.toString())
                     }
 
@@ -1367,7 +1471,8 @@ fun CalculatorScreen(
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Surface(
                                     shape = CircleShape,
@@ -1376,7 +1481,7 @@ fun CalculatorScreen(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
-                                            text = "${idx + 1}",
+                                            text = "${localIdx + 1}",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White
@@ -1384,10 +1489,12 @@ fun CalculatorScreen(
                                     }
                                 }
                                 Text(
-                                    text = "Wall ${idx + 1}",
+                                    text = wallCustomLabel ?: "Wall ${localIdx + 1}",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
@@ -1408,13 +1515,13 @@ fun CalculatorScreen(
                                 value = if (wall.length == 0.0) "" else wall.length.toString(),
                                 onValueChange = { valStr ->
                                     val v = valStr.safeToDoubleOrNull() ?: 0.0
-                                    val updatedList = wallsSpec.toMutableList()
-                                    updatedList[idx] = wall.copy(length = v)
+                                    val updatedList = allWallsSpec.toMutableList()
+                                    updatedList[globalIdx] = wall.copy(length = v)
                                     val serialized = serializeParsedWalls(updatedList)
                                     onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
-                                            wallLengthM = if (idx == 0) v else p.wallLengthM
+                                            wallLengthM = if (globalIdx == 0) v else p.wallLengthM
                                         )
                                     }
                                 },
@@ -1430,13 +1537,13 @@ fun CalculatorScreen(
                                 value = if (wall.height == 0.0) "" else wall.height.toString(),
                                 onValueChange = { valStr ->
                                     val v = valStr.safeToDoubleOrNull() ?: 0.0
-                                    val updatedList = wallsSpec.toMutableList()
-                                    updatedList[idx] = wall.copy(height = v)
+                                    val updatedList = allWallsSpec.toMutableList()
+                                    updatedList[globalIdx] = wall.copy(height = v)
                                     val serialized = serializeParsedWalls(updatedList)
                                     onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
-                                            wallHeightM = if (idx == 0) v else p.wallHeightM
+                                            wallHeightM = if (globalIdx == 0) v else p.wallHeightM
                                         )
                                     }
                                 },
@@ -1457,14 +1564,14 @@ fun CalculatorScreen(
                             OutlinedTextField(
                                 value = if (wall.doorCount == 0) "0" else wall.doorCount.toString(),
                                 onValueChange = { valStr ->
-                                    val v = (valStr.toIntOrNull() ?: 0).coerceIn(0, 10)
-                                    val updatedList = wallsSpec.toMutableList()
-                                    updatedList[idx] = wall.copy(doorCount = v)
+                                    val v = (valStr.toIntOrNull() ?: 0).coerceIn(0, 20)
+                                    val updatedList = allWallsSpec.toMutableList()
+                                    updatedList[globalIdx] = wall.copy(doorCount = v)
                                     val serialized = serializeParsedWalls(updatedList)
                                     onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
-                                            doorCount = if (idx == 0) v else p.doorCount
+                                            doorCount = updatedList.sumOf { it.doorCount }
                                         )
                                     }
                                 },
@@ -1480,13 +1587,13 @@ fun CalculatorScreen(
                                 onValueChange = { valStr ->
                                     doorWText = valStr
                                     val v = valStr.safeToDoubleOrNull() ?: 0.0
-                                    val updatedList = wallsSpec.toMutableList()
-                                    updatedList[idx] = wall.copy(doorWidthM = v)
+                                    val updatedList = allWallsSpec.toMutableList()
+                                    updatedList[globalIdx] = wall.copy(doorWidthM = v)
                                     val serialized = serializeParsedWalls(updatedList)
                                     onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
-                                            doorWidthM = if (idx == 0 && v > 0.0) v else p.doorWidthM
+                                            doorWidthM = if (globalIdx == 0 && v > 0.0) v else p.doorWidthM
                                         )
                                     }
                                 },
@@ -1503,13 +1610,13 @@ fun CalculatorScreen(
                                 onValueChange = { valStr ->
                                     doorHText = valStr
                                     val v = valStr.safeToDoubleOrNull() ?: 0.0
-                                    val updatedList = wallsSpec.toMutableList()
-                                    updatedList[idx] = wall.copy(doorHeightM = v)
+                                    val updatedList = allWallsSpec.toMutableList()
+                                    updatedList[globalIdx] = wall.copy(doorHeightM = v)
                                     val serialized = serializeParsedWalls(updatedList)
                                     onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
-                                            doorHeightM = if (idx == 0 && v > 0.0) v else p.doorHeightM
+                                            doorHeightM = if (globalIdx == 0 && v > 0.0) v else p.doorHeightM
                                         )
                                     }
                                 },
@@ -1530,14 +1637,14 @@ fun CalculatorScreen(
                             OutlinedTextField(
                                 value = if (wall.windowCount == 0) "0" else wall.windowCount.toString(),
                                 onValueChange = { valStr ->
-                                    val v = (valStr.toIntOrNull() ?: 0).coerceIn(0, 10)
-                                    val updatedList = wallsSpec.toMutableList()
-                                    updatedList[idx] = wall.copy(windowCount = v)
+                                    val v = (valStr.toIntOrNull() ?: 0).coerceIn(0, 30)
+                                    val updatedList = allWallsSpec.toMutableList()
+                                    updatedList[globalIdx] = wall.copy(windowCount = v)
                                     val serialized = serializeParsedWalls(updatedList)
                                     onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
-                                            windowCount = if (idx == 0) v else p.windowCount
+                                            windowCount = updatedList.sumOf { it.windowCount }
                                         )
                                     }
                                 },
@@ -1553,13 +1660,13 @@ fun CalculatorScreen(
                                 onValueChange = { valStr ->
                                     winWText = valStr
                                     val v = valStr.safeToDoubleOrNull() ?: 0.0
-                                    val updatedList = wallsSpec.toMutableList()
-                                    updatedList[idx] = wall.copy(windowWidthM = v)
+                                    val updatedList = allWallsSpec.toMutableList()
+                                    updatedList[globalIdx] = wall.copy(windowWidthM = v)
                                     val serialized = serializeParsedWalls(updatedList)
                                     onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
-                                            windowWidthM = if (idx == 0 && v > 0.0) v else p.windowWidthM
+                                            windowWidthM = if (globalIdx == 0 && v > 0.0) v else p.windowWidthM
                                         )
                                     }
                                 },
@@ -1576,13 +1683,13 @@ fun CalculatorScreen(
                                 onValueChange = { valStr ->
                                     winHText = valStr
                                     val v = valStr.safeToDoubleOrNull() ?: 0.0
-                                    val updatedList = wallsSpec.toMutableList()
-                                    updatedList[idx] = wall.copy(windowHeightM = v)
+                                    val updatedList = allWallsSpec.toMutableList()
+                                    updatedList[globalIdx] = wall.copy(windowHeightM = v)
                                     val serialized = serializeParsedWalls(updatedList)
                                     onUpdateProject { p ->
                                         p.copy(
                                             wallDimensionsText = serialized,
-                                            windowHeightM = if (idx == 0 && v > 0.0) v else p.windowHeightM
+                                            windowHeightM = if (globalIdx == 0 && v > 0.0) v else p.windowHeightM
                                         )
                                     }
                                 },
@@ -1670,7 +1777,11 @@ fun CalculatorScreen(
             ) {
                 Column {
                     Text(
-                        text = "TOTAL ESTIMATED BLOCKS REQUIRED",
+                        text = if (calculations.storeyCount > 1) {
+                            "TOTAL BLOCKS REQUIRED (${calculations.storeyCount} STOREYS)"
+                        } else {
+                            "TOTAL ESTIMATED BLOCKS REQUIRED"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2126,6 +2237,46 @@ fun EstimationScreen(
             )
         }
 
+        if (calculations.storeyBreakdown.size > 1) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "STOREY-BY-STOREY MASONRY BREAKDOWN (${calculations.storeyCount} FLOORS)",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    calculations.storeyBreakdown.forEach { st ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(st.floorName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(
+                                    text = "${st.wallCount} walls • ${String.format(Locale.US, "%.2f m²", st.netAreaM2)} net (${st.doorCount}D, ${st.windowCount}W)",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = "${st.standaloneBlockCount} blocks",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
@@ -2351,8 +2502,9 @@ fun ShareScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
                                 )
+                                val sc = project.getEffectiveStoreyCount()
                                 Text(
-                                    text = "${project.wallLengthM}m × ${project.wallHeightM}m • ${project.blockWidthInches.toInt()}\" Blocks • ${project.wallCount} wall(s)",
+                                    text = "${if (sc > 1) "$sc Storeys • " else ""}${project.blockWidthInches.toInt()}\" Blocks • ${project.wallCount} wall(s)",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

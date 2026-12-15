@@ -88,7 +88,13 @@ fun buildNeatShareableReport(
 
         sb.append("${index + 1}. ${p.name.trim().uppercase(Locale.getDefault())}\n")
         sb.append("   Block Type      : ${formatNum(p.blockWidthInches, 1)}\" (${p.blockWidthMm.toInt()}mm) Sandcrete Hollow\n")
+        sb.append("   Building Storeys: ${m.storeyCount} storey(s) (${walls.size} wall(s) total)\n")
         sb.append("   Walls Summary   : ${walls.size} wall(s) | Total Length ${formatNum(totalLength, 1)}m | Avg Height ${formatNum(avgHeight, 1)}m\n")
+        if (m.storeyBreakdown.size > 1) {
+            m.storeyBreakdown.forEach { st ->
+                sb.append("     - ${st.floorName}: ${st.wallCount} walls, ${formatNum(st.netAreaM2)} m2 net, ${st.standaloneBlockCount} blocks\n")
+            }
+        }
         sb.append("   Area Breakdown  : Gross ${formatNum(m.grossWallAreaM2)} m2 - Openings ${formatNum(m.openingsAreaM2)} m2 (${totalDoors}D, ${totalWindows}W) = Net ${formatNum(m.netWallAreaM2)} m2\n")
         sb.append("   Blocks Needed   : ${m.finalBlockCount} pcs (incl. ${p.wastageFactorPercent.toInt()}% wastage = +$extraWastageBlocks pcs)\n")
         sb.append("   Block Mix ($mixStr): ${m.cementBagsCount} cement bag(s) | ${formatNum(m.sandTonnes)} tonnes sharp sand\n")
@@ -353,7 +359,8 @@ private fun renderPdfBytes(
     y += 12f
 
     entries.forEachIndexed { idx, (p, m) ->
-        val cardHeight = 136f
+        val extraStoreyRows = if (m.storeyBreakdown.size > 1) m.storeyBreakdown.size else 0
+        val cardHeight = 136f + (extraStoreyRows * 13f)
         ensureSpace(cardHeight + 12f)
 
         val walls = p.getParsedWalls(p.wallCount)
@@ -370,17 +377,29 @@ private fun renderPdfBytes(
 
         var cy = top + 20f
         canvas.drawText("${idx + 1}. ${p.name.trim()}", leftColX, cy, paintHeading)
-        val unitLabel = "${formatNum(p.blockWidthInches, 1)}\" (${p.blockWidthMm.toInt()}mm) Block"
+        val unitLabel = "${m.storeyCount} Storey(s) | ${formatNum(p.blockWidthInches, 1)}\" Block"
         canvas.drawText(unitLabel, rightColX - paintSection.measureText(unitLabel), cy, paintSection)
 
         cy += 18f
         drawRow(
-            "Walls & Dimensions:",
-            "${walls.size} wall(s), ${formatNum(totalLen, 1)}m total length x ${formatNum(avgH, 1)}m avg H",
+            "Storeys & Walls:",
+            "${m.storeyCount} storey(s), ${walls.size} wall(s), ${formatNum(totalLen, 1)}m total L x ${formatNum(avgH, 1)}m avg H",
             leftColX,
             rightColX,
             cy
         )
+        if (m.storeyBreakdown.size > 1) {
+            m.storeyBreakdown.forEach { st ->
+                cy += 13f
+                drawRow(
+                    "  • ${st.floorName}:",
+                    "${st.wallCount} walls | ${formatNum(st.netAreaM2)} m2 net | ${st.standaloneBlockCount} pcs",
+                    leftColX,
+                    rightColX,
+                    cy
+                )
+            }
+        }
         cy += 15f
         drawRow(
             "Area & Openings:",
@@ -547,20 +566,27 @@ private fun renderDocxBytes(
         val extraWastage = (m.finalBlockCount - baseRounded).coerceAtLeast(0)
 
         bodyXml.append(docxParagraph("${idx + 1}. ${p.name.trim()}", bold = true, sizeHalfPt = 24, colorHex = "1D4ED8"))
-        bodyXml.append(
-            docxTable(
-                listOf(
-                    docxKeyValueRow("Block Specification", "${formatNum(p.blockWidthInches, 1)}\" (${p.blockWidthMm.toInt()}mm) Sandcrete Hollow Block"),
-                    docxKeyValueRow("Wall Configuration", "${walls.size} wall(s) • Total Length ${formatNum(totalLen, 1)}m × Avg Height ${formatNum(avgH, 1)}m"),
-                    docxKeyValueRow("Openings Deducted", "$totalDoors Door(s), $totalWindows Window(s) (${formatNum(m.openingsAreaM2)} m²)"),
-                    docxKeyValueRow("Net Wall Area", "${formatNum(m.netWallAreaM2)} m²"),
-                    docxKeyValueRow("Blocks Required", "${m.finalBlockCount} pcs (incl. ${p.wastageFactorPercent.toInt()}% wastage = +$extraWastage pcs)", boldValue = true),
-                    docxKeyValueRow("Block Mix Materials Estimate", "${m.cementBagsCount} cement bag(s) & ${formatNum(m.sandTonnes)} tonnes sharp sand"),
-                    docxKeyValueRow("Unit Rate & Logistics", "${formatReportMoney(p.pricePerBlockNaira, currencySymbol)} / block • Logistics ${formatReportMoney(p.transportationCostNaira, currencySymbol)}"),
-                    docxKeyValueRow("Project Subtotal", formatReportMoney(m.totalBoqCost, currencySymbol), boldValue = true)
-                ).joinToString("\n")
+        val docxRows = mutableListOf(
+            docxKeyValueRow("Block Specification", "${formatNum(p.blockWidthInches, 1)}\" (${p.blockWidthMm.toInt()}mm) Sandcrete Hollow Block"),
+            docxKeyValueRow("Storey & Wall Configuration", "${m.storeyCount} storey(s) • ${walls.size} wall(s) • Total Length ${formatNum(totalLen, 1)}m × Avg Height ${formatNum(avgH, 1)}m")
+        )
+        if (m.storeyBreakdown.size > 1) {
+            val floorStr = m.storeyBreakdown.joinToString("; ") { st ->
+                "${st.floorName}: ${st.wallCount} walls, ${formatNum(st.netAreaM2)} m², ${st.standaloneBlockCount} blocks"
+            }
+            docxRows.add(docxKeyValueRow("Storey Breakdown", floorStr))
+        }
+        docxRows.addAll(
+            listOf(
+                docxKeyValueRow("Openings Deducted", "$totalDoors Door(s), $totalWindows Window(s) (${formatNum(m.openingsAreaM2)} m²)"),
+                docxKeyValueRow("Net Wall Area", "${formatNum(m.netWallAreaM2)} m²"),
+                docxKeyValueRow("Blocks Required", "${m.finalBlockCount} pcs (incl. ${p.wastageFactorPercent.toInt()}% wastage = +$extraWastage pcs)", boldValue = true),
+                docxKeyValueRow("Block Mix Materials Estimate", "${m.cementBagsCount} cement bag(s) & ${formatNum(m.sandTonnes)} tonnes sharp sand"),
+                docxKeyValueRow("Unit Rate & Logistics", "${formatReportMoney(p.pricePerBlockNaira, currencySymbol)} / block • Logistics ${formatReportMoney(p.transportationCostNaira, currencySymbol)}"),
+                docxKeyValueRow("Project Subtotal", formatReportMoney(m.totalBoqCost, currencySymbol), boldValue = true)
             )
         )
+        bodyXml.append(docxTable(docxRows.joinToString("\n")))
     }
 
     bodyXml.append(docxParagraph("Calculation Formula: Grand Total = (Total Blocks incl. Wastage × Price per Block) + Logistics.", sizeHalfPt = 18, colorHex = "64748B"))

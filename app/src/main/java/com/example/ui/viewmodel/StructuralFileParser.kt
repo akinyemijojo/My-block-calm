@@ -373,14 +373,14 @@ object StructuralFileParser {
         val sb = StringBuilder()
         sb.appendLine("=== BIM IFC ARCHITECTURAL/STRUCTURAL MODEL DIGEST: $fileName ===")
         val targetEntityRegex = Regex(
-            "^#\\d+\\s*=\\s*(IFCSIUNIT|IFCUNITASSIGNMENT|IFCBUILDINGSTOREY|IFCSPACE|IFCWALL|IFCWALLSTANDARDCASE|IFCCURTAINWALL|IFCDOOR|IFCWINDOW|IFCCOLUMN|IFCBEAM|IFCSLAB|IFCPROPERTYSINGLEVALUE|IFCQUANTITYLENGTH|IFCQUANTITYAREA)\\s*\\(",
+            "^#\\d+\\s*=\\s*(IFCSIUNIT|IFCUNITASSIGNMENT|IFCBUILDINGSTOREY|IFCRELCONTAINEDINSPATIALSTRUCTURE|IFCRELAGGREGATES|IFCSPACE|IFCWALL|IFCWALLSTANDARDCASE|IFCCURTAINWALL|IFCDOOR|IFCWINDOW|IFCCOLUMN|IFCBEAM|IFCSLAB|IFCPROPERTYSINGLEVALUE|IFCQUANTITYLENGTH|IFCQUANTITYAREA)\\s*\\(",
             RegexOption.IGNORE_CASE
         )
         var count = 0
         text.lineSequence().forEach { rawLine ->
             val line = rawLine.trim()
             if (targetEntityRegex.containsMatchIn(line)) {
-                sb.appendLine(line.take(240))
+                sb.appendLine(line.take(260))
                 count++
                 if (sb.length >= MAX_OUTPUT_CHARS - 256) return@forEach
             }

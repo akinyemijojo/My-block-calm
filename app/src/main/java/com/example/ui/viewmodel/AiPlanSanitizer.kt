@@ -55,6 +55,8 @@ object AiPlanSanitizer {
         val wastageFactor = json.optDouble("wastageFactorPercent", 10.0)
             .let { if (it.isNaN() || it < 0.0) 10.0 else round2(it.coerceIn(0.0, 35.0)) }
 
+        val declaredStoreyCount = json.optInt("storeyCount", 1).coerceIn(1, 20)
+
         val wallsJson = json.optJSONArray("walls")
         val extracted = mutableListOf<Pair<ParsedWall, WallLayoutSegment?>>()
 
@@ -62,6 +64,7 @@ object AiPlanSanitizer {
             val count = wallsJson.length().coerceAtMost(MAX_EXTRACTED_WALLS)
             for (i in 0 until count) {
                 val obj = wallsJson.optJSONObject(i) ?: continue
+                val floorIdx = obj.optInt("floorIndex", 0).coerceIn(0, 19)
                 val x1 = obj.optDouble("x1M", Double.NaN)
                 val y1 = obj.optDouble("y1M", Double.NaN)
                 val x2 = obj.optDouble("x2M", Double.NaN)
@@ -143,7 +146,8 @@ object AiPlanSanitizer {
                     doorWidthM = doorW,
                     doorHeightM = doorH,
                     windowWidthM = winW,
-                    windowHeightM = winH
+                    windowHeightM = winH,
+                    floorIndex = floorIdx
                 )
                 val candidateSeg = if (hasValidCoords) {
                     WallLayoutSegment(
@@ -154,13 +158,14 @@ object AiPlanSanitizer {
                         y2M = round2(y2),
                         isExterior = isExt,
                         doorPositions = doorPositions,
-                        windowPositions = windowPositions
+                        windowPositions = windowPositions,
+                        floorIndex = floorIdx
                     )
                 } else {
                     null
                 }
 
-                // Deduplicate identical physical wall segments (prevents adjacent-room partition double-counting)
+                // Deduplicate identical physical wall segments on the SAME storey only
                 if (candidateSeg != null) {
                     val dupIndex = extracted.indexOfFirst { (_, existingSeg) ->
                         existingSeg != null && areSamePhysicalSegment(existingSeg, candidateSeg)
@@ -180,14 +185,20 @@ object AiPlanSanitizer {
             }
         }
 
-        val parsedWalls = extracted.map { it.first }
-        val rawLayouts = extracted.mapNotNull { it.second }
+        val orderedExtracted = extracted.sortedBy { it.first.floorIndex }
+        val parsedWalls = orderedExtracted.map { it.first }
+        val rawLayouts = orderedExtracted.mapNotNull { it.second }
 
         val finalWalls = if (parsedWalls.isEmpty()) {
             listOf(ParsedWall(length = 15.0, height = 3.0, doorCount = 1, windowCount = 2))
         } else {
             parsedWalls
         }
+
+        val resolvedStoreyCount = maxOf(
+            declaredStoreyCount,
+            (finalWalls.maxOfOrNull { it.floorIndex } ?: 0) + 1
+        ).coerceIn(1, 20)
 
         val layoutJson = if (rawLayouts.size == finalWalls.size && rawLayouts.isNotEmpty()) {
             val minX = rawLayouts.minOf { min(it.x1M, it.x2M) }
@@ -217,6 +228,7 @@ object AiPlanSanitizer {
             blockWidthMm = widthMm,
             blockHeightMm = blockHeightMm,
             blockLengthMm = blockLengthMm,
+            storeyCount = resolvedStoreyCount,
             wallHeightM = firstWall.height,
             wallLengthM = firstWall.length,
             wallCount = finalWalls.size,
@@ -235,6 +247,7 @@ object AiPlanSanitizer {
     }
 
     private fun areSamePhysicalSegment(a: WallLayoutSegment, b: WallLayoutSegment): Boolean {
+        if (a.floorIndex != b.floorIndex) return false
         val sameDir = hypot(a.x1M - b.x1M, a.y1M - b.y1M) <= DUPLICATE_ENDPOINT_TOLERANCE_M &&
             hypot(a.x2M - b.x2M, a.y2M - b.y2M) <= DUPLICATE_ENDPOINT_TOLERANCE_M
         val revDir = hypot(a.x1M - b.x2M, a.y1M - b.y2M) <= DUPLICATE_ENDPOINT_TOLERANCE_M &&

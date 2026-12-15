@@ -175,4 +175,30 @@ class StructuralFileParserTest {
         assertTrue(summary.contains("Storey 1 Height 3000mm"))
         assertTrue(summary.contains("Wall W1 225mm Grid A"))
     }
+
+    @Test
+    fun parseDocument_ifcPreservesStoreyAndContainmentRelationships() {
+        val ifc = """
+            ISO-10303-21;
+            HEADER;
+            DATA;
+            #10=IFCBUILDINGSTOREY('g0',#1,'Ground Floor',$,$,$,$,$,.ELEMENT.,0.0);
+            #11=IFCBUILDINGSTOREY('g1',#1,'First Floor',$,$,$,$,$,.ELEMENT.,3150.0);
+            #20=IFCWALLSTANDARDCASE('w1',#1,'GF Exterior Wall',$,$,#21,#22,$);
+            #21=IFCWALLSTANDARDCASE('w2',#1,'1F Partition Wall',$,$,#23,#24,$);
+            #30=IFCRELCONTAINEDINSPATIALSTRUCTURE('r1',#1,$,$,(#20),#10);
+            #31=IFCRELCONTAINEDINSPATIALSTRUCTURE('r2',#1,$,$,(#21),#11);
+            ENDSEC;
+            END-ISO-10303-21;
+        """.trimIndent().toByteArray(StandardCharsets.UTF_8)
+
+        val doc = StructuralFileParser.parseDocument(ifc, "MultiStorey_Model.ifc", "application/octet-stream")
+        val summary = doc.extractedSummaryText.orEmpty()
+
+        assertEquals("BIM IFC", doc.formatBadge)
+        assertTrue(summary.contains("#10=IFCBUILDINGSTOREY"))
+        assertTrue(summary.contains("#11=IFCBUILDINGSTOREY"))
+        assertTrue(summary.contains("#30=IFCRELCONTAINEDINSPATIALSTRUCTURE"))
+        assertTrue(summary.contains("#31=IFCRELCONTAINEDINSPATIALSTRUCTURE"))
+    }
 }

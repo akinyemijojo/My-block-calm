@@ -61,7 +61,7 @@ private const val PLAN_FALLBACK_TIMEOUT_MS = 22_000L
 private const val VOICE_PRIMARY_TIMEOUT_MS = 15_000L
 private const val VOICE_FALLBACK_TIMEOUT_MS = 25_000L
 private const val STOP_TIMEOUT_MILLIS = 5_000L
-internal const val MAX_EXTRACTED_WALLS = 60
+internal const val MAX_EXTRACTED_WALLS = 160
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -154,8 +154,8 @@ class AiChatViewModel(
                 "   - Read Door & Window Schedules (D1, D2, W1, W2) when shown (e.g., 1.2x2.1m entrance, 0.9x2.1m room door, 0.75x2.1m WC door, 1.8x1.2m living window, 0.6x0.6m toilet window); default to 0.9m x 2.1m doors, 1.2m x 1.2m windows, and 3.0m height only when omitted.\n" +
                 "   - Always list every wall section clearly in meters (e.g. Wall 1 (Top Exterior): 12.0m x 3.0m, 0 doors, 2 windows 1.8x1.2m) so measurements sync directly to the Block Calculator & 3D CAD View.\n" +
                 "   - STRUCTURAL & BIM SOFTWARE EXPORTS (ProtaStructure, CSC Orion, AutoCAD DXF/DWG, Revit/ArchiCAD IFC, ETABS, SAP2000, STAAD, Excel/CSV schedules):\n" +
-                "     * When a DXF/IFC/ETABS/XLSX/Prota/Orion file digest is attached, parse exact vector coordinates, grid axes, beam/column/wall spans, storey heights, masonry infill runs, and member schedules.\n" +
-                "     * Distinguish reinforced-concrete structural members (columns C1, beams B1, slabs, shear walls) from sandcrete infill blockwork walls—subtract RC beam drops & column widths if specified or explain wall-to-wall clear masonry spans.\n" +
+                "     * When a DXF/IFC/ETABS/XLSX/Prota/Orion file digest is attached, parse exact vector coordinates, grid axes, beam/column/wall spans, storey definitions (St01, St02, GF, 1F, Level 1/2), masonry infill runs, and member schedules.\n" +
+                "     * MULTI-STOREY LOGIC (ProtaStructure / Orion / Architectural Floors): Identify every floor level independently (0 = Ground Floor / St01, 1 = 1st Floor / St02, 2 = 2nd Floor / St03, etc.). Handle typical floors explicitly (expand typical storeys into their respective floor numbers), note independent upper-floor partitions/cantilevers/setbacks vs Ground Floor, and exclude RC slabs/beams/columns from hollow sandcrete blockwork while accounting for clear storey height.\n" +
                 "2. Exact Nigeria NIS 87 Block & Molding Material Formulas (ZERO Calculation Mistakes):\n" +
                 "   - Block face area with 12.5mm mortar joint = ((BlockLengthMm + 12.5)/1000) * ((BlockHeightMm + 12.5)/1000). Standard 450x225mm block = 0.4625 * 0.2375 = 0.10984375 m2/block (~9.104 blocks/m2).\n" +
                 "   - Net Masonry Area = max(0, sum(L * H) - sum(Doors_W*H + Windows_W*H)).\n" +
@@ -181,7 +181,10 @@ class AiChatViewModel(
     private val calculatorPlanSchema = Schema.obj(
         properties = mapOf(
             "projectName" to Schema.string(
-                "Short descriptive project name from the drawing or discussion (e.g., '3-Bedroom Bungalow Ground Floor')"
+                "Short descriptive project name from the drawing or discussion (e.g., '2-Storey Residential Duplex')"
+            ),
+            "storeyCount" to Schema.integer(
+                "Total number of storeys/floors in the building (1 = bungalow/single storey, 2 = Ground + 1st Floor duplex, 3 = G+2, etc., range 1..20)"
             ),
             "blockWidthInches" to Schema.double(
                 "Primary structural masonry block thickness in inches: 9.0 (225mm), 6.0 (150mm), or 4.0 (100mm)"
@@ -204,13 +207,14 @@ class AiChatViewModel(
             "walls" to Schema.array(
                 items = Schema.obj(
                     properties = mapOf(
-                        "label" to Schema.string("Short architectural name (e.g., 'Grid 1 Exterior', 'Living/Bedroom Partition')"),
-                        "x1M" to Schema.double("Start X position in meters (+X goes left-to-right across drawing, origin 0 at bottom-left)"),
-                        "y1M" to Schema.double("Start Y position in meters (+Y goes bottom-to-top up drawing, origin 0 at bottom-left)"),
+                        "floorIndex" to Schema.integer("0-based storey index: 0 = Ground Floor (St01), 1 = First Floor (St02), 2 = Second Floor (St03), etc."),
+                        "label" to Schema.string("Short architectural name (e.g., 'GF Grid 1 Exterior', '1F Master Bedroom Partition')"),
+                        "x1M" to Schema.double("Start X position in meters (+X left-to-right across plan, shared building datum (0,0) across ALL floors)"),
+                        "y1M" to Schema.double("Start Y position in meters (+Y bottom-to-top across plan, shared building datum (0,0) across ALL floors)"),
                         "x2M" to Schema.double("End X position in meters"),
                         "y2M" to Schema.double("End Y position in meters"),
                         "lengthM" to Schema.double("Exact wall length in meters matching hypot(x2M-x1M, y2M-y1M)"),
-                        "heightM" to Schema.double("Wall height in meters (default 3.0 if omitted on plan)"),
+                        "heightM" to Schema.double("Wall height in meters on this storey (default 3.0 if omitted on plan)"),
                         "isExterior" to Schema.boolean("True for outer perimeter/load-bearing walls, false for internal partition walls"),
                         "doorCount" to Schema.integer("Number of door openings on this physical wall segment (>= 0)"),
                         "doorWidthM" to Schema.double("Average/representative door opening width in meters for this wall (e.g. 0.9, 1.2, 0.75; default 0.9)"),
@@ -228,7 +232,7 @@ class AiChatViewModel(
                         )
                     )
                 ),
-                description = "All unique physical exterior and interior masonry wall segments (NO duplicate shared room partitions), up to 60 segments"
+                description = "All unique physical exterior and interior masonry wall segments across ALL storeys (no duplicate shared room partitions on the same floor), up to 160 segments"
             )
         )
     )
@@ -236,14 +240,16 @@ class AiChatViewModel(
     private val jsonExtractionSystemPrompt = content {
         text(
             "You are a precision CAD/BIM architectural and structural digitizer for Block Master.\n" +
-                "Extract the exact physical masonry wall geometry in meters so the Calculator quantities AND 3D view match the plan faithfully.\n" +
+                "Extract the exact physical masonry wall geometry across EVERY storey/floor in meters so the Calculator quantities AND stacked 3D CAD view match the plan faithfully.\n" +
                 "Strict Engineering Rules:\n" +
                 "1. UNIT CONVERSION: Read dimension lines and gridlines carefully (3600mm = 3.60m, 450cm = 4.50m, 12'-0\" = 3.66m). Verify interior room chains add up to outer overall building dimensions.\n" +
-                "2. COORDINATE TOPOLOGY: Origin (0,0) = bottom-left corner of building footprint; +X = Right, +Y = Up. Connected T-junctions and L-corners MUST share identical (x, y) endpoints so walls join cleanly. Make lengthM match hypot(x2M-x1M, y2M-y1M).\n" +
-                "3. ZERO DOUBLE-COUNTING: Never emit the same shared internal partition wall twice for two adjacent rooms! Each physical wall segment appears ONCE.\n" +
-                "4. EXCLUDE NON-WALLS: Do not convert dashed roof eaves overhangs, veranda slab borders, steps, furniture, or open archways into block walls.\n" +
-                "5. OPENINGS & SCHEDULES: Read actual door/window schedule dimensions (e.g., D1 0.9x2.1, D2 0.75x2.1, entrance 1.2x2.1, W1 1.8x1.2, WC 0.6x0.6) into per-wall doorWidthM/doorHeightM/windowWidthM/windowHeightM. Default wall heightM = 3.0 if omitted.\n" +
-                "6. Emit up to 60 unique masonry wall segments covering perimeter + internal partitions."
+                "2. MULTI-STOREY STACKING (ProtaStructure / Orion / Architectural Floors): Detect how many storeys exist (`storeyCount`, 1..20) and assign each wall its exact 0-based `floorIndex` (0 = Ground/St01, 1 = First/St02, 2 = Second/St03, ...). " +
+                "Align ALL floors to the SAME shared Grid/Footprint origin (0,0) at bottom-left so upper storeys stack cleanly vertically above Ground Floor in 3D! Never offset upper floor plans side-by-side horizontally even if drawn side-by-side on the sheet. Expand typical floors into separate floorIndex entries.\n" +
+                "3. COORDINATE TOPOLOGY: Connected T-junctions and L-corners on each floor MUST share identical (x, y) endpoints so walls join cleanly. Make lengthM match hypot(x2M-x1M, y2M-y1M).\n" +
+                "4. ZERO DOUBLE-COUNTING PER FLOOR: Never emit the same shared internal partition wall twice on the SAME floor! (Upper floors may of course have their own walls stacked above lower floors.)\n" +
+                "5. EXCLUDE NON-WALLS: Do not convert dashed roof eaves overhangs, veranda slab borders, steps, furniture, or open archways into block walls.\n" +
+                "6. OPENINGS & SCHEDULES: Read actual door/window schedule dimensions (e.g., D1 0.9x2.1, D2 0.75x2.1, entrance 1.2x2.1, W1 1.8x1.2, WC 0.6x0.6) into per-wall doorWidthM/doorHeightM/windowWidthM/windowHeightM. Default wall heightM = 3.0 if omitted.\n" +
+                "7. Emit up to $MAX_EXTRACTED_WALLS unique masonry wall segments across all storeys."
         )
     }
 
@@ -1087,17 +1093,18 @@ class AiChatViewModel(
                         part(InlineDataPart(docForExtraction.bytes, docForExtraction.mimeType))
                     }
                     text(
-                        "Digitize the structural/architectural plan, attached software export, and engineering discussion below into exact 2D floor-plan JSON so BOTH " +
-                            "the Block Calculator totals (walls, per-wall openings, block dimensions, mix ratio) AND the 3D view footprint match the plan accurately.\n" +
+                        "Digitize the structural/architectural plan, attached software export, and engineering discussion below into exact 3D multi-storey floor-plan JSON so BOTH " +
+                            "the Block Calculator totals (storeys, per-storey walls, per-wall openings, block dimensions, mix ratio) AND the stacked 3D view footprint match the plan accurately.\n" +
                             "Critical Checks:\n" +
                             "- Use meters for all coordinates, lengths, heights, and opening sizes.\n" +
-                            "- Origin (0,0) = bottom-left of plan; +X right, +Y up.\n" +
-                            "- Share exact corner coordinates where walls meet so exterior perimeter and internal room partitions connect seamlessly.\n" +
-                            "- NEVER emit duplicate shared internal partition walls between adjacent rooms.\n" +
+                            "- Detect total storeys (`storeyCount`, 1..20) and assign each wall's 0-based `floorIndex` (0 = Ground/St01, 1 = 1st Floor/St02, 2 = 2nd Floor/St03, ...).\n" +
+                            "- Origin (0,0) = shared bottom-left grid datum across ALL floors (+X right, +Y up) so upper floors stack cleanly vertically above Ground Floor in 3D.\n" +
+                            "- Share exact corner coordinates where walls meet on each floor so exterior perimeter and internal room partitions connect seamlessly.\n" +
+                            "- NEVER emit duplicate shared internal partition walls on the same floor.\n" +
                             "- Ignore dashed roof overhangs, loose furniture, and open steps/arches when building masonry wall segments.\n" +
                             "- Extract actual schedule dimensions into doorWidthM, doorHeightM, windowWidthM, windowHeightM per wall (defaults: door 0.9x2.1m, window 1.2x1.2m, wall heightM 3.0m).\n" +
                             "- Extract blockWidthInches (9.0, 6.0, or 4.0), blockLengthMm (450.0), blockHeightMm (225.0), mixCementParts (1.0), mixSandParts (6.0), and wastageFactorPercent (10.0) if noted.\n" +
-                            "- Emit up to $MAX_EXTRACTED_WALLS unique physical wall sections.$attachedStructSection\n\n" +
+                            "- Emit up to $MAX_EXTRACTED_WALLS unique physical wall sections across all storeys.$attachedStructSection\n\n" +
                             "Conversation context:\n$conversationSummary"
                     )
                 }

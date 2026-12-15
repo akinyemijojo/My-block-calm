@@ -241,6 +241,8 @@ private data class WallConfig(
     val height: Float,
     val length: Float,
     val isExterior: Boolean,
+    val floorIndex: Int = 0,
+    val baseZ: Float = 0f,
     val doorCount: Int = 0,
     val windowCount: Int = 0,
     val doorTs: List<Float> = emptyList(),
@@ -300,6 +302,7 @@ fun WallBlockVisualizer(
     modifier: Modifier = Modifier,
     project: BlockProject? = null
 ) {
+    var activeStoreyTab by remember { mutableStateOf(-1) } // -1 = All Storeys, 0..N-1 = specific storey
     var activeWallTab by remember { mutableStateOf(0) }
 
     var yawAngle by remember { mutableStateOf(35f) }
@@ -324,22 +327,43 @@ fun WallBlockVisualizer(
         )
     }
 
+    val effectiveStoreys = maxOf(
+        project?.getEffectiveStoreyCount() ?: 1,
+        (walls.maxOfOrNull { it.floorIndex } ?: 0) + 1
+    ).coerceIn(1, 20)
+
     val planLayouts: List<WallLayoutSegment> = remember(project?.wallLayoutJson) {
         project?.getParsedWallLayouts().orEmpty()
     }
     val hasSpatialPlan = planLayouts.isNotEmpty()
 
-    LaunchedEffect(walls.size) {
-        if (activeWallTab > walls.size) {
+    LaunchedEffect(effectiveStoreys) {
+        if (activeStoreyTab >= effectiveStoreys) {
+            activeStoreyTab = -1
+        }
+        if (effectiveStoreys <= 1) {
+            activeStoreyTab = -1
+        }
+    }
+
+    val filteredWallIndices = remember(walls, activeStoreyTab) {
+        if (activeStoreyTab < 0) {
+            walls.indices.toList()
+        } else {
+            walls.indices.filter { walls[it].floorIndex == activeStoreyTab }
+        }
+    }
+
+    LaunchedEffect(walls.size, activeStoreyTab) {
+        if (activeWallTab > 0 && activeWallTab - 1 !in filteredWallIndices) {
             activeWallTab = 0
         }
     }
 
-    LaunchedEffect(project?.timestamp, hasSpatialPlan) {
-        if (hasSpatialPlan) {
-            // Start cleanly angled on floor plan layout so user immediately sees exact footprint
+    LaunchedEffect(project?.timestamp, hasSpatialPlan, effectiveStoreys) {
+        if (hasSpatialPlan || effectiveStoreys > 1) {
             yawAngle = 25f
-            pitchAngle = 42f
+            pitchAngle = if (effectiveStoreys > 1) 28f else 42f
             zoomFactor = 1.0f
         }
     }
@@ -374,14 +398,19 @@ fun WallBlockVisualizer(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (hasSpatialPlan) "3D Plan View (Matched to Drawing)" else "3D View",
+                        text = when {
+                            effectiveStoreys > 1 && hasSpatialPlan -> "3D Multi-Storey Plan ($effectiveStoreys Storeys)"
+                            effectiveStoreys > 1 -> "3D Multi-Storey View ($effectiveStoreys Storeys)"
+                            hasSpatialPlan -> "3D Plan View (Matched to Drawing)"
+                            else -> "3D View"
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                     Text(
-                        text = if (hasSpatialPlan) {
-                            "${walls.size} walls positioned from your drawing • Drag to orbit, pinch to zoom"
+                        text = if (hasSpatialPlan || effectiveStoreys > 1) {
+                            "$effectiveStoreys storey(s) • ${walls.size} walls • Drag to orbit, pinch to zoom"
                         } else {
                             "Swipe design canvas below to orbit/spin structure"
                         },
@@ -470,7 +499,37 @@ fun WallBlockVisualizer(
                 }
             }
 
-            if (walls.size > 1) {
+            if (effectiveStoreys > 1) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CustomWallTabChip(
+                        selected = activeStoreyTab == -1,
+                        label = "🏢 All Storeys ($effectiveStoreys)",
+                        onClick = {
+                            activeStoreyTab = -1
+                            activeWallTab = 0
+                        }
+                    )
+                    for (f in 0 until effectiveStoreys) {
+                        CustomWallTabChip(
+                            selected = activeStoreyTab == f,
+                            label = BlockProject.formatStoreyShort(f),
+                            onClick = {
+                                activeStoreyTab = f
+                                activeWallTab = 0
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (filteredWallIndices.size > 1) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier
@@ -481,21 +540,26 @@ fun WallBlockVisualizer(
                 ) {
                     CustomWallTabChip(
                         selected = activeWallTab == 0,
-                        label = if (hasSpatialPlan) "🏠 Full Drawing 3D (${walls.size})" else "🏠 Enclosed Frame",
+                        label = when {
+                            activeStoreyTab >= 0 -> "🏠 ${BlockProject.formatStoreyName(activeStoreyTab)} (${filteredWallIndices.size})"
+                            hasSpatialPlan -> "🏠 Full Drawing 3D (${filteredWallIndices.size})"
+                            else -> "🏠 Enclosed Frame"
+                        },
                         onClick = { activeWallTab = 0 }
                     )
 
-                    walls.forEachIndexed { idx, pair ->
-                        val customLabel = planLayouts.getOrNull(idx)?.label?.takeIf { it.isNotBlank() }
+                    filteredWallIndices.forEachIndexed { localIdx, globalIdx ->
+                        val pair = walls[globalIdx]
+                        val customLabel = planLayouts.getOrNull(globalIdx)?.label?.takeIf { it.isNotBlank() }
                         val chipTitle = if (customLabel != null) {
                             "🧱 $customLabel (${pair.length}m)"
                         } else {
-                            "🧱 Wall ${idx + 1} (${pair.length}×${pair.height}m)"
+                            "🧱 W${localIdx + 1} (${pair.length}×${pair.height}m)"
                         }
                         CustomWallTabChip(
-                            selected = activeWallTab == idx + 1,
+                            selected = activeWallTab == globalIdx + 1,
                             label = chipTitle,
-                            onClick = { activeWallTab = idx + 1 }
+                            onClick = { activeWallTab = globalIdx + 1 }
                         )
                     }
                 }
@@ -507,7 +571,7 @@ fun WallBlockVisualizer(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(300.dp)
+                    .height(if (effectiveStoreys > 1 && activeStoreyTab < 0 && activeWallTab == 0) 340.dp else 300.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
             ) {
@@ -529,111 +593,161 @@ fun WallBlockVisualizer(
                     val centerX = canvasWidth / 2f
                     val centerY = canvasHeight / 2f + 10f
 
-                    // Build centered WallConfigs either from exact spatial plan OR fallback polygon
+                    val slabThicknessM = 0.15f
+                    val floorBaseZ = mutableMapOf<Int, Float>()
+                    var runningZ = 0f
+                    for (f in 0 until effectiveStoreys) {
+                        floorBaseZ[f] = runningZ
+                        val fMaxH = walls.filter { it.floorIndex == f }
+                            .maxOfOrNull { it.height.toFloat().coerceAtLeast(0.5f) } ?: 3.0f
+                        runningZ += fMaxH + slabThicknessM
+                    }
+
+                    // Build centered WallConfigs either from exact spatial plan OR fallback polygon per floor
                     val uncenteredWalls = mutableListOf<WallConfig>()
-                    if (activeWallTab == 0 && walls.size > 1) {
-                        if (hasSpatialPlan) {
-                            walls.forEachIndexed { i, wall ->
-                                val seg = planLayouts.getOrNull(i)
-                                val lengthVal = wall.length.toFloat().coerceAtLeast(0.3f)
-                                val heightVal = wall.height.toFloat().coerceAtLeast(0.5f)
-                                val dc = wall.doorCount
-                                val wc = wall.windowCount
-                                val dTs = resolveOpeningPositions(dc, seg?.doorPositions.orEmpty(), 0.2f, 0.8f)
-                                val wTs = resolveOpeningPositions(wc, seg?.windowPositions.orEmpty(), 0.18f, 0.82f)
-                                val dw = (if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9).toFloat()
-                                val dh = (if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1).toFloat()
-                                val ww = (if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2).toFloat()
-                                val wh = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat()
+                    if (activeWallTab == 0 && filteredWallIndices.isNotEmpty()) {
+                        val isolatedFloorShift = if (activeStoreyTab >= 0) (floorBaseZ[activeStoreyTab] ?: 0f) else 0f
+                        val byFloor = filteredWallIndices.groupBy { walls[it].floorIndex }
 
-                                if (seg != null && seg.geometricLengthM >= 0.2) {
-                                    val x1 = seg.x1M.toFloat()
-                                    val y1 = seg.y1M.toFloat()
-                                    var x2 = seg.x2M.toFloat()
-                                    var y2 = seg.y2M.toFloat()
-                                    val geoLen = hypot(x2 - x1, y2 - y1)
-                                    // If user edited wall length manually in Calculator, scale segment smoothly
-                                    if (geoLen > 0.1f && abs(geoLen - lengthVal) > 0.12f) {
-                                        val ratio = lengthVal / geoLen
-                                        x2 = x1 + (x2 - x1) * ratio
-                                        y2 = y1 + (y2 - y1) * ratio
+                        byFloor.keys.sorted().forEach { floorIdx ->
+                            val floorIndices = byFloor[floorIdx].orEmpty()
+                            val fBaseZ = (floorBaseZ[floorIdx] ?: 0f) - isolatedFloorShift
+
+                            if (hasSpatialPlan) {
+                                floorIndices.forEachIndexed { localIdx, globalIdx ->
+                                    val wall = walls[globalIdx]
+                                    val seg = planLayouts.getOrNull(globalIdx)
+                                    val lengthVal = wall.length.toFloat().coerceAtLeast(0.3f)
+                                    val heightVal = wall.height.toFloat().coerceAtLeast(0.5f)
+                                    val dc = wall.doorCount
+                                    val wc = wall.windowCount
+                                    val dTs = resolveOpeningPositions(dc, seg?.doorPositions.orEmpty(), 0.2f, 0.8f)
+                                    val wTs = resolveOpeningPositions(wc, seg?.windowPositions.orEmpty(), 0.18f, 0.82f)
+                                    val dw = (if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9).toFloat()
+                                    val dh = (if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1).toFloat()
+                                    val ww = (if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2).toFloat()
+                                    val wh = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat()
+
+                                    if (seg != null && seg.geometricLengthM >= 0.2) {
+                                        val x1 = seg.x1M.toFloat()
+                                        val y1 = seg.y1M.toFloat()
+                                        var x2 = seg.x2M.toFloat()
+                                        var y2 = seg.y2M.toFloat()
+                                        val geoLen = hypot(x2 - x1, y2 - y1)
+                                        if (geoLen > 0.1f && abs(geoLen - lengthVal) > 0.12f) {
+                                            val ratio = lengthVal / geoLen
+                                            x2 = x1 + (x2 - x1) * ratio
+                                            y2 = y1 + (y2 - y1) * ratio
+                                        }
+                                        uncenteredWalls.add(
+                                            WallConfig(
+                                                index = globalIdx,
+                                                label = seg.label.ifBlank { "W${globalIdx + 1}" },
+                                                x1 = x1,
+                                                y1 = y1,
+                                                x2 = x2,
+                                                y2 = y2,
+                                                height = heightVal,
+                                                length = lengthVal,
+                                                isExterior = seg.isExterior,
+                                                floorIndex = floorIdx,
+                                                baseZ = fBaseZ,
+                                                doorCount = dc,
+                                                windowCount = wc,
+                                                doorTs = dTs,
+                                                windowTs = wTs,
+                                                doorWidthM = dw,
+                                                doorHeightM = dh,
+                                                windowWidthM = ww,
+                                                windowHeightM = wh
+                                            )
+                                        )
+                                    } else {
+                                        val fallbackY = -2.0f - (localIdx * 1.6f)
+                                        uncenteredWalls.add(
+                                            WallConfig(
+                                                index = globalIdx,
+                                                label = "W${globalIdx + 1}",
+                                                x1 = -lengthVal / 2f,
+                                                y1 = fallbackY,
+                                                x2 = lengthVal / 2f,
+                                                y2 = fallbackY,
+                                                height = heightVal,
+                                                length = lengthVal,
+                                                isExterior = false,
+                                                floorIndex = floorIdx,
+                                                baseZ = fBaseZ,
+                                                doorCount = dc,
+                                                windowCount = wc,
+                                                doorTs = dTs,
+                                                windowTs = wTs,
+                                                doorWidthM = dw,
+                                                doorHeightM = dh,
+                                                windowWidthM = ww,
+                                                windowHeightM = wh
+                                            )
+                                        )
                                     }
-                                    uncenteredWalls.add(
-                                        WallConfig(
-                                            index = i,
-                                            label = seg.label.ifBlank { "W${i + 1}" },
-                                            x1 = x1,
-                                            y1 = y1,
-                                            x2 = x2,
-                                            y2 = y2,
-                                            height = heightVal,
-                                            length = lengthVal,
-                                            isExterior = seg.isExterior,
-                                            doorCount = dc,
-                                            windowCount = wc,
-                                            doorTs = dTs,
-                                            windowTs = wTs,
-                                            doorWidthM = dw,
-                                            doorHeightM = dh,
-                                            windowWidthM = ww,
-                                            windowHeightM = wh
-                                        )
-                                    )
-                                } else {
-                                    // Extra manually appended wall beyond extracted layout
-                                    val fallbackY = -2.0f - (i - planLayouts.size) * 1.8f
-                                    uncenteredWalls.add(
-                                        WallConfig(
-                                            index = i,
-                                            label = "Wall ${i + 1}",
-                                            x1 = -lengthVal / 2f,
-                                            y1 = fallbackY,
-                                            x2 = lengthVal / 2f,
-                                            y2 = fallbackY,
-                                            height = heightVal,
-                                            length = lengthVal,
-                                            isExterior = false,
-                                            doorCount = dc,
-                                            windowCount = wc,
-                                            doorTs = dTs,
-                                            windowTs = wTs,
-                                            doorWidthM = dw,
-                                            doorHeightM = dh,
-                                            windowWidthM = ww,
-                                            windowHeightM = wh
-                                        )
-                                    )
                                 }
-                            }
-                        } else {
-                            val wallMaxL = walls.maxOfOrNull { it.length } ?: 12.0
-                            val roomDepthD = (wallMaxL * 0.55).coerceIn(3.0, 7.0)
-                            val fBoundX = (wallMaxL / 2.0).toFloat()
-                            val fBoundY = (roomDepthD / 2.0).toFloat()
+                            } else if (floorIndices.size == 1) {
+                                val globalIdx = floorIndices.first()
+                                val wall = walls[globalIdx]
+                                val len = wall.length.toFloat().coerceAtLeast(0.3f)
+                                val h = wall.height.toFloat().coerceAtLeast(0.5f)
+                                uncenteredWalls.add(
+                                    WallConfig(
+                                        index = globalIdx,
+                                        label = "W${globalIdx + 1}",
+                                        x1 = -len / 2f,
+                                        y1 = 0f,
+                                        x2 = len / 2f,
+                                        y2 = 0f,
+                                        height = h,
+                                        length = len,
+                                        isExterior = true,
+                                        floorIndex = floorIdx,
+                                        baseZ = fBaseZ,
+                                        doorCount = wall.doorCount,
+                                        windowCount = wall.windowCount,
+                                        doorTs = resolveOpeningPositions(wall.doorCount, emptyList(), 0.2f, 0.8f),
+                                        windowTs = resolveOpeningPositions(wall.windowCount, emptyList(), 0.18f, 0.82f),
+                                        doorWidthM = (if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9).toFloat(),
+                                        doorHeightM = (if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1).toFloat(),
+                                        windowWidthM = (if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2).toFloat(),
+                                        windowHeightM = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat()
+                                    )
+                                )
+                            } else {
+                                val wallMaxL = floorIndices.maxOfOrNull { walls[it].length } ?: 12.0
+                                val roomDepthD = (wallMaxL * 0.55).coerceIn(3.0, 7.0)
+                                val fBoundX = (wallMaxL / 2.0).toFloat()
+                                val fBoundY = (roomDepthD / 2.0).toFloat()
 
-                            walls.forEachIndexed { i, wall ->
-                                val lengthVal = wall.length.toFloat().coerceAtLeast(0.3f)
-                                val heightVal = wall.height.toFloat().coerceAtLeast(0.5f)
-                                val hX = lengthVal / 2f
-                                val dc = wall.doorCount
-                                val wc = wall.windowCount
-                                val dTs = resolveOpeningPositions(dc, emptyList(), 0.2f, 0.8f)
-                                val wTs = resolveOpeningPositions(wc, emptyList(), 0.2f, 0.8f)
-                                val dw = (if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9).toFloat()
-                                val dh = (if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1).toFloat()
-                                val ww = (if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2).toFloat()
-                                val wh = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat()
+                                floorIndices.forEachIndexed { localIdx, globalIdx ->
+                                    val wall = walls[globalIdx]
+                                    val lengthVal = wall.length.toFloat().coerceAtLeast(0.3f)
+                                    val heightVal = wall.height.toFloat().coerceAtLeast(0.5f)
+                                    val hX = lengthVal / 2f
+                                    val dc = wall.doorCount
+                                    val wc = wall.windowCount
+                                    val dTs = resolveOpeningPositions(dc, emptyList(), 0.2f, 0.8f)
+                                    val wTs = resolveOpeningPositions(wc, emptyList(), 0.2f, 0.8f)
+                                    val dw = (if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9).toFloat()
+                                    val dh = (if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1).toFloat()
+                                    val ww = (if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2).toFloat()
+                                    val wh = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat()
 
-                                when (i) {
-                                    0 -> uncenteredWalls.add(WallConfig(i, "Wall 1", -hX, -fBoundY, hX, -fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs, dw, dh, ww, wh))
-                                    1 -> uncenteredWalls.add(WallConfig(i, "Wall 2", hX, fBoundY, -hX, fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs, dw, dh, ww, wh))
-                                    2 -> uncenteredWalls.add(WallConfig(i, "Wall 3", -fBoundX, fBoundY, -fBoundX, -fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs, dw, dh, ww, wh))
-                                    3 -> uncenteredWalls.add(WallConfig(i, "Wall 4", fBoundX, -fBoundY, fBoundX, fBoundY, heightVal, lengthVal, true, dc, wc, dTs, wTs, dw, dh, ww, wh))
-                                    else -> {
-                                        val extraCount = (walls.size - 4).coerceAtLeast(1)
-                                        val frac = (i - 3).toFloat() / (extraCount + 1).toFloat()
-                                        val partitionY = -fBoundY + frac * (2f * fBoundY)
-                                        uncenteredWalls.add(WallConfig(i, "Wall ${i + 1}", -hX, partitionY, hX, partitionY, heightVal, lengthVal, false, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                    when (localIdx) {
+                                        0 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", -hX, -fBoundY, hX, -fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                        1 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", hX, fBoundY, -hX, fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                        2 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", -fBoundX, fBoundY, -fBoundX, -fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                        3 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", fBoundX, -fBoundY, fBoundX, fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                        else -> {
+                                            val extraCount = (floorIndices.size - 4).coerceAtLeast(1)
+                                            val frac = (localIdx - 3).toFloat() / (extraCount + 1).toFloat()
+                                            val partitionY = -fBoundY + frac * (2f * fBoundY)
+                                            uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", -hX, partitionY, hX, partitionY, heightVal, lengthVal, false, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                        }
                                     }
                                 }
                             }
@@ -666,6 +780,8 @@ fun WallBlockVisualizer(
                                     height = h,
                                     length = len,
                                     isExterior = seg?.isExterior ?: true,
+                                    floorIndex = focusedWall.floorIndex,
+                                    baseZ = 0f,
                                     doorCount = focusedWall.doorCount,
                                     windowCount = focusedWall.windowCount,
                                     doorTs = dTs,
@@ -679,31 +795,35 @@ fun WallBlockVisualizer(
                         }
                     }
 
-                    // Center geometry cleanly around (0, 0)
+                    // Center geometry cleanly in X, Y and vertical elevation Z
                     val minX = uncenteredWalls.minOfOrNull { min(it.x1, it.x2) } ?: -5f
                     val maxX = uncenteredWalls.maxOfOrNull { max(it.x1, it.x2) } ?: 5f
                     val minY = uncenteredWalls.minOfOrNull { min(it.y1, it.y2) } ?: -3f
                     val maxY = uncenteredWalls.maxOfOrNull { max(it.y1, it.y2) } ?: 3f
+                    val maxTopZ = uncenteredWalls.maxOfOrNull { it.baseZ + it.height } ?: 3f
                     val shiftX = (minX + maxX) / 2f
                     val shiftY = (minY + maxY) / 2f
+                    val shiftZ = maxTopZ / 2f
 
                     val wallsToDraw = uncenteredWalls.map { wc ->
                         wc.copy(
                             x1 = wc.x1 - shiftX,
                             y1 = wc.y1 - shiftY,
                             x2 = wc.x2 - shiftX,
-                            y2 = wc.y2 - shiftY
+                            y2 = wc.y2 - shiftY,
+                            baseZ = wc.baseZ - shiftZ
                         )
                     }
 
                     val boundX = ((maxX - minX) / 2f).coerceAtLeast(1.5f)
                     val boundY = ((maxY - minY) / 2f).coerceAtLeast(1.5f)
-                    val boundZ = wallsToDraw.maxOfOrNull { it.height }?.coerceAtLeast(1.5f) ?: 3.0f
+                    val boundZ = (maxTopZ / 2f).coerceAtLeast(1.5f)
 
-                    val maxSpatialVal = maxOf(boundX * 1.45f, boundY * 1.45f, boundZ)
-                    val scale = ((min(canvasWidth, canvasHeight * 1.15f) * 0.40f) / maxSpatialVal) * animatedZoom
+                    val maxSpatialVal = maxOf(boundX * 1.40f, boundY * 1.40f, boundZ * 1.35f)
+                    val scale = ((min(canvasWidth, canvasHeight * 1.10f) * 0.40f) / maxSpatialVal) * animatedZoom
 
-                    // CAD Floor Grid
+                    // CAD Floor Reference Grid at ground datum
+                    val gridBaseZ = -shiftZ
                     val gridAlpha = 0.08f
                     val gridSize = maxOf(boundX * 1.35f, boundY * 1.35f, 5f)
                     val idealGridStep = (gridSize * 2f / 18f).coerceAtLeast(1f)
@@ -717,333 +837,381 @@ fun WallBlockVisualizer(
 
                     var gi = -gridSize
                     while (gi <= gridSize) {
-                        val off1 = projectPoint3D(Point3D(gi, -gridSize, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-                        val off2 = projectPoint3D(Point3D(gi, gridSize, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
+                        val off1 = projectPoint3D(Point3D(gi, -gridSize, gridBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                        val off2 = projectPoint3D(Point3D(gi, gridSize, gridBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
                         drawLine(color = Color(0xFF0EA5E9).copy(alpha = gridAlpha), start = off1, end = off2, strokeWidth = 1f)
 
-                        val off3 = projectPoint3D(Point3D(-gridSize, gi, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-                        val off4 = projectPoint3D(Point3D(gridSize, gi, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
+                        val off3 = projectPoint3D(Point3D(-gridSize, gi, gridBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                        val off4 = projectPoint3D(Point3D(gridSize, gi, gridBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
                         drawLine(color = Color(0xFF0EA5E9).copy(alpha = gridAlpha), start = off3, end = off4, strokeWidth = 1f)
 
                         gi += gridStep
                     }
 
-                    // Floor Concrete Slab Footprint
-                    val slabMargin = 0.25f
-                    val s1 = projectPoint3D(Point3D(-boundX - slabMargin, -boundY - slabMargin, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-                    val s2 = projectPoint3D(Point3D(boundX + slabMargin, -boundY - slabMargin, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-                    val s3 = projectPoint3D(Point3D(boundX + slabMargin, boundY + slabMargin, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-                    val s4 = projectPoint3D(Point3D(-boundX - slabMargin, boundY + slabMargin, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-
-                    val slabPath = Path().apply {
-                        moveTo(s1.x, s1.y)
-                        lineTo(s2.x, s2.y)
-                        lineTo(s3.x, s3.y)
-                        lineTo(s4.x, s4.y)
-                        close()
-                    }
-                    drawPath(slabPath, color = Color(0xFF38BDF8).copy(alpha = 0.05f))
-                    drawPath(slabPath, color = Color(0xFF0284C7).copy(alpha = 0.24f), style = Stroke(width = 1.5f))
-
-                    // Structural Corner & Junction Columns directly at true drawing corners
-                    if (activeWallTab == 0 && wallsToDraw.size > 1) {
-                        val cornerPoints = mutableListOf<Point3D>()
-                        val endpointThreshold = 0.22f
-                        val exteriorEndpoints = wallsToDraw
-                            .filter { it.isExterior }
-                            .ifEmpty { wallsToDraw }
-                            .flatMap { listOf(Triple(it.x1, it.y1, it.height), Triple(it.x2, it.y2, it.height)) }
-
-                        exteriorEndpoints.forEach { (ex, ey, eh) ->
-                            val alreadyAdded = cornerPoints.any { c ->
-                                hypot(c.x - ex, c.y - ey) < endpointThreshold
-                            }
-                            if (!alreadyAdded) {
-                                cornerPoints.add(Point3D(ex, ey, eh))
-                            }
-                        }
-
-                        cornerPoints.forEach { cc ->
-                            val pillarH = cc.z
-                            val colW = 0.14f
-                            val b0 = projectPoint3D(Point3D(cc.x - colW, cc.y - colW, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-                            val b1 = projectPoint3D(Point3D(cc.x + colW, cc.y - colW, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-                            val b2 = projectPoint3D(Point3D(cc.x + colW, cc.y + colW, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-                            val b3 = projectPoint3D(Point3D(cc.x - colW, cc.y + colW, 0f), yawAngle, pitchAngle, scale, centerX, centerY)
-
-                            val t0 = projectPoint3D(Point3D(cc.x - colW, cc.y - colW, pillarH), yawAngle, pitchAngle, scale, centerX, centerY)
-                            val t1 = projectPoint3D(Point3D(cc.x + colW, cc.y - colW, pillarH), yawAngle, pitchAngle, scale, centerX, centerY)
-                            val t2 = projectPoint3D(Point3D(cc.x + colW, cc.y + colW, pillarH), yawAngle, pitchAngle, scale, centerX, centerY)
-                            val t3 = projectPoint3D(Point3D(cc.x - colW, cc.y + colW, pillarH), yawAngle, pitchAngle, scale, centerX, centerY)
-
-                            drawLine(color = Color(0xFF10B981), start = b0, end = t0, strokeWidth = 2f)
-                            drawLine(color = Color(0xFF10B981), start = b1, end = t1, strokeWidth = 2f)
-                            drawLine(color = Color(0xFF10B981), start = b2, end = t2, strokeWidth = 2f)
-                            drawLine(color = Color(0xFF10B981), start = b3, end = t3, strokeWidth = 2f)
-
-                            drawLine(color = Color(0xFF10B981), start = t0, end = t1, strokeWidth = 1.5f)
-                            drawLine(color = Color(0xFF10B981), start = t1, end = t2, strokeWidth = 1.5f)
-                            drawLine(color = Color(0xFF10B981), start = t2, end = t3, strokeWidth = 1.5f)
-                            drawLine(color = Color(0xFF10B981), start = t3, end = t0, strokeWidth = 1.5f)
-                        }
-                    }
-
-                    // Depth-sort walls far-to-near (larger yRot is further back in screen projection)
-                    val yawRad = Math.toRadians(yawAngle.toDouble()).toFloat()
-                    val sortedWalls = wallsToDraw.sortedByDescending { wc ->
-                        val midX = (wc.x1 + wc.x2) / 2f
-                        val midY = (wc.y1 + wc.y2) / 2f
-                        midX * sin(yawRad) + midY * cos(yawRad)
-                    }
-
                     val whiteTextPaint = Paint().apply {
                         color = android.graphics.Color.WHITE
-                        textSize = if (wallsToDraw.size > 6) 19f else 23f
+                        textSize = if (wallsToDraw.size > 6) 18f else 22f
                         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                         textAlign = Paint.Align.CENTER
                     }
 
                     val cyanTextPaint = Paint().apply {
                         color = android.graphics.Color.CYAN
-                        textSize = if (wallsToDraw.size > 6) 20f else 23f
+                        textSize = if (wallsToDraw.size > 6) 19f else 22f
                         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                         textAlign = Paint.Align.CENTER
                     }
 
+                    val floorBadgePaint = Paint().apply {
+                        color = android.graphics.Color.rgb(125, 211, 252)
+                        textSize = 19f
+                        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                        textAlign = Paint.Align.LEFT
+                    }
+
+                    val yawRad = Math.toRadians(yawAngle.toDouble()).toFloat()
                     val blockLength = (project?.blockLengthMm?.toFloat()?.div(1000f)) ?: 0.45f
                     val blockHeight = (project?.blockHeightMm?.toFloat()?.div(1000f)) ?: 0.225f
                     val baseBlockWidth = (project?.blockWidthMm?.toFloat()?.div(1000f)) ?: 0.225f
-
                     val sillHeight = 0.9f
 
-                    val useFullPlanPanels = (activeWallTab == 0 && wallsToDraw.size > 4)
+                    val visibleFloors = wallsToDraw.groupBy { it.floorIndex }
+                    val visibleFloorCount = visibleFloors.size.coerceAtLeast(1)
+                    val useFullPlanPanels = (activeWallTab == 0 && (wallsToDraw.size > 4 || visibleFloorCount > 1))
+                    val skipDenseBondLines = (wallsToDraw.size > 20 || visibleFloorCount >= 3)
 
-                    sortedWalls.forEach { wc ->
-                        val wallAngle = atan2(wc.y2 - wc.y1, wc.x2 - wc.x1)
-                        val wallWidthM = if (wc.isExterior) baseBlockWidth else min(baseBlockWidth, 0.15f)
-                        val doorW = wc.doorWidthM
-                        val doorH = wc.doorHeightM
-                        val windowW = wc.windowWidthM
-                        val windowH = wc.windowHeightM
+                    // Render strictly bottom-to-top per storey: Slab -> RC Columns -> Back-to-Front Walls & Openings
+                    visibleFloors.keys.sorted().forEach { floorIdx ->
+                        val floorWalls = visibleFloors[floorIdx].orEmpty()
+                        if (floorWalls.isEmpty()) return@forEach
 
-                        if (useFullPlanPanels) {
-                            // High-FPS architectural 3D BIM wall panel extrusion with real cut-out door/window bays + masonry bond lines
-                            drawArchitecturalWallPanel3D(
-                                wc = wc,
-                                wallThicknessM = wallWidthM,
-                                blockLengthM = blockLength,
-                                blockHeightM = blockHeight,
-                                wallAngle = wallAngle,
-                                doorW = doorW,
-                                doorH = doorH,
-                                windowW = windowW,
-                                windowH = windowH,
-                                sillHeight = sillHeight,
-                                yaw = yawAngle,
-                                pitch = pitchAngle,
-                                scale = scale,
-                                cx = centerX,
-                                cy = centerY
+                        val fMinX = floorWalls.minOf { min(it.x1, it.x2) }
+                        val fMaxX = floorWalls.maxOf { max(it.x1, it.x2) }
+                        val fMinY = floorWalls.minOf { min(it.y1, it.y2) }
+                        val fMaxY = floorWalls.maxOf { max(it.y1, it.y2) }
+                        val fBaseZ = floorWalls.first().baseZ
+                        val slabMargin = 0.25f
+
+                        // 1. Concrete floor slab (with visible 3D thickness edge for suspended floors)
+                        val sTop1 = projectPoint3D(Point3D(fMinX - slabMargin, fMinY - slabMargin, fBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                        val sTop2 = projectPoint3D(Point3D(fMaxX + slabMargin, fMinY - slabMargin, fBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                        val sTop3 = projectPoint3D(Point3D(fMaxX + slabMargin, fMaxY + slabMargin, fBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                        val sTop4 = projectPoint3D(Point3D(fMinX - slabMargin, fMaxY + slabMargin, fBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
+
+                        val slabPath = Path().apply {
+                            moveTo(sTop1.x, sTop1.y)
+                            lineTo(sTop2.x, sTop2.y)
+                            lineTo(sTop3.x, sTop3.y)
+                            lineTo(sTop4.x, sTop4.y)
+                            close()
+                        }
+                        val slabFillAlpha = if (floorIdx > 0 && visibleFloorCount > 1) 0.14f else 0.06f
+                        drawPath(slabPath, color = Color(0xFF38BDF8).copy(alpha = slabFillAlpha))
+                        drawPath(slabPath, color = Color(0xFF0284C7).copy(alpha = if (floorIdx > 0) 0.48f else 0.26f), style = Stroke(width = 1.6f))
+
+                        if (floorIdx > 0 && activeWallTab == 0 && activeStoreyTab < 0) {
+                            val sBot1 = projectPoint3D(Point3D(fMinX - slabMargin, fMinY - slabMargin, fBaseZ - slabThicknessM), yawAngle, pitchAngle, scale, centerX, centerY)
+                            val sBot2 = projectPoint3D(Point3D(fMaxX + slabMargin, fMinY - slabMargin, fBaseZ - slabThicknessM), yawAngle, pitchAngle, scale, centerX, centerY)
+                            val sBot3 = projectPoint3D(Point3D(fMaxX + slabMargin, fMaxY + slabMargin, fBaseZ - slabThicknessM), yawAngle, pitchAngle, scale, centerX, centerY)
+                            val sBot4 = projectPoint3D(Point3D(fMinX - slabMargin, fMaxY + slabMargin, fBaseZ - slabThicknessM), yawAngle, pitchAngle, scale, centerX, centerY)
+                            drawLine(color = Color(0xFF64748B).copy(alpha = 0.55f), start = sBot1, end = sBot2, strokeWidth = 1.4f)
+                            drawLine(color = Color(0xFF64748B).copy(alpha = 0.55f), start = sBot2, end = sBot3, strokeWidth = 1.4f)
+                            drawLine(color = Color(0xFF64748B).copy(alpha = 0.55f), start = sBot3, end = sBot4, strokeWidth = 1.4f)
+                            drawLine(color = Color(0xFF64748B).copy(alpha = 0.55f), start = sBot4, end = sBot1, strokeWidth = 1.4f)
+                        }
+
+                        if (visibleFloorCount > 1 && activeWallTab == 0) {
+                            drawContext.canvas.nativeCanvas.drawText(
+                                BlockProject.formatStoreyShort(floorIdx),
+                                sTop4.x + 6f,
+                                sTop4.y - 6f,
+                                floorBadgePaint
                             )
-                        } else {
-                            // Individual 3D staggered hollow concrete blocks for 1–4 walls or closeup single wall inspection
-                            val cols = (wc.length / blockLength + 0.5f).toInt().coerceIn(4, 42)
-                            val rows = (wc.height / blockHeight + 0.5f).toInt().coerceIn(3, 18)
+                        }
 
-                            val visualBlockLength = wc.length / cols
-                            val visualBlockHeight = wc.height / rows
-                            val cosTh = cos(wallAngle)
-                            val sinTh = sin(wallAngle)
+                        // 2. Structural Corner & Junction RC Columns for this storey
+                        if (activeWallTab == 0 && floorWalls.size > 1) {
+                            val cornerPoints = mutableListOf<Point3D>()
+                            val endpointThreshold = 0.22f
+                            val exteriorEndpoints = floorWalls
+                                .filter { it.isExterior }
+                                .ifEmpty { floorWalls }
+                                .flatMap { listOf(Triple(it.x1, it.y1, it.height), Triple(it.x2, it.y2, it.height)) }
 
-                            val halfDoorT = (doorW / wc.length) / 2f
-                            val halfWinT = (windowW / wc.length) / 2f
+                            exteriorEndpoints.forEach { (ex, ey, eh) ->
+                                val alreadyAdded = cornerPoints.any { c ->
+                                    hypot(c.x - ex, c.y - ey) < endpointThreshold
+                                }
+                                if (!alreadyAdded) {
+                                    cornerPoints.add(Point3D(ex, ey, eh))
+                                }
+                            }
 
-                            for (r in 0 until rows) {
-                                val isOddRow = r % 2 == 1
-                                val activeCols = if (isOddRow) cols + 1 else cols
-                                val blockZ = (r + 0.5f) * visualBlockHeight
+                            cornerPoints.forEach { cc ->
+                                val pillarTopZ = fBaseZ + cc.z
+                                val colW = 0.14f
+                                val b0 = projectPoint3D(Point3D(cc.x - colW, cc.y - colW, fBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                                val b1 = projectPoint3D(Point3D(cc.x + colW, cc.y - colW, fBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                                val b2 = projectPoint3D(Point3D(cc.x + colW, cc.y + colW, fBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                                val b3 = projectPoint3D(Point3D(cc.x - colW, cc.y + colW, fBaseZ), yawAngle, pitchAngle, scale, centerX, centerY)
 
-                                for (c in 0 until activeCols) {
-                                    val tNorm = if (isOddRow) {
-                                        when (c) {
-                                            0 -> 0.25f / cols
-                                            cols -> (cols - 0.25f) / cols
-                                            else -> c.toFloat() / cols
+                                val t0 = projectPoint3D(Point3D(cc.x - colW, cc.y - colW, pillarTopZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                                val t1 = projectPoint3D(Point3D(cc.x + colW, cc.y - colW, pillarTopZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                                val t2 = projectPoint3D(Point3D(cc.x + colW, cc.y + colW, pillarTopZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                                val t3 = projectPoint3D(Point3D(cc.x - colW, cc.y + colW, pillarTopZ), yawAngle, pitchAngle, scale, centerX, centerY)
+
+                                drawLine(color = Color(0xFF10B981), start = b0, end = t0, strokeWidth = 2f)
+                                drawLine(color = Color(0xFF10B981), start = b1, end = t1, strokeWidth = 2f)
+                                drawLine(color = Color(0xFF10B981), start = b2, end = t2, strokeWidth = 2f)
+                                drawLine(color = Color(0xFF10B981), start = b3, end = t3, strokeWidth = 2f)
+
+                                drawLine(color = Color(0xFF10B981), start = t0, end = t1, strokeWidth = 1.5f)
+                                drawLine(color = Color(0xFF10B981), start = t1, end = t2, strokeWidth = 1.5f)
+                                drawLine(color = Color(0xFF10B981), start = t2, end = t3, strokeWidth = 1.5f)
+                                drawLine(color = Color(0xFF10B981), start = t3, end = t0, strokeWidth = 1.5f)
+                            }
+                        }
+
+                        // 3. Back-to-front depth sort for walls on this floor
+                        val sortedFloorWalls = floorWalls.sortedByDescending { wc ->
+                            val midX = (wc.x1 + wc.x2) / 2f
+                            val midY = (wc.y1 + wc.y2) / 2f
+                            midX * sin(yawRad) + midY * cos(yawRad)
+                        }
+
+                        sortedFloorWalls.forEach { wc ->
+                            val wallAngle = atan2(wc.y2 - wc.y1, wc.x2 - wc.x1)
+                            val wallWidthM = if (wc.isExterior) baseBlockWidth else min(baseBlockWidth, 0.15f)
+                            val doorW = wc.doorWidthM
+                            val doorH = wc.doorHeightM
+                            val windowW = wc.windowWidthM
+                            val windowH = wc.windowHeightM
+
+                            if (useFullPlanPanels) {
+                                drawArchitecturalWallPanel3D(
+                                    wc = wc,
+                                    wallThicknessM = wallWidthM,
+                                    blockLengthM = blockLength,
+                                    blockHeightM = blockHeight,
+                                    wallAngle = wallAngle,
+                                    doorW = doorW,
+                                    doorH = doorH,
+                                    windowW = windowW,
+                                    windowH = windowH,
+                                    sillHeight = sillHeight,
+                                    yaw = yawAngle,
+                                    pitch = pitchAngle,
+                                    scale = scale,
+                                    cx = centerX,
+                                    cy = centerY,
+                                    skipBondLines = skipDenseBondLines
+                                )
+                            } else {
+                                val cols = (wc.length / blockLength + 0.5f).toInt().coerceIn(4, 42)
+                                val rows = (wc.height / blockHeight + 0.5f).toInt().coerceIn(3, 18)
+
+                                val visualBlockLength = wc.length / cols
+                                val visualBlockHeight = wc.height / rows
+                                val cosTh = cos(wallAngle)
+                                val sinTh = sin(wallAngle)
+
+                                val halfDoorT = (doorW / wc.length) / 2f
+                                val halfWinT = (windowW / wc.length) / 2f
+
+                                for (r in 0 until rows) {
+                                    val isOddRow = r % 2 == 1
+                                    val activeCols = if (isOddRow) cols + 1 else cols
+                                    val localZ = (r + 0.5f) * visualBlockHeight
+                                    val blockZ = wc.baseZ + localZ
+
+                                    for (c in 0 until activeCols) {
+                                        val tNorm = if (isOddRow) {
+                                            when (c) {
+                                                0 -> 0.25f / cols
+                                                cols -> (cols - 0.25f) / cols
+                                                else -> c.toFloat() / cols
+                                            }
+                                        } else {
+                                            (c + 0.5f) / cols
                                         }
-                                    } else {
-                                        (c + 0.5f) / cols
-                                    }
 
-                                    val inDoor = wc.doorTs.any { dt ->
-                                        tNorm in (dt - halfDoorT)..(dt + halfDoorT) && blockZ <= doorH
-                                    }
-                                    val inWindow = wc.windowTs.any { wt ->
-                                        tNorm in (wt - halfWinT)..(wt + halfWinT) &&
-                                            blockZ >= sillHeight && blockZ <= sillHeight + windowH
-                                    }
-                                    if (inDoor || inWindow) continue
+                                        val inDoor = wc.doorTs.any { dt ->
+                                            tNorm in (dt - halfDoorT)..(dt + halfDoorT) && localZ <= doorH
+                                        }
+                                        val inWindow = wc.windowTs.any { wt ->
+                                            tNorm in (wt - halfWinT)..(wt + halfWinT) &&
+                                                localZ >= sillHeight && localZ <= sillHeight + windowH
+                                        }
+                                        if (inDoor || inWindow) continue
 
-                                    val bx = wc.x1 + tNorm * (wc.x2 - wc.x1)
-                                    val by = wc.y1 + tNorm * (wc.y2 - wc.y1)
-                                    val bz = blockZ
+                                        val bx = wc.x1 + tNorm * (wc.x2 - wc.x1)
+                                        val by = wc.y1 + tNorm * (wc.y2 - wc.y1)
+                                        val bz = blockZ
 
-                                    val hw = (if (isOddRow && (c == 0 || c == cols)) visualBlockLength / 4f else visualBlockLength / 2f) - 0.0015f
-                                    val ht = wallWidthM / 2f
-                                    val hh = visualBlockHeight / 2f - 0.0015f
+                                        val hw = (if (isOddRow && (c == 0 || c == cols)) visualBlockLength / 4f else visualBlockLength / 2f) - 0.0015f
+                                        val ht = wallWidthM / 2f
+                                        val hh = visualBlockHeight / 2f - 0.0015f
 
-                                    val corners3D = arrayOf(
-                                        Point3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz - hh),
-                                        Point3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz - hh),
-                                        Point3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz - hh),
-                                        Point3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz - hh),
-                                        Point3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz + hh),
-                                        Point3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz + hh),
-                                        Point3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz + hh),
-                                        Point3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz + hh)
-                                    )
-
-                                    val proj = corners3D.map { projectPoint3D(it, yawAngle, pitchAngle, scale, centerX, centerY) }
-
-                                    val topFace = Path().apply {
-                                        moveTo(proj[4].x, proj[4].y)
-                                        drawLineTo(proj[5]); drawLineTo(proj[6]); drawLineTo(proj[7]); close()
-                                    }
-                                    val frontFace = Path().apply {
-                                        moveTo(proj[0].x, proj[0].y)
-                                        drawLineTo(proj[1]); drawLineTo(proj[5]); drawLineTo(proj[4]); close()
-                                    }
-                                    val sideFace = Path().apply {
-                                        moveTo(proj[1].x, proj[1].y)
-                                        drawLineTo(proj[2]); drawLineTo(proj[6]); drawLineTo(proj[5]); close()
-                                    }
-
-                                    val solidFill = if (wc.isExterior) {
-                                        if (wc.index == 0) Color(0xFF1E293B) else Color(0xFF283548)
-                                    } else {
-                                        Color(0xFF334155)
-                                    }
-                                    val edgeColor = if (wc.isExterior) Color(0xFF38BDF8) else Color(0xFF94A3B8)
-
-                                    drawPath(frontFace, color = solidFill)
-                                    drawPath(
-                                        sideFace,
-                                        color = Color(solidFill.red * 0.8f, solidFill.green * 0.8f, solidFill.blue * 0.8f, 1f)
-                                    )
-                                    drawPath(
-                                        topFace,
-                                        color = Color(
-                                            (solidFill.red * 1.15f).coerceIn(0f, 1f),
-                                            (solidFill.green * 1.15f).coerceIn(0f, 1f),
-                                            (solidFill.blue * 1.15f).coerceIn(0f, 1f),
-                                            1f
+                                        val corners3D = arrayOf(
+                                            Point3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz - hh),
+                                            Point3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz - hh),
+                                            Point3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz - hh),
+                                            Point3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz - hh),
+                                            Point3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz + hh),
+                                            Point3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz + hh),
+                                            Point3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz + hh),
+                                            Point3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz + hh)
                                         )
-                                    )
 
-                                    drawPath(frontFace, color = edgeColor, style = Stroke(width = 1f))
-                                    drawPath(topFace, color = edgeColor, style = Stroke(width = 0.7f))
+                                        val proj = corners3D.map { projectPoint3D(it, yawAngle, pitchAngle, scale, centerX, centerY) }
 
-                                    if (scale >= 25.0f && hw > visualBlockLength / 3f) {
-                                        val c1_3d = Point3D(bx - hw * 0.45f * cosTh, by - hw * 0.45f * sinTh, bz + hh)
-                                        val c2_3d = Point3D(bx + hw * 0.45f * cosTh, by + hw * 0.45f * sinTh, bz + hh)
-                                        val cw = hw * 0.25f
-                                        val ct = ht * 0.50f
-                                        val cell1 = arrayOf(
-                                            Point3D(c1_3d.x - cw * cosTh + ct * sinTh, c1_3d.y - cw * sinTh - ct * cosTh, c1_3d.z),
-                                            Point3D(c1_3d.x + cw * cosTh + ct * sinTh, c1_3d.y + cw * sinTh - ct * cosTh, c1_3d.z),
-                                            Point3D(c1_3d.x + cw * cosTh - ct * sinTh, c1_3d.y + cw * sinTh + ct * cosTh, c1_3d.z),
-                                            Point3D(c1_3d.x - cw * cosTh - ct * sinTh, c1_3d.y - cw * sinTh + ct * cosTh, c1_3d.z)
-                                        ).map { projectPoint3D(it, yawAngle, pitchAngle, scale, centerX, centerY) }
-                                        val cell2 = arrayOf(
-                                            Point3D(c2_3d.x - cw * cosTh + ct * sinTh, c2_3d.y - cw * sinTh - ct * cosTh, c2_3d.z),
-                                            Point3D(c2_3d.x + cw * cosTh + ct * sinTh, c2_3d.y + cw * sinTh - ct * cosTh, c2_3d.z),
-                                            Point3D(c2_3d.x + cw * cosTh - ct * sinTh, c2_3d.y + cw * sinTh + ct * cosTh, c2_3d.z),
-                                            Point3D(c2_3d.x - cw * cosTh - ct * sinTh, c2_3d.y - cw * sinTh + ct * cosTh, c2_3d.z)
-                                        ).map { projectPoint3D(it, yawAngle, pitchAngle, scale, centerX, centerY) }
-
-                                        val cellPath1 = Path().apply {
-                                            moveTo(cell1[0].x, cell1[0].y); cell1.forEach { drawLineTo(it) }; close()
+                                        val topFace = Path().apply {
+                                            moveTo(proj[4].x, proj[4].y)
+                                            drawLineTo(proj[5]); drawLineTo(proj[6]); drawLineTo(proj[7]); close()
                                         }
-                                        val cellPath2 = Path().apply {
-                                            moveTo(cell2[0].x, cell2[0].y); cell2.forEach { drawLineTo(it) }; close()
+                                        val frontFace = Path().apply {
+                                            moveTo(proj[0].x, proj[0].y)
+                                            drawLineTo(proj[1]); drawLineTo(proj[5]); drawLineTo(proj[4]); close()
                                         }
-                                        drawPath(cellPath1, color = Color(0xFF0F172A))
-                                        drawPath(cellPath2, color = Color(0xFF0F172A))
-                                        drawPath(cellPath1, color = edgeColor.copy(alpha = 0.5f), style = Stroke(width = 0.5f))
-                                        drawPath(cellPath2, color = edgeColor.copy(alpha = 0.5f), style = Stroke(width = 0.5f))
+                                        val sideFace = Path().apply {
+                                            moveTo(proj[1].x, proj[1].y)
+                                            drawLineTo(proj[2]); drawLineTo(proj[6]); drawLineTo(proj[5]); close()
+                                        }
+
+                                        val solidFill = if (wc.isExterior) {
+                                            if (wc.index == 0) Color(0xFF1E293B) else Color(0xFF283548)
+                                        } else {
+                                            Color(0xFF334155)
+                                        }
+                                        val edgeColor = if (wc.isExterior) Color(0xFF38BDF8) else Color(0xFF94A3B8)
+
+                                        drawPath(frontFace, color = solidFill)
+                                        drawPath(
+                                            sideFace,
+                                            color = Color(solidFill.red * 0.8f, solidFill.green * 0.8f, solidFill.blue * 0.8f, 1f)
+                                        )
+                                        drawPath(
+                                            topFace,
+                                            color = Color(
+                                                (solidFill.red * 1.15f).coerceIn(0f, 1f),
+                                                (solidFill.green * 1.15f).coerceIn(0f, 1f),
+                                                (solidFill.blue * 1.15f).coerceIn(0f, 1f),
+                                                1f
+                                            )
+                                        )
+
+                                        drawPath(frontFace, color = edgeColor, style = Stroke(width = 1f))
+                                        drawPath(topFace, color = edgeColor, style = Stroke(width = 0.7f))
+
+                                        if (scale >= 25.0f && hw > visualBlockLength / 3f) {
+                                            val c1_3d = Point3D(bx - hw * 0.45f * cosTh, by - hw * 0.45f * sinTh, bz + hh)
+                                            val c2_3d = Point3D(bx + hw * 0.45f * cosTh, by + hw * 0.45f * sinTh, bz + hh)
+                                            val cw = hw * 0.25f
+                                            val ct = ht * 0.50f
+                                            val cell1 = arrayOf(
+                                                Point3D(c1_3d.x - cw * cosTh + ct * sinTh, c1_3d.y - cw * sinTh - ct * cosTh, c1_3d.z),
+                                                Point3D(c1_3d.x + cw * cosTh + ct * sinTh, c1_3d.y + cw * sinTh - ct * cosTh, c1_3d.z),
+                                                Point3D(c1_3d.x + cw * cosTh - ct * sinTh, c1_3d.y + cw * sinTh + ct * cosTh, c1_3d.z),
+                                                Point3D(c1_3d.x - cw * cosTh - ct * sinTh, c1_3d.y - cw * sinTh + ct * cosTh, c1_3d.z)
+                                            ).map { projectPoint3D(it, yawAngle, pitchAngle, scale, centerX, centerY) }
+                                            val cell2 = arrayOf(
+                                                Point3D(c2_3d.x - cw * cosTh + ct * sinTh, c2_3d.y - cw * sinTh - ct * cosTh, c2_3d.z),
+                                                Point3D(c2_3d.x + cw * cosTh + ct * sinTh, c2_3d.y + cw * sinTh - ct * cosTh, c2_3d.z),
+                                                Point3D(c2_3d.x + cw * cosTh - ct * sinTh, c2_3d.y + cw * sinTh + ct * cosTh, c2_3d.z),
+                                                Point3D(c2_3d.x - cw * cosTh - ct * sinTh, c2_3d.y - cw * sinTh + ct * cosTh, c2_3d.z)
+                                            ).map { projectPoint3D(it, yawAngle, pitchAngle, scale, centerX, centerY) }
+
+                                            val cellPath1 = Path().apply {
+                                                moveTo(cell1[0].x, cell1[0].y); cell1.forEach { drawLineTo(it) }; close()
+                                            }
+                                            val cellPath2 = Path().apply {
+                                                moveTo(cell2[0].x, cell2[0].y); cell2.forEach { drawLineTo(it) }; close()
+                                            }
+                                            drawPath(cellPath1, color = Color(0xFF0F172A))
+                                            drawPath(cellPath2, color = Color(0xFF0F172A))
+                                            drawPath(cellPath1, color = edgeColor.copy(alpha = 0.5f), style = Stroke(width = 0.5f))
+                                            drawPath(cellPath2, color = edgeColor.copy(alpha = 0.5f), style = Stroke(width = 0.5f))
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        // Render ALL door frames along this wall
-                        wc.doorTs.forEach { dt ->
-                            draw3DOpeningFrame(
-                                startX = wc.x1 + dt * (wc.x2 - wc.x1),
-                                startY = wc.y1 + dt * (wc.y2 - wc.y1),
-                                baseZ = 0f,
-                                height = min(doorH, wc.height - 0.1f).coerceAtLeast(0.4f),
-                                width = min(doorW, wc.length * 0.8f),
-                                theta = wallAngle,
-                                isDoor = true,
-                                yaw = yawAngle,
-                                pitch = pitchAngle,
-                                scale = scale,
-                                cx = centerX,
-                                cy = centerY,
-                                drawScope = this
-                            )
-                        }
-
-                        // Render ALL window frames along this wall
-                        wc.windowTs.forEach { wt ->
-                            draw3DOpeningFrame(
-                                startX = wc.x1 + wt * (wc.x2 - wc.x1),
-                                startY = wc.y1 + wt * (wc.y2 - wc.y1),
-                                baseZ = sillHeight.coerceAtMost((wc.height - 0.5f).coerceAtLeast(0.1f)),
-                                height = min(windowH, (wc.height - sillHeight).coerceAtLeast(0.3f)),
-                                width = min(windowW, wc.length * 0.75f),
-                                theta = wallAngle,
-                                isDoor = false,
-                                yaw = yawAngle,
-                                pitch = pitchAngle,
-                                scale = scale,
-                                cx = centerX,
-                                cy = centerY,
-                                drawScope = this
-                            )
-                        }
-
-                        // Wall annotation label (concise on crowded full floor plans, full in closeup/small plans)
-                        if (activeWallTab > 0 || wallsToDraw.size <= 6 || wc.isExterior || wc.length >= 2.2f) {
-                            val textPt = projectPoint3D(
-                                Point3D((wc.x1 + wc.x2) / 2f, (wc.y1 + wc.y2) / 2f, wc.height + 0.35f),
-                                yawAngle, pitchAngle, scale, centerX, centerY
-                            )
-                            val labelStr = if (wallsToDraw.size > 6 && activeWallTab == 0) {
-                                "W${wc.index + 1}: ${wc.length}m"
-                            } else {
-                                "W${wc.index + 1}: ${wc.length}×${wc.height}m"
+                            // Render ALL door frames along this wall
+                            wc.doorTs.forEach { dt ->
+                                draw3DOpeningFrame(
+                                    startX = wc.x1 + dt * (wc.x2 - wc.x1),
+                                    startY = wc.y1 + dt * (wc.y2 - wc.y1),
+                                    baseZ = wc.baseZ,
+                                    height = min(doorH, wc.height - 0.1f).coerceAtLeast(0.4f),
+                                    width = min(doorW, wc.length * 0.8f),
+                                    theta = wallAngle,
+                                    isDoor = true,
+                                    yaw = yawAngle,
+                                    pitch = pitchAngle,
+                                    scale = scale,
+                                    cx = centerX,
+                                    cy = centerY,
+                                    drawScope = this
+                                )
                             }
-                            drawContext.canvas.nativeCanvas.drawText(
-                                labelStr,
-                                textPt.x,
-                                textPt.y,
-                                if (wc.isExterior) cyanTextPaint else whiteTextPaint
-                            )
-                        }
 
-                        if (activeWallTab > 0) {
-                            val rulerZ = -0.3f
-                            val drStart = projectPoint3D(Point3D(wc.x1, wc.y1, rulerZ), yawAngle, pitchAngle, scale, centerX, centerY)
-                            val drEnd = projectPoint3D(Point3D(wc.x2, wc.y2, rulerZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                            // Render ALL window frames along this wall
+                            wc.windowTs.forEach { wt ->
+                                draw3DOpeningFrame(
+                                    startX = wc.x1 + wt * (wc.x2 - wc.x1),
+                                    startY = wc.y1 + wt * (wc.y2 - wc.y1),
+                                    baseZ = wc.baseZ + sillHeight.coerceAtMost((wc.height - 0.5f).coerceAtLeast(0.1f)),
+                                    height = min(windowH, (wc.height - sillHeight).coerceAtLeast(0.3f)),
+                                    width = min(windowW, wc.length * 0.75f),
+                                    theta = wallAngle,
+                                    isDoor = false,
+                                    yaw = yawAngle,
+                                    pitch = pitchAngle,
+                                    scale = scale,
+                                    cx = centerX,
+                                    cy = centerY,
+                                    drawScope = this
+                                )
+                            }
 
-                            drawLine(color = Color(0xFF34D399), start = drStart, end = drEnd, strokeWidth = 2f)
-                            drawLine(color = Color(0xFF34D399), start = Offset(drStart.x, drStart.y - 10f), end = Offset(drStart.x, drStart.y + 10f), strokeWidth = 3f)
-                            drawLine(color = Color(0xFF34D399), start = Offset(drEnd.x, drEnd.y - 10f), end = Offset(drEnd.x, drEnd.y + 10f), strokeWidth = 3f)
+                            // Wall annotation label (concise on crowded / multi-storey plans)
+                            val showLabel = when {
+                                activeWallTab > 0 -> true
+                                visibleFloorCount > 1 && !wc.isExterior -> false
+                                wallsToDraw.size <= 6 -> true
+                                else -> wc.isExterior || wc.length >= 2.8f
+                            }
+                            if (showLabel) {
+                                val textPt = projectPoint3D(
+                                    Point3D((wc.x1 + wc.x2) / 2f, (wc.y1 + wc.y2) / 2f, wc.baseZ + wc.height + 0.30f),
+                                    yawAngle, pitchAngle, scale, centerX, centerY
+                                )
+                                val labelStr = if (wallsToDraw.size > 6 && activeWallTab == 0) {
+                                    "W${wc.index + 1}: ${wc.length}m"
+                                } else {
+                                    "W${wc.index + 1}: ${wc.length}×${wc.height}m"
+                                }
+                                drawContext.canvas.nativeCanvas.drawText(
+                                    labelStr,
+                                    textPt.x,
+                                    textPt.y,
+                                    if (wc.isExterior) cyanTextPaint else whiteTextPaint
+                                )
+                            }
 
-                            val midX = (drStart.x + drEnd.x) / 2
-                            val midY = (drStart.y + drEnd.y) / 2 + 25f
-                            drawContext.canvas.nativeCanvas.drawText("Dimension L: ${wc.length}m", midX, midY, cyanTextPaint)
+                            if (activeWallTab > 0) {
+                                val rulerZ = wc.baseZ - 0.3f
+                                val drStart = projectPoint3D(Point3D(wc.x1, wc.y1, rulerZ), yawAngle, pitchAngle, scale, centerX, centerY)
+                                val drEnd = projectPoint3D(Point3D(wc.x2, wc.y2, rulerZ), yawAngle, pitchAngle, scale, centerX, centerY)
+
+                                drawLine(color = Color(0xFF34D399), start = drStart, end = drEnd, strokeWidth = 2f)
+                                drawLine(color = Color(0xFF34D399), start = Offset(drStart.x, drStart.y - 10f), end = Offset(drStart.x, drStart.y + 10f), strokeWidth = 3f)
+                                drawLine(color = Color(0xFF34D399), start = Offset(drEnd.x, drEnd.y - 10f), end = Offset(drEnd.x, drEnd.y + 10f), strokeWidth = 3f)
+
+                                val midX = (drStart.x + drEnd.x) / 2
+                                val midY = (drStart.y + drEnd.y) / 2 + 25f
+                                drawContext.canvas.nativeCanvas.drawText("Dimension L: ${wc.length}m", midX, midY, cyanTextPaint)
+                            }
                         }
                     }
 
@@ -1157,7 +1325,8 @@ private fun DrawScope.drawArchitecturalWallPanel3D(
     pitch: Float,
     scale: Float,
     cx: Float,
-    cy: Float
+    cy: Float,
+    skipBondLines: Boolean = false
 ) {
     val halfT = wallThicknessM / 2f
     val cosTh = cos(wallAngle)
@@ -1209,20 +1378,22 @@ private fun DrawScope.drawArchitecturalWallPanel3D(
 
     fun drawBox3D(tA: Float, tB: Float, zA: Float, zB: Float) {
         if (tB - tA <= 0.005f || zB - zA <= 0.05f) return
+        val worldZA = wc.baseZ + zA
+        val worldZB = wc.baseZ + zB
         val ax = wc.x1 + tA * dx
         val ay = wc.y1 + tA * dy
         val bx = wc.x1 + tB * dx
         val by = wc.y1 + tB * dy
 
         val p = arrayOf(
-            Point3D(ax + halfT * sinTh, ay - halfT * cosTh, zA),
-            Point3D(bx + halfT * sinTh, by - halfT * cosTh, zA),
-            Point3D(bx - halfT * sinTh, by + halfT * cosTh, zA),
-            Point3D(ax - halfT * sinTh, ay + halfT * cosTh, zA),
-            Point3D(ax + halfT * sinTh, ay - halfT * cosTh, zB),
-            Point3D(bx + halfT * sinTh, by - halfT * cosTh, zB),
-            Point3D(bx - halfT * sinTh, by + halfT * cosTh, zB),
-            Point3D(ax - halfT * sinTh, ay + halfT * cosTh, zB)
+            Point3D(ax + halfT * sinTh, ay - halfT * cosTh, worldZA),
+            Point3D(bx + halfT * sinTh, by - halfT * cosTh, worldZA),
+            Point3D(bx - halfT * sinTh, by + halfT * cosTh, worldZA),
+            Point3D(ax - halfT * sinTh, ay + halfT * cosTh, worldZA),
+            Point3D(ax + halfT * sinTh, ay - halfT * cosTh, worldZB),
+            Point3D(bx + halfT * sinTh, by - halfT * cosTh, worldZB),
+            Point3D(bx - halfT * sinTh, by + halfT * cosTh, worldZB),
+            Point3D(ax - halfT * sinTh, ay + halfT * cosTh, worldZB)
         ).map { projectPoint3D(it, yaw, pitch, scale, cx, cy) }
 
         val front = Path().apply { moveTo(p[0].x, p[0].y); drawLineTo(p[1]); drawLineTo(p[5]); drawLineTo(p[4]); close() }
@@ -1237,27 +1408,27 @@ private fun DrawScope.drawArchitecturalWallPanel3D(
         drawPath(front, color = solidFill)
         drawPath(top, color = topFill)
 
-        // Subtle horizontal masonry block courses on wall face
-        var zCourse = zA + blockHeightM
-        while (zCourse < zB - 0.05f) {
-            val cStart = projectPoint3D(Point3D(ax + halfT * sinTh, ay - halfT * cosTh, zCourse), yaw, pitch, scale, cx, cy)
-            val cEnd = projectPoint3D(Point3D(bx + halfT * sinTh, by - halfT * cosTh, zCourse), yaw, pitch, scale, cx, cy)
-            drawLine(color = bondLineColor, start = cStart, end = cEnd, strokeWidth = 0.8f)
-            zCourse += blockHeightM
-        }
+        if (!skipBondLines) {
+            var zCourse = worldZA + blockHeightM
+            while (zCourse < worldZB - 0.05f) {
+                val cStart = projectPoint3D(Point3D(ax + halfT * sinTh, ay - halfT * cosTh, zCourse), yaw, pitch, scale, cx, cy)
+                val cEnd = projectPoint3D(Point3D(bx + halfT * sinTh, by - halfT * cosTh, zCourse), yaw, pitch, scale, cx, cy)
+                drawLine(color = bondLineColor, start = cStart, end = cEnd, strokeWidth = 0.8f)
+                zCourse += blockHeightM
+            }
 
-        // Vertical masonry course divisions scaled nicely
-        val segLenM = (tB - tA) * wc.length
-        val vertStep = max(blockLengthM * 2f, 0.9f)
-        var s = vertStep
-        while (s < segLenM - 0.15f) {
-            val tFrac = tA + (s / wc.length)
-            val vx = wc.x1 + tFrac * dx
-            val vy = wc.y1 + tFrac * dy
-            val vBot = projectPoint3D(Point3D(vx + halfT * sinTh, vy - halfT * cosTh, zA), yaw, pitch, scale, cx, cy)
-            val vTop = projectPoint3D(Point3D(vx + halfT * sinTh, vy - halfT * cosTh, zB), yaw, pitch, scale, cx, cy)
-            drawLine(color = bondLineColor, start = vBot, end = vTop, strokeWidth = 0.6f)
-            s += vertStep
+            val segLenM = (tB - tA) * wc.length
+            val vertStep = max(blockLengthM * 2f, 0.9f)
+            var s = vertStep
+            while (s < segLenM - 0.15f) {
+                val tFrac = tA + (s / wc.length)
+                val vx = wc.x1 + tFrac * dx
+                val vy = wc.y1 + tFrac * dy
+                val vBot = projectPoint3D(Point3D(vx + halfT * sinTh, vy - halfT * cosTh, worldZA), yaw, pitch, scale, cx, cy)
+                val vTop = projectPoint3D(Point3D(vx + halfT * sinTh, vy - halfT * cosTh, worldZB), yaw, pitch, scale, cx, cy)
+                drawLine(color = bondLineColor, start = vBot, end = vTop, strokeWidth = 0.6f)
+                s += vertStep
+            }
         }
 
         drawPath(front, color = edgeColor, style = Stroke(width = 1.2f))
@@ -1272,11 +1443,9 @@ private fun DrawScope.drawArchitecturalWallPanel3D(
         if (bayStart > cursorT + 0.005f) {
             drawBox3D(cursorT, bayStart, 0f, wc.height)
         }
-        // Sill apron below window
         if (bay.zBottom > 0.05f) {
             drawBox3D(bayStart, bayEnd, 0f, bay.zBottom)
         }
-        // Lintel masonry above door or window
         if (bay.zTop < wc.height - 0.05f) {
             drawBox3D(bayStart, bayEnd, bay.zTop, wc.height)
         }

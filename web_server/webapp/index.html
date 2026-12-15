@@ -1065,12 +1065,15 @@
       myRequests: [],
       pendingAdminRequests: [],
       welcomeShownThisSession: false,
+      activeEditorStorey: 0,
+      activeCadStoreyTab: -1,
       activeCadWallTab: 0,
       cadYaw: 35,
       cadPitch: 36,
       cadZoom: 1.0,
       cadSpin: true,
       cadRafId: 0,
+      cadRafPending: false,
       // AI State
       aiConversations: [],
       activeConvId: null,
@@ -1121,6 +1124,7 @@
         blockWidthMm: 225.0,
         blockHeightMm: 225.0,
         blockLengthMm: 450.0,
+        storeyCount: 1,
         wallHeightM: 3.0,
         wallLengthM: 15.0,
         wallCount: 1,
@@ -1319,6 +1323,21 @@
     }
 
     /* Engineering Formulas (Exact parity with BlockProject.kt & BlockViewModel.kt) */
+    function formatStoreyName(floorIndex) {
+      const f = Math.max(0, Math.round(Number(floorIndex) || 0));
+      if (f === 0) return "Ground Floor";
+      if (f === 1) return "1st Floor";
+      if (f === 2) return "2nd Floor";
+      if (f === 3) return "3rd Floor";
+      return `${f}th Floor`;
+    }
+
+    function formatStoreyShort(floorIndex) {
+      const f = Math.max(0, Math.round(Number(floorIndex) || 0));
+      const code = "St" + String(f + 1).padStart(2, "0");
+      return `${code} ${formatStoreyName(f)}`;
+    }
+
     function getParsedWalls(p) {
       const intended = Math.max(1, parseInt(p.wallCount, 10) || 1);
       const defDW = Number(p.doorWidthM) > 0 ? Number(p.doorWidthM) : 0.9;
@@ -1329,6 +1348,7 @@
       if (p.wallDimensionsText && p.wallDimensionsText.trim()) {
         const segs = p.wallDimensionsText.split("|");
         for (let i = 0; i < segs.length; i++) {
+          if (!segs[i].trim()) continue;
           const parts = segs[i].split(",");
           const len = parseFloat(parts[0]);
           const h = parseFloat(parts[1]);
@@ -1338,6 +1358,8 @@
           const dh = parseFloat(parts[5]);
           const ww = parseFloat(parts[6]);
           const wh = parseFloat(parts[7]);
+          const flRaw = parts[8] !== undefined && parts[8] !== "" ? parseInt(parts[8], 10) : 0;
+          const floorIndex = Number.isFinite(flRaw) ? Math.max(0, Math.min(19, flRaw)) : 0;
           list.push({
             length: Number.isFinite(len) && len >= 0 ? len : (p.wallLengthM || 15),
             height: Number.isFinite(h) && h >= 0 ? h : (p.wallHeightM || 3),
@@ -1346,7 +1368,8 @@
             doorWidthM: Number.isFinite(dw) && dw >= 0 ? dw : defDW,
             doorHeightM: Number.isFinite(dh) && dh >= 0 ? dh : defDH,
             windowWidthM: Number.isFinite(ww) && ww >= 0 ? ww : defWW,
-            windowHeightM: Number.isFinite(wh) && wh >= 0 ? wh : defWH
+            windowHeightM: Number.isFinite(wh) && wh >= 0 ? wh : defWH,
+            floorIndex
           });
         }
       }
@@ -1360,16 +1383,132 @@
           doorWidthM: isFirst ? defDW : 0.9,
           doorHeightM: isFirst ? defDH : 2.1,
           windowWidthM: isFirst ? defWW : 1.2,
-          windowHeightM: isFirst ? defWH : 1.2
+          windowHeightM: isFirst ? defWH : 1.2,
+          floorIndex: 0
         });
       }
       return list.slice(0, intended);
     }
 
+    function getEffectiveStoreyCount(p, preParsedWalls = null) {
+      const walls = preParsedWalls || getParsedWalls(p);
+      const maxWallFloor = walls.reduce((mx, w) => Math.max(mx, (w.floorIndex || 0) + 1), 1);
+      return Math.max(1, Math.min(20, Math.max(parseInt(p.storeyCount, 10) || 1, maxWallFloor)));
+    }
+
     function serializeWalls(walls) {
       return walls.map((w) =>
-        `${w.length},${w.height},${w.doorCount},${w.windowCount},${w.doorWidthM},${w.doorHeightM},${w.windowWidthM},${w.windowHeightM}`
+        `${w.length},${w.height},${w.doorCount},${w.windowCount},${w.doorWidthM},${w.doorHeightM},${w.windowWidthM},${w.windowHeightM},${Math.max(0, Math.min(19, parseInt(w.floorIndex, 10) || 0))}`
       ).join("|");
+    }
+
+    function withStoreyCountUpdated(p, newStoreyCount) {
+      const targetStoreys = Math.max(1, Math.min(20, parseInt(newStoreyCount, 10) || 1));
+      const allWalls = getParsedWalls(p);
+      const kept = allWalls.filter((w) => w.floorIndex >= 0 && w.floorIndex < targetStoreys);
+      for (let f = 0; f < targetStoreys; f++) {
+        if (!kept.some((w) => w.floorIndex === f)) {
+          kept.push({
+            length: (f === 0 && p.wallLengthM > 0) ? p.wallLengthM : 15,
+            height: (p.wallHeightM > 0) ? p.wallHeightM : 3,
+            doorCount: (f === 0 && kept.length === 0) ? (p.doorCount || 0) : 0,
+            windowCount: (f === 0 && kept.length === 0) ? (p.windowCount || 0) : 0,
+            doorWidthM: 0.9,
+            doorHeightM: 2.1,
+            windowWidthM: 1.2,
+            windowHeightM: 1.2,
+            floorIndex: f
+          });
+        }
+      }
+      kept.sort((a, b) => a.floorIndex - b.floorIndex);
+      let nextLayoutJson = "";
+      try {
+        const layouts = p.wallLayoutJson ? JSON.parse(p.wallLayoutJson) : [];
+        if (Array.isArray(layouts) && layouts.length > 0) {
+          const filteredLayouts = layouts.filter((seg) => {
+            const fl = Math.max(0, Math.min(19, parseInt(seg?.fl, 10) || 0));
+            return fl < targetStoreys;
+          });
+          if (filteredLayouts.length === kept.length) nextLayoutJson = JSON.stringify(filteredLayouts);
+        }
+      } catch (_) {}
+      return {
+        ...p,
+        storeyCount: targetStoreys,
+        wallCount: kept.length,
+        wallDimensionsText: serializeWalls(kept),
+        wallLayoutJson: nextLayoutJson,
+        doorCount: kept.reduce((acc, w) => acc + (parseInt(w.doorCount, 10) || 0), 0),
+        windowCount: kept.reduce((acc, w) => acc + (parseInt(w.windowCount, 10) || 0), 0)
+      };
+    }
+
+    function withWallCountForStorey(p, floorIdx, newFloorWallCount) {
+      const targetFloor = Math.max(0, Math.min(19, parseInt(floorIdx, 10) || 0));
+      const targetCount = Math.max(1, Math.min(60, parseInt(newFloorWallCount, 10) || 1));
+      const allWalls = getParsedWalls(p);
+      const others = allWalls.filter((w) => w.floorIndex !== targetFloor);
+      const floorWalls = allWalls.filter((w) => w.floorIndex === targetFloor);
+      const tplL = floorWalls[0]?.length > 0 ? floorWalls[0].length : (p.wallLengthM || 15);
+      const tplH = floorWalls[0]?.height > 0 ? floorWalls[0].height : (p.wallHeightM || 3);
+      while (floorWalls.length < targetCount) {
+        floorWalls.push({
+          length: tplL,
+          height: tplH,
+          doorCount: 0,
+          windowCount: 0,
+          doorWidthM: 0.9,
+          doorHeightM: 2.1,
+          windowWidthM: 1.2,
+          windowHeightM: 1.2,
+          floorIndex: targetFloor
+        });
+      }
+      const nextFloor = floorWalls.slice(0, targetCount);
+      const merged = [...others, ...nextFloor].sort((a, b) => a.floorIndex - b.floorIndex);
+      return {
+        ...p,
+        storeyCount: Math.max(parseInt(p.storeyCount, 10) || 1, targetFloor + 1),
+        wallCount: merged.length,
+        wallDimensionsText: serializeWalls(merged),
+        wallLayoutJson: "",
+        doorCount: merged.reduce((acc, w) => acc + (parseInt(w.doorCount, 10) || 0), 0),
+        windowCount: merged.reduce((acc, w) => acc + (parseInt(w.windowCount, 10) || 0), 0)
+      };
+    }
+
+    function withStoreyCopiedFrom(p, sourceFloorIdx, targetFloorIdx) {
+      if (sourceFloorIdx === targetFloorIdx) return p;
+      const allWalls = getParsedWalls(p);
+      const sourceWalls = allWalls.filter((w) => w.floorIndex === sourceFloorIdx);
+      if (!sourceWalls.length) return p;
+      const others = allWalls.filter((w) => w.floorIndex !== targetFloorIdx);
+      const copiedWalls = sourceWalls.map((w) => ({ ...w, floorIndex: targetFloorIdx }));
+      const merged = [...others, ...copiedWalls].sort((a, b) => a.floorIndex - b.floorIndex);
+      let nextLayoutJson = "";
+      try {
+        const layouts = p.wallLayoutJson ? JSON.parse(p.wallLayoutJson) : [];
+        if (Array.isArray(layouts) && layouts.length === allWalls.length && layouts.length > 0) {
+          const paired = allWalls.map((w, idx) => ({ w, seg: layouts[idx] }));
+          const keepPairs = paired.filter((x) => x.w.floorIndex !== targetFloorIdx);
+          const copyPairs = paired.filter((x) => x.w.floorIndex === sourceFloorIdx).map((x) => ({
+            w: { ...x.w, floorIndex: targetFloorIdx },
+            seg: { ...x.seg, fl: targetFloorIdx }
+          }));
+          const combined = [...keepPairs, ...copyPairs].sort((a, b) => a.w.floorIndex - b.w.floorIndex).map((x) => x.seg);
+          nextLayoutJson = JSON.stringify(combined);
+        }
+      } catch (_) {}
+      return {
+        ...p,
+        storeyCount: Math.max(parseInt(p.storeyCount, 10) || 1, targetFloorIdx + 1),
+        wallCount: merged.length,
+        wallDimensionsText: serializeWalls(merged),
+        wallLayoutJson: nextLayoutJson,
+        doorCount: merged.reduce((acc, w) => acc + (parseInt(w.doorCount, 10) || 0), 0),
+        windowCount: merged.reduce((acc, w) => acc + (parseInt(w.windowCount, 10) || 0), 0)
+      };
     }
 
     function updateWallAt(p, index, patch) {
@@ -1394,6 +1533,55 @@
 
     function calculateMetrics(p) {
       const walls = getParsedWalls(p);
+      const effStoreys = getEffectiveStoreyCount(p, walls);
+      const mortarJointMm = 12.5;
+      const effLenMm = Number(p.blockLengthMm) > 0 ? Number(p.blockLengthMm) : 450;
+      const effHtMm = Number(p.blockHeightMm) > 0 ? Number(p.blockHeightMm) : 225;
+      const effWidthMm = Number(p.blockWidthMm) > 0 ? Number(p.blockWidthMm) : 225;
+      const bLen = effLenMm + mortarJointMm;
+      const bHt = effHtMm + mortarJointMm;
+      const blockArea = (bLen / 1000.0) * (bHt / 1000.0);
+      const wastePct = Math.max(0, Number(p.wastageFactorPercent) || 0);
+      const wasteMult = 1 + wastePct / 100.0;
+
+      const storeyBreakdown = [];
+      for (let f = 0; f < effStoreys; f++) {
+        const fw = walls.filter((w) => w.floorIndex === f);
+        let fGross = 0, fOpen = 0, fLen = 0, fDoors = 0, fWins = 0;
+        fw.forEach((w) => {
+          const h = Math.max(0, Number(w.height) || 0);
+          const l = Math.max(0, Number(w.length) || 0);
+          fGross += l * h;
+          fLen += l;
+          const dc = Math.max(0, w.doorCount || 0);
+          const wc = Math.max(0, w.windowCount || 0);
+          fDoors += dc;
+          fWins += wc;
+          const dw = Number(w.doorWidthM) > 0 ? Number(w.doorWidthM) : 0.9;
+          const dh = Number(w.doorHeightM) > 0 ? Number(w.doorHeightM) : 2.1;
+          const ww = Number(w.windowWidthM) > 0 ? Number(w.windowWidthM) : 1.2;
+          const wh = Number(w.windowHeightM) > 0 ? Number(w.windowHeightM) : 1.2;
+          fOpen += dc * dw * dh + wc * ww * wh;
+        });
+        const fNet = Math.max(0, fGross - fOpen);
+        const fRaw = blockArea > 0 ? fNet / blockArea : 0;
+        const fBlocks = fRaw <= 0 ? 0 : Math.max(0, Math.ceil(fRaw * wasteMult - 1e-9));
+        const fAvgH = fw.length ? (fw.reduce((a, w) => a + Math.max(0, Number(w.height) || 0), 0) / fw.length) : (Number(p.wallHeightM) || 3);
+        storeyBreakdown.push({
+          floorIndex: f,
+          floorName: formatStoreyName(f),
+          wallCount: fw.length,
+          totalLengthM: fLen,
+          avgHeightM: fAvgH,
+          doorCount: fDoors,
+          windowCount: fWins,
+          grossAreaM2: fGross,
+          openingsAreaM2: fOpen,
+          netAreaM2: fNet,
+          standaloneBlockCount: fBlocks
+        });
+      }
+
       let gross = 0;
       let openings = 0;
       walls.forEach((w) => {
@@ -1409,16 +1597,8 @@
         openings += dc * dw * dh + wc * ww * wh;
       });
       const net = Math.max(0, gross - openings);
-      const mortarJointMm = 12.5;
-      const effLenMm = Number(p.blockLengthMm) > 0 ? Number(p.blockLengthMm) : 450;
-      const effHtMm = Number(p.blockHeightMm) > 0 ? Number(p.blockHeightMm) : 225;
-      const effWidthMm = Number(p.blockWidthMm) > 0 ? Number(p.blockWidthMm) : 225;
-      const bLen = effLenMm + mortarJointMm;
-      const bHt = effHtMm + mortarJointMm;
-      const blockArea = (bLen / 1000.0) * (bHt / 1000.0);
       const rawBlocks = blockArea > 0 ? net / blockArea : 0;
-      const wastePct = Math.max(0, Number(p.wastageFactorPercent) || 0);
-      const finalBlocks = rawBlocks <= 0 ? 0 : Math.max(0, Math.ceil(rawBlocks * (1 + wastePct / 100.0) - 1e-9));
+      const finalBlocks = rawBlocks <= 0 ? 0 : Math.max(0, Math.ceil(rawBlocks * wasteMult - 1e-9));
       const bLenM = effLenMm / 1000.0;
       const bHtM = effHtMm / 1000.0;
       const bWidM = effWidthMm / 1000.0;
@@ -1437,6 +1617,8 @@
       const blockCost = finalBlocks * (Number(p.pricePerBlockNaira) || 0);
       const totalBoqCost = blockCost + (Number(p.transportationCostNaira) || 0);
       return {
+        storeyCount: effStoreys,
+        storeyBreakdown,
         grossWallAreaM2: gross,
         openingsAreaM2: openings,
         netWallAreaM2: net,
@@ -1916,7 +2098,7 @@
                 <div style="font-size:10.5px;color:var(--text-dim);margin-top:2px;">${dt} &bull; ${m.finalBlockCount} blocks &bull; ${formatCurrency(m.totalBoqCost)}</div>
                 <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
                   <span class="badge pro" style="font-size:10px;">${Math.round(p.blockWidthInches || 9)}&quot; Blocks</span>
-                  <span style="font-size:11px;color:var(--text-muted);">&bull; ${p.wallCount || 1} Wall(s)</span>
+                  <span style="font-size:11px;color:var(--text-muted);">&bull; ${m.storeyCount > 1 ? `${m.storeyCount} Storeys &bull; ` : ""}${p.wallCount || 1} Wall(s)</span>
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:4px;">
@@ -1932,6 +2114,8 @@
 
     window.startNewProjectInCalc = function () {
       state.activeProject = createDefaultProject(state.user?.uid || "");
+      state.activeEditorStorey = 0;
+      state.activeCadStoreyTab = -1;
       state.activeCadWallTab = 0;
       switchTab(1);
     };
@@ -1940,6 +2124,8 @@
       const found = state.projects.find((p) => Number(p.id) === Number(id));
       if (!found) return;
       state.activeProject = JSON.parse(JSON.stringify(found));
+      state.activeEditorStorey = 0;
+      state.activeCadStoreyTab = -1;
       state.activeCadWallTab = 0;
       switchTab(1);
     };
@@ -2002,27 +2188,27 @@
           </div>
         </div>
 
-        <div class="section-kicker">Wall Layout &amp; Openings</div>
+        <div class="section-kicker">Storeys, Wall Layout &amp; Openings</div>
         <div class="card">
-          <div class="grid-2">
-            <div class="field"><label for="calcWallCountIn">No. of Walls</label><input id="calcWallCountIn" class="input" type="number" inputmode="numeric" min="1" max="60" value="${p.wallCount}" oninput="onWallCountChanged(this.value)" onblur="onWallCountBlur(this)" /></div>
-            <div class="field"><label>Wastage Buffer (%)</label><input class="input" type="number" min="0" max="35" value="${p.wastageFactorPercent}" oninput="onWastageChanged(this.value)" /></div>
-          </div>
+          ${renderStoreyControlsHtml(p, walls)}
           <div id="wallsListContainer">
-            ${renderWallCardsHtml(walls)}
+            ${renderWallCardsHtml(walls, state.activeEditorStorey, m.storeyCount)}
           </div>
         </div>
 
         <!-- CAD 3D Wall Visualizer -->
         <div class="cad-box">
           <div class="row-between" style="margin-bottom:8px;">
-            <strong style="font-size:13px;">3D CAD Wall View ${aiLayouts.length ? "(Exact Floor Plan)" : ""}</strong>
+            <strong id="calcCadTitle" style="font-size:13px;">${m.storeyCount > 1 ? `3D Multi-Storey View (${m.storeyCount} Storeys)` : (aiLayouts.length ? "3D CAD Plan View (Exact Floor Plan)" : "3D CAD Wall View")}</strong>
             <div style="display:flex;gap:5px;">
               <button type="button" class="cad-pill" onclick="setCalcCadPreset('iso')">Iso</button>
               <button type="button" class="cad-pill" onclick="setCalcCadPreset('top')">Top</button>
               <button type="button" class="cad-pill" onclick="setCalcCadPreset('front')">Front</button>
               <button type="button" id="calcCadSpinBtn" class="cad-pill ${state.cadSpin ? "active" : ""}" onclick="toggleCalcCadSpin()">${state.cadSpin ? "Spin" : "Paused"}</button>
             </div>
+          </div>
+          <div id="calcCadStoreyTabsWrap">
+            ${renderCalcStoreyTabsHtml(m.storeyCount)}
           </div>
           <div id="calcCadWallTabsWrap">
             ${renderCalcWallTabsHtml(walls, aiLayouts)}
@@ -2036,21 +2222,25 @@
             </div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:11px;color:#CBD5E1;">
-            <span><strong style="color:#38BDF8;">&#9632;</strong> Blocks</span>
+            <span><strong style="color:#38BDF8;">&#9632;</strong> Blocks/Walls</span>
             <span><strong style="color:#FBBF24;">&#9632;</strong> Doors/Windows</span>
             <span><strong style="color:#10B981;">&#9632;</strong> Columns</span>
+            ${m.storeyCount > 1 ? `<span><strong style="color:#64748B;">&#9632;</strong> Slabs</span>` : ""}
           </div>
         </div>
 
         <!-- Result Summary Strip -->
         <div class="card-soft" style="margin-bottom:10px;">
-          <div style="font-size:11px;font-weight:800;color:var(--primary);letter-spacing:0.05em;">TOTAL ESTIMATED BLOCKS REQUIRED</div>
+          <div id="calcResultHeader" style="font-size:11px;font-weight:800;color:var(--primary);letter-spacing:0.05em;">TOTAL ESTIMATED BLOCKS REQUIRED${m.storeyCount > 1 ? ` (${m.storeyCount} STOREYS)` : ""}</div>
           <div class="row-between" style="margin-top:4px;">
             <div id="calcTotalBlocksVal" style="font-size:28px;font-weight:900;">${m.finalBlockCount} pcs</div>
             <div style="text-align:right;font-size:12px;color:var(--text-muted);">
               Net Area:<br>
               <strong id="calcNetAreaVal" style="color:var(--text);font-size:14px;">${formatNum(m.netWallAreaM2)} m&sup2;</strong>
             </div>
+          </div>
+          <div id="calcStoreyBreakdownStrip">
+            ${renderCalcResultStoreyBreakdownHtml(m)}
           </div>
         </div>
 
@@ -2098,34 +2288,107 @@
       startCalcCadLoop();
     }
 
-    function renderWallCardsHtml(walls) {
-      return walls.map((w, idx) => `
+    function renderStoreyControlsHtml(p, walls) {
+      const effStoreyCount = getEffectiveStoreyCount(p, walls);
+      const safeFloor = Math.max(0, Math.min(effStoreyCount - 1, state.activeEditorStorey || 0));
+      state.activeEditorStorey = safeFloor;
+      const floorWallCount = walls.filter((w) => w.floorIndex === safeFloor).length || 1;
+      const chips = [];
+      if (effStoreyCount > 1) {
+        for (let f = 0; f < effStoreyCount; f++) {
+          const fc = walls.filter((w) => w.floorIndex === f).length;
+          chips.push(`<button type="button" class="cad-pill ${safeFloor === f ? "active" : ""}" style="padding:6px 10px;white-space:nowrap;" onclick="selectEditorStorey(${f})">${escapeHtml(formatStoreyShort(f))} (${fc}w)</button>`);
+        }
+      }
+      return `
+        <div class="grid-3" style="margin-bottom:8px;">
+          <div class="field" style="margin:0;"><label for="calcStoreyCountIn">Storeys</label><input id="calcStoreyCountIn" class="input" type="number" inputmode="numeric" min="1" max="20" value="${effStoreyCount}" oninput="onStoreyCountChanged(this.value)" onblur="onStoreyCountBlur(this)" /></div>
+          <div class="field" style="margin:0;"><label for="calcWallCountIn">Walls (Floor)</label><input id="calcWallCountIn" class="input" type="number" inputmode="numeric" min="1" max="60" value="${floorWallCount}" oninput="onWallCountChanged(this.value)" onblur="onWallCountBlur(this)" /></div>
+          <div class="field" style="margin:0;"><label>Wastage (%)</label><input class="input" type="number" min="0" max="35" value="${p.wastageFactorPercent}" oninput="onWastageChanged(this.value)" /></div>
+        </div>
+        <div id="calcStoreyChipsWrap">
+          ${effStoreyCount > 1 ? `
+            <div class="cad-tabs" style="margin-bottom:8px;">
+              ${chips.join("")}
+            </div>
+          ` : ""}
+          ${safeFloor > 0 ? `
+            <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+              <button type="button" class="cad-pill" style="color:var(--primary);border-color:var(--primary);padding:6px 10px;" onclick="copyFloorBelowToActive()">Copy ${escapeHtml(formatStoreyName(safeFloor - 1))} Walls</button>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function renderWallCardsHtml(walls, editorStorey = 0, effStoreys = 1) {
+      const safeFloor = Math.max(0, Math.min((effStoreys || 1) - 1, editorStorey || 0));
+      const floorEntries = [];
+      walls.forEach((w, globalIdx) => {
+        if ((w.floorIndex || 0) === safeFloor) floorEntries.push({ w, globalIdx });
+      });
+      const floorHeader = effStoreys > 1
+        ? `<div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(formatStoreyName(safeFloor))} &bull; ${floorEntries.length} wall(s) (${walls.length} total across ${effStoreys} storeys)</div>`
+        : "";
+      return floorHeader + floorEntries.map(({ w, globalIdx }, localIdx) => `
         <div style="padding-top:10px;margin-top:8px;border-top:1px solid var(--border);">
-          <div style="font-size:11.5px;font-weight:800;color:var(--primary);margin-bottom:6px;">Wall ${idx + 1}</div>
+          <div style="font-size:11.5px;font-weight:800;color:var(--primary);margin-bottom:6px;">${effStoreys > 1 ? `${escapeHtml(formatStoreyShort(safeFloor))} &bull; ` : ""}Wall ${localIdx + 1}</div>
           <div class="grid-2" style="margin-bottom:6px;">
-            <div class="field" style="margin:0;"><label>Length (m)</label><input class="input" type="number" step="0.1" value="${w.length || ""}" placeholder="15.0" oninput="onSingleWallChanged(${idx}, 'length', this.value)" /></div>
-            <div class="field" style="margin:0;"><label>Height (m)</label><input class="input" type="number" step="0.1" value="${w.height || ""}" placeholder="3.0" oninput="onSingleWallChanged(${idx}, 'height', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Length (m)</label><input class="input" type="number" step="0.1" value="${w.length || ""}" placeholder="15.0" oninput="onSingleWallChanged(${globalIdx}, 'length', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Height (m)</label><input class="input" type="number" step="0.1" value="${w.height || ""}" placeholder="3.0" oninput="onSingleWallChanged(${globalIdx}, 'height', this.value)" /></div>
           </div>
           <div class="grid-3" style="margin-bottom:6px;">
-            <div class="field" style="margin:0;"><label>Doors</label><input class="input" type="number" min="0" value="${w.doorCount}" oninput="onSingleWallChanged(${idx}, 'doorCount', this.value)" /></div>
-            <div class="field" style="margin:0;"><label>Door W (m)</label><input class="input" type="number" step="0.05" value="${w.doorWidthM || ""}" placeholder="0.9" oninput="onSingleWallChanged(${idx}, 'doorWidthM', this.value)" /></div>
-            <div class="field" style="margin:0;"><label>Door H (m)</label><input class="input" type="number" step="0.05" value="${w.doorHeightM || ""}" placeholder="2.1" oninput="onSingleWallChanged(${idx}, 'doorHeightM', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Doors</label><input class="input" type="number" min="0" value="${w.doorCount}" oninput="onSingleWallChanged(${globalIdx}, 'doorCount', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Door W (m)</label><input class="input" type="number" step="0.05" value="${w.doorWidthM || ""}" placeholder="0.9" oninput="onSingleWallChanged(${globalIdx}, 'doorWidthM', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Door H (m)</label><input class="input" type="number" step="0.05" value="${w.doorHeightM || ""}" placeholder="2.1" oninput="onSingleWallChanged(${globalIdx}, 'doorHeightM', this.value)" /></div>
           </div>
           <div class="grid-3">
-            <div class="field" style="margin:0;"><label>Windows</label><input class="input" type="number" min="0" value="${w.windowCount}" oninput="onSingleWallChanged(${idx}, 'windowCount', this.value)" /></div>
-            <div class="field" style="margin:0;"><label>Win W (m)</label><input class="input" type="number" step="0.05" value="${w.windowWidthM || ""}" placeholder="1.2" oninput="onSingleWallChanged(${idx}, 'windowWidthM', this.value)" /></div>
-            <div class="field" style="margin:0;"><label>Win H (m)</label><input class="input" type="number" step="0.05" value="${w.windowHeightM || ""}" placeholder="1.2" oninput="onSingleWallChanged(${idx}, 'windowHeightM', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Windows</label><input class="input" type="number" min="0" value="${w.windowCount}" oninput="onSingleWallChanged(${globalIdx}, 'windowCount', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Win W (m)</label><input class="input" type="number" step="0.05" value="${w.windowWidthM || ""}" placeholder="1.2" oninput="onSingleWallChanged(${globalIdx}, 'windowWidthM', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Win H (m)</label><input class="input" type="number" step="0.05" value="${w.windowHeightM || ""}" placeholder="1.2" oninput="onSingleWallChanged(${globalIdx}, 'windowHeightM', this.value)" /></div>
           </div>
         </div>
       `).join("");
     }
 
+    function renderCalcStoreyTabsHtml(effStoreys) {
+      if (!effStoreys || effStoreys <= 1) return "";
+      const buttons = [`<button type="button" class="cad-pill ${state.activeCadStoreyTab === -1 ? "active" : ""}" onclick="setCalcCadStoreyTab(-1)">All Storeys (${effStoreys})</button>`];
+      for (let f = 0; f < effStoreys; f++) {
+        buttons.push(`<button type="button" class="cad-pill ${state.activeCadStoreyTab === f ? "active" : ""}" onclick="setCalcCadStoreyTab(${f})">${escapeHtml(formatStoreyShort(f))}</button>`);
+      }
+      return `<div class="cad-tabs" style="margin-bottom:6px;">${buttons.join("")}</div>`;
+    }
+
     function renderCalcWallTabsHtml(walls, aiLayouts) {
-      if (walls.length <= 1 && !aiLayouts.length) return "";
+      const visible = [];
+      walls.forEach((w, globalIdx) => {
+        if (state.activeCadStoreyTab < 0 || (w.floorIndex || 0) === state.activeCadStoreyTab) {
+          visible.push({ w, globalIdx });
+        }
+      });
+      if (visible.length <= 1 && !aiLayouts.length) return "";
+      const allLabel = state.activeCadStoreyTab >= 0
+        ? `${escapeHtml(formatStoreyName(state.activeCadStoreyTab))} (${visible.length})`
+        : (aiLayouts.length ? `Full 3D Plan (${visible.length})` : "All Walls (3D)");
       return `
         <div class="cad-tabs">
-          <button type="button" class="cad-pill ${state.activeCadWallTab === 0 ? "active" : ""}" onclick="setCalcWallTab(0)">All Walls (3D)</button>
-          ${walls.map((_, i) => `<button type="button" class="cad-pill ${state.activeCadWallTab === i + 1 ? "active" : ""}" onclick="setCalcWallTab(${i + 1})">Wall ${i + 1}</button>`).join("")}
+          <button type="button" class="cad-pill ${state.activeCadWallTab === 0 ? "active" : ""}" onclick="setCalcWallTab(0)">${allLabel}</button>
+          ${visible.map(({ globalIdx }, localIdx) => `<button type="button" class="cad-pill ${state.activeCadWallTab === globalIdx + 1 ? "active" : ""}" onclick="setCalcWallTab(${globalIdx + 1})">W${localIdx + 1}</button>`).join("")}
+        </div>
+      `;
+    }
+
+    function renderCalcResultStoreyBreakdownHtml(m) {
+      if (!m.storeyBreakdown || m.storeyBreakdown.length <= 1) return "";
+      return `
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:grid;gap:4px;">
+          ${m.storeyBreakdown.map((sb) => `
+            <div class="row-between" style="font-size:11.5px;">
+              <span style="color:var(--text-muted);">${escapeHtml(sb.floorName)} (${sb.wallCount}w &bull; ${formatNum(sb.netAreaM2)} m&sup2;)</span>
+              <strong>${sb.standaloneBlockCount} pcs</strong>
+            </div>
+          `).join("")}
         </div>
       `;
     }
@@ -2143,8 +2406,12 @@
       const sbLen = document.getElementById("sbLen"); if (sbLen) sbLen.textContent = `${Math.round(p.blockLengthMm)}mm`;
       const sbWid = document.getElementById("sbWid"); if (sbWid) sbWid.textContent = `${Math.round(p.blockWidthMm)}mm (${(Number(p.blockWidthInches)||0).toFixed(1)}")`;
       const sbHt = document.getElementById("sbHt"); if (sbHt) sbHt.textContent = `${Math.round(p.blockHeightMm)}mm`;
+      const resHdr = document.getElementById("calcResultHeader");
+      if (resHdr) resHdr.textContent = `TOTAL ESTIMATED BLOCKS REQUIRED${m.storeyCount > 1 ? ` (${m.storeyCount} STOREYS)` : ""}`;
       const totEl = document.getElementById("calcTotalBlocksVal"); if (totEl) totEl.textContent = `${m.finalBlockCount} pcs`;
       const netEl = document.getElementById("calcNetAreaVal"); if (netEl) netEl.textContent = `${formatNum(m.netWallAreaM2)} m²`;
+      const sbWrap = document.getElementById("calcStoreyBreakdownStrip");
+      if (sbWrap) sbWrap.innerHTML = renderCalcResultStoreyBreakdownHtml(m);
       const cFmt = formatMixPart(m.mixCementParts);
       const sFmt = formatMixPart(m.mixSandParts);
       const pFmt = formatMixPart(m.mixCementParts + m.mixSandParts);
@@ -2180,6 +2447,8 @@
     };
     window.resetCalcDraft = function () {
       state.activeProject = createDefaultProject(state.user?.uid || "");
+      state.activeEditorStorey = 0;
+      state.activeCadStoreyTab = -1;
       state.activeCadWallTab = 0;
       renderActiveTab();
       showToast("New Estimation Draft Created");
@@ -2200,36 +2469,76 @@
       state.activeProject = { ...state.activeProject, ...patch };
       refreshCalcLiveOutputs();
     };
+    window.selectEditorStorey = function (floorIdx) {
+      const eff = getEffectiveStoreyCount(state.activeProject);
+      state.activeEditorStorey = Math.max(0, Math.min(eff - 1, floorIdx));
+      if (eff > 1) state.activeCadStoreyTab = state.activeEditorStorey;
+      state.activeCadWallTab = 0;
+      renderActiveTab();
+    };
+    window.copyFloorBelowToActive = function () {
+      const f = Math.max(1, state.activeEditorStorey || 0);
+      state.activeProject = withStoreyCopiedFrom(state.activeProject, f - 1, f);
+      state.activeCadWallTab = 0;
+      renderActiveTab();
+      showToast(`Copied ${formatStoreyName(f - 1)} layout into ${formatStoreyName(f)}`);
+    };
+    window.onStoreyCountChanged = function (val) {
+      const trimmed = String(val || "").trim();
+      if (trimmed === "") return;
+      const parsed = parseInt(trimmed, 10);
+      if (!Number.isFinite(parsed) || parsed < 1) return;
+      const cnt = Math.min(20, parsed);
+      state.activeProject = withStoreyCountUpdated(state.activeProject, cnt);
+      if (state.activeEditorStorey >= cnt) state.activeEditorStorey = cnt - 1;
+      if (state.activeCadStoreyTab >= cnt) state.activeCadStoreyTab = -1;
+      if (cnt <= 1) state.activeCadStoreyTab = -1;
+      state.activeCadWallTab = 0;
+      renderActiveTab();
+      const scIn = document.getElementById("calcStoreyCountIn");
+      if (scIn) { scIn.focus(); scIn.value = String(cnt); }
+    };
+    window.onStoreyCountBlur = function (el) {
+      const parsed = parseInt(String(el.value || "").trim(), 10);
+      const cnt = Number.isFinite(parsed) ? Math.max(1, Math.min(20, parsed)) : 1;
+      el.value = String(cnt);
+      const curEff = getEffectiveStoreyCount(state.activeProject);
+      if (curEff !== cnt) {
+        state.activeProject = withStoreyCountUpdated(state.activeProject, cnt);
+        if (state.activeEditorStorey >= cnt) state.activeEditorStorey = cnt - 1;
+        if (state.activeCadStoreyTab >= cnt) state.activeCadStoreyTab = -1;
+        state.activeCadWallTab = 0;
+        renderActiveTab();
+      }
+    };
     window.onWallCountChanged = function (val) {
       const trimmed = String(val || "").trim();
-      if (trimmed === "") return; // Let user erase digits freely without snapping back to 1
+      if (trimmed === "") return;
       const parsed = parseInt(trimmed, 10);
       if (!Number.isFinite(parsed) || parsed < 1) return;
       const cnt = Math.min(60, parsed);
-      const nextProj = { ...state.activeProject, wallCount: cnt, wallLayoutJson: "" };
-      const scaledWalls = getParsedWalls(nextProj);
-      state.activeProject = { ...nextProj, wallDimensionsText: serializeWalls(scaledWalls) };
-      if (state.activeCadWallTab > cnt) state.activeCadWallTab = 0;
+      const safeFloor = Math.max(0, state.activeEditorStorey || 0);
+      state.activeProject = withWallCountForStorey(state.activeProject, safeFloor, cnt);
+      const walls = getParsedWalls(state.activeProject);
+      const eff = getEffectiveStoreyCount(state.activeProject, walls);
+      if (state.activeCadWallTab > walls.length) state.activeCadWallTab = 0;
       const container = document.getElementById("wallsListContainer");
-      if (container) container.innerHTML = renderWallCardsHtml(scaledWalls);
+      if (container) container.innerHTML = renderWallCardsHtml(walls, safeFloor, eff);
+      const storeyTabs = document.getElementById("calcCadStoreyTabsWrap");
+      if (storeyTabs) storeyTabs.innerHTML = renderCalcStoreyTabsHtml(eff);
       const tabsWrap = document.getElementById("calcCadWallTabsWrap");
-      if (tabsWrap) tabsWrap.innerHTML = renderCalcWallTabsHtml(scaledWalls, []);
+      if (tabsWrap) tabsWrap.innerHTML = renderCalcWallTabsHtml(walls, []);
       refreshCalcLiveOutputs();
     };
     window.onWallCountBlur = function (el) {
       const parsed = parseInt(String(el.value || "").trim(), 10);
       const cnt = Number.isFinite(parsed) ? Math.max(1, Math.min(60, parsed)) : 1;
       el.value = String(cnt);
-      if (state.activeProject.wallCount !== cnt) {
-        const nextProj = { ...state.activeProject, wallCount: cnt, wallLayoutJson: "" };
-        const scaledWalls = getParsedWalls(nextProj);
-        state.activeProject = { ...nextProj, wallDimensionsText: serializeWalls(scaledWalls) };
-        if (state.activeCadWallTab > cnt) state.activeCadWallTab = 0;
-        const container = document.getElementById("wallsListContainer");
-        if (container) container.innerHTML = renderWallCardsHtml(scaledWalls);
-        const tabsWrap = document.getElementById("calcCadWallTabsWrap");
-        if (tabsWrap) tabsWrap.innerHTML = renderCalcWallTabsHtml(scaledWalls, []);
-        refreshCalcLiveOutputs();
+      const safeFloor = Math.max(0, state.activeEditorStorey || 0);
+      const currentFloorCnt = getParsedWalls(state.activeProject).filter((w) => w.floorIndex === safeFloor).length;
+      if (currentFloorCnt !== cnt) {
+        state.activeProject = withWallCountForStorey(state.activeProject, safeFloor, cnt);
+        renderActiveTab();
       }
     };
     window.onWastageChanged = function (val) {
@@ -2344,12 +2653,64 @@
       return { x: cx + xr * scale, y: cy - zr * scale };
     }
 
+    function drawPwaWallPanel3D(ctx, wc, wallThicknessM, blockHeightM, skipBondLines, yaw, pitch, scale, cx, cy) {
+      const dx = wc.x2 - wc.x1, dy = wc.y2 - wc.y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.1) return;
+      const theta = Math.atan2(dy, dx), cosTh = Math.cos(theta), sinTh = Math.sin(theta);
+      const ht = wallThicknessM / 2;
+      const z0 = wc.baseZ, z1 = wc.baseZ + wc.h;
+
+      const pts = [
+        project3D(wc.x1 + ht * sinTh, wc.y1 - ht * cosTh, z0, yaw, pitch, scale, cx, cy),
+        project3D(wc.x2 + ht * sinTh, wc.y2 - ht * cosTh, z0, yaw, pitch, scale, cx, cy),
+        project3D(wc.x2 - ht * sinTh, wc.y2 + ht * cosTh, z0, yaw, pitch, scale, cx, cy),
+        project3D(wc.x1 - ht * sinTh, wc.y1 + ht * cosTh, z0, yaw, pitch, scale, cx, cy),
+        project3D(wc.x1 + ht * sinTh, wc.y1 - ht * cosTh, z1, yaw, pitch, scale, cx, cy),
+        project3D(wc.x2 + ht * sinTh, wc.y2 - ht * cosTh, z1, yaw, pitch, scale, cx, cy),
+        project3D(wc.x2 - ht * sinTh, wc.y2 + ht * cosTh, z1, yaw, pitch, scale, cx, cy),
+        project3D(wc.x1 - ht * sinTh, wc.y1 + ht * cosTh, z1, yaw, pitch, scale, cx, cy)
+      ];
+
+      const frontFill = wc.ext ? "rgba(30,41,59,0.92)" : "rgba(51,65,85,0.88)";
+      const sideFill = wc.ext ? "rgba(20,30,46,0.92)" : "rgba(38,50,68,0.88)";
+      const topFill = wc.ext ? "rgba(56,189,248,0.34)" : "rgba(148,163,184,0.34)";
+      const edgeStroke = wc.ext ? "#38BDF8" : "#94A3B8";
+
+      const poly = (arr, fill, stroke, lw = 0.9) => {
+        ctx.beginPath();
+        ctx.moveTo(arr[0].x, arr[0].y);
+        for (let i = 1; i < arr.length; i++) ctx.lineTo(arr[i].x, arr[i].y);
+        ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+      };
+
+      poly([pts[0], pts[1], pts[5], pts[4]], frontFill, edgeStroke, 1.0);
+      poly([pts[1], pts[2], pts[6], pts[5]], sideFill, edgeStroke, 0.8);
+      poly([pts[4], pts[5], pts[6], pts[7]], topFill, edgeStroke, 1.1);
+
+      if (!skipBondLines && scale >= 8) {
+        const courseStep = Math.max(0.225, blockHeightM * 2);
+        ctx.strokeStyle = wc.ext ? "rgba(56,189,248,0.22)" : "rgba(148,163,184,0.22)";
+        ctx.lineWidth = 0.7;
+        for (let cz = z0 + courseStep; cz < z1 - 0.08; cz += courseStep) {
+          const a = project3D(wc.x1 + ht * sinTh, wc.y1 - ht * cosTh, cz, yaw, pitch, scale, cx, cy);
+          const b = project3D(wc.x2 + ht * sinTh, wc.y2 - ht * cosTh, cz, yaw, pitch, scale, cx, cy);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+      }
+    }
+
     function drawCalcWall3D() {
       const canvas = document.getElementById("calcWall3dCanvas");
       if (!canvas) return;
       const rect = canvas.parentElement.getBoundingClientRect();
       const cw = Math.max(260, rect.width || 320);
-      const ch = 280;
+      const parsedWalls = getParsedWalls(state.activeProject);
+      const effStoreys = getEffectiveStoreyCount(state.activeProject, parsedWalls);
+      const multiHeight = (effStoreys > 1 && state.activeCadStoreyTab < 0 && state.activeCadWallTab === 0) ? 320 : 280;
+      const ch = multiHeight;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = cw * dpr;
       canvas.height = ch * dpr;
@@ -2358,65 +2719,153 @@
       ctx.clearRect(0, 0, cw, ch);
 
       const p = state.activeProject;
-      const parsedWalls = getParsedWalls(p);
       let aiLayouts = [];
       try { aiLayouts = p.wallLayoutJson ? JSON.parse(p.wallLayoutJson) : []; } catch (_) {}
 
-      let wallConfigs = [];
       const toDoorW = (pw) => (Number(pw?.doorWidthM) > 0 ? Number(pw.doorWidthM) : (p.doorWidthM || 0.9));
       const toDoorH = (pw) => (Number(pw?.doorHeightM) > 0 ? Number(pw.doorHeightM) : (p.doorHeightM || 2.1));
       const toWinW = (pw) => (Number(pw?.windowWidthM) > 0 ? Number(pw.windowWidthM) : (p.windowWidthM || 1.2));
       const toWinH = (pw) => (Number(pw?.windowHeightM) > 0 ? Number(pw.windowHeightM) : (p.windowHeightM || 1.2));
 
-      if (state.activeCadWallTab === 0 && aiLayouts.length > 0) {
-        wallConfigs = aiLayouts.map((seg, i) => ({
-          x1: Number(seg.x1) || 0, y1: Number(seg.y1) || 0,
-          x2: Number(seg.x2) || 4, y2: Number(seg.y2) || 0,
-          h: (parsedWalls[i]?.height > 0 ? parsedWalls[i].height : p.wallHeightM) || 3.0,
-          doors: Array.isArray(seg.doors) && seg.doors.length ? seg.doors : evenlySpace(parsedWalls[i]?.doorCount || 0),
-          wins: Array.isArray(seg.wins) && seg.wins.length ? seg.wins : evenlySpace(parsedWalls[i]?.windowCount || 0),
-          dw: toDoorW(parsedWalls[i]), dh: toDoorH(parsedWalls[i]),
-          ww: toWinW(parsedWalls[i]), wh: toWinH(parsedWalls[i])
-        }));
-      } else if (state.activeCadWallTab === 0 && parsedWalls.length >= 2) {
-        const w1 = parsedWalls[0].length || 15, w2 = parsedWalls[1].length || 15;
-        const w3 = parsedWalls[2]?.length || w1, w4 = parsedWalls[3]?.length || w2;
-        wallConfigs = [
-          { x1: 0, y1: 0, x2: w1, y2: 0, h: parsedWalls[0].height || 3, doors: evenlySpace(parsedWalls[0].doorCount), wins: evenlySpace(parsedWalls[0].windowCount), dw: toDoorW(parsedWalls[0]), dh: toDoorH(parsedWalls[0]), ww: toWinW(parsedWalls[0]), wh: toWinH(parsedWalls[0]) },
-          { x1: w1, y1: 0, x2: w1, y2: w2, h: parsedWalls[1].height || 3, doors: evenlySpace(parsedWalls[1].doorCount), wins: evenlySpace(parsedWalls[1].windowCount), dw: toDoorW(parsedWalls[1]), dh: toDoorH(parsedWalls[1]), ww: toWinW(parsedWalls[1]), wh: toWinH(parsedWalls[1]) }
-        ];
-        if (parsedWalls.length >= 3) wallConfigs.push({ x1: w1, y1: w2, x2: w1 - w3, y2: w2, h: parsedWalls[2].height || 3, doors: evenlySpace(parsedWalls[2].doorCount), wins: evenlySpace(parsedWalls[2].windowCount), dw: toDoorW(parsedWalls[2]), dh: toDoorH(parsedWalls[2]), ww: toWinW(parsedWalls[2]), wh: toWinH(parsedWalls[2]) });
-        if (parsedWalls.length >= 4) wallConfigs.push({ x1: 0, y1: w4, x2: 0, y2: 0, h: parsedWalls[3].height || 3, doors: evenlySpace(parsedWalls[3].doorCount), wins: evenlySpace(parsedWalls[3].windowCount), dw: toDoorW(parsedWalls[3]), dh: toDoorH(parsedWalls[3]), ww: toWinW(parsedWalls[3]), wh: toWinH(parsedWalls[3]) });
-        for (let k = 4; k < parsedWalls.length; k++) {
-          const pw = parsedWalls[k];
-          const ratio = (k - 3) / (parsedWalls.length - 3 + 1);
-          const yy = w2 * ratio;
-          wallConfigs.push({ x1: 0, y1: yy, x2: Math.min(w1, pw.length || 15), y2: yy, h: pw.height || 3, doors: evenlySpace(pw.doorCount), wins: evenlySpace(pw.windowCount), dw: toDoorW(pw), dh: toDoorH(pw), ww: toWinW(pw), wh: toWinH(pw) });
-        }
-      } else {
-        const selIdx = state.activeCadWallTab > 0 ? Math.min(parsedWalls.length - 1, state.activeCadWallTab - 1) : 0;
-        const w = parsedWalls[selIdx] || { length: p.wallLengthM || 10, height: p.wallHeightM || 3, doorCount: 1, windowCount: 2 };
-        wallConfigs = [{ x1: 0, y1: 0, x2: w.length || 10, y2: 0, h: w.height || 3, doors: evenlySpace(w.doorCount), wins: evenlySpace(w.windowCount), dw: toDoorW(w), dh: toDoorH(w), ww: toWinW(w), wh: toWinH(w) }];
+      const slabThicknessM = 0.15;
+      const floorBaseZ = {};
+      let runZ = 0;
+      for (let f = 0; f < effStoreys; f++) {
+        floorBaseZ[f] = runZ;
+        const fWalls = parsedWalls.filter((w) => (w.floorIndex || 0) === f);
+        const fMaxH = fWalls.reduce((mx, w) => Math.max(mx, Number(w.height) || 3), fWalls.length ? 0.5 : 3.0);
+        runZ += Math.max(0.5, fMaxH) + slabThicknessM;
       }
 
-      // Compute center bounds
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxH = 3.0;
+      const filteredIndices = [];
+      parsedWalls.forEach((w, idx) => {
+        if (state.activeCadStoreyTab < 0 || (w.floorIndex || 0) === state.activeCadStoreyTab) {
+          filteredIndices.push(idx);
+        }
+      });
+
+      let wallConfigs = [];
+      if (state.activeCadWallTab === 0 && filteredIndices.length > 0) {
+        const isolatedShift = state.activeCadStoreyTab >= 0 ? (floorBaseZ[state.activeCadStoreyTab] || 0) : 0;
+        const byFloor = {};
+        filteredIndices.forEach((gIdx) => {
+          const fl = parsedWalls[gIdx].floorIndex || 0;
+          if (!byFloor[fl]) byFloor[fl] = [];
+          byFloor[fl].push(gIdx);
+        });
+        Object.keys(byFloor).map(Number).sort((a, b) => a - b).forEach((fl) => {
+          const fIndices = byFloor[fl];
+          const fBaseZ = (floorBaseZ[fl] || 0) - isolatedShift;
+          if (aiLayouts.length > 0) {
+            fIndices.forEach((gIdx, localIdx) => {
+              const pw = parsedWalls[gIdx];
+              const seg = aiLayouts[gIdx];
+              const lVal = Math.max(0.3, Number(pw.length) || 4);
+              const hVal = Math.max(0.5, Number(pw.height) || 3);
+              if (seg && Number.isFinite(Number(seg.x1)) && Number.isFinite(Number(seg.x2))) {
+                let x1 = Number(seg.x1), y1 = Number(seg.y1), x2 = Number(seg.x2), y2 = Number(seg.y2);
+                const gl = Math.hypot(x2 - x1, y2 - y1);
+                if (gl > 0.1 && Math.abs(gl - lVal) > 0.12) {
+                  const ratio = lVal / gl;
+                  x2 = x1 + (x2 - x1) * ratio;
+                  y2 = y1 + (y2 - y1) * ratio;
+                }
+                wallConfigs.push({
+                  idx: gIdx, floorIndex: fl, baseZ: fBaseZ, ext: seg.ext !== false,
+                  x1, y1, x2, y2, h: hVal,
+                  doors: Array.isArray(seg.doors) && seg.doors.length ? seg.doors : evenlySpace(pw.doorCount || 0),
+                  wins: Array.isArray(seg.wins) && seg.wins.length ? seg.wins : evenlySpace(pw.windowCount || 0),
+                  dw: toDoorW(pw), dh: toDoorH(pw), ww: toWinW(pw), wh: toWinH(pw)
+                });
+              } else {
+                const fy = -2.0 - localIdx * 1.6;
+                wallConfigs.push({
+                  idx: gIdx, floorIndex: fl, baseZ: fBaseZ, ext: false,
+                  x1: -lVal / 2, y1: fy, x2: lVal / 2, y2: fy, h: hVal,
+                  doors: evenlySpace(pw.doorCount || 0), wins: evenlySpace(pw.windowCount || 0),
+                  dw: toDoorW(pw), dh: toDoorH(pw), ww: toWinW(pw), wh: toWinH(pw)
+                });
+              }
+            });
+          } else if (fIndices.length === 1) {
+            const gIdx = fIndices[0];
+            const pw = parsedWalls[gIdx];
+            const lVal = Math.max(0.3, Number(pw.length) || 15);
+            wallConfigs.push({
+              idx: gIdx, floorIndex: fl, baseZ: fBaseZ, ext: true,
+              x1: -lVal / 2, y1: 0, x2: lVal / 2, y2: 0, h: Math.max(0.5, Number(pw.height) || 3),
+              doors: evenlySpace(pw.doorCount || 0), wins: evenlySpace(pw.windowCount || 0),
+              dw: toDoorW(pw), dh: toDoorH(pw), ww: toWinW(pw), wh: toWinH(pw)
+            });
+          } else {
+            const maxL = fIndices.reduce((mx, gi) => Math.max(mx, Number(parsedWalls[gi].length) || 12), 12);
+            const roomD = Math.max(3, Math.min(7, maxL * 0.55));
+            const bX = maxL / 2, bY = roomD / 2;
+            fIndices.forEach((gIdx, localIdx) => {
+              const pw = parsedWalls[gIdx];
+              const lVal = Math.max(0.3, Number(pw.length) || 12);
+              const hVal = Math.max(0.5, Number(pw.height) || 3);
+              const hX = lVal / 2;
+              let x1, y1, x2, y2, ext = true;
+              if (localIdx === 0) { x1 = -hX; y1 = -bY; x2 = hX; y2 = -bY; }
+              else if (localIdx === 1) { x1 = hX; y1 = bY; x2 = -hX; y2 = bY; }
+              else if (localIdx === 2) { x1 = -bX; y1 = bY; x2 = -bX; y2 = -bY; }
+              else if (localIdx === 3) { x1 = bX; y1 = -bY; x2 = bX; y2 = bY; }
+              else {
+                ext = false;
+                const extraCnt = Math.max(1, fIndices.length - 4);
+                const frac = (localIdx - 3) / (extraCnt + 1);
+                const py = -bY + frac * (2 * bY);
+                x1 = -hX; y1 = py; x2 = hX; y2 = py;
+              }
+              wallConfigs.push({
+                idx: gIdx, floorIndex: fl, baseZ: fBaseZ, ext,
+                x1, y1, x2, y2, h: hVal,
+                doors: evenlySpace(pw.doorCount || 0), wins: evenlySpace(pw.windowCount || 0),
+                dw: toDoorW(pw), dh: toDoorH(pw), ww: toWinW(pw), wh: toWinH(pw)
+              });
+            });
+          }
+        });
+      } else {
+        const selIdx = state.activeCadWallTab > 0 ? Math.min(parsedWalls.length - 1, state.activeCadWallTab - 1) : 0;
+        const w = parsedWalls[selIdx] || { length: p.wallLengthM || 10, height: p.wallHeightM || 3, doorCount: 1, windowCount: 2, floorIndex: 0 };
+        const seg = aiLayouts[selIdx];
+        const lVal = Math.max(0.3, w.length || 10);
+        wallConfigs = [{
+          idx: selIdx, floorIndex: w.floorIndex || 0, baseZ: 0, ext: seg ? seg.ext !== false : true,
+          x1: -lVal / 2, y1: 0, x2: lVal / 2, y2: 0, h: Math.max(0.5, w.height || 3),
+          doors: Array.isArray(seg?.doors) && seg.doors.length ? seg.doors : evenlySpace(w.doorCount),
+          wins: Array.isArray(seg?.wins) && seg.wins.length ? seg.wins : evenlySpace(w.windowCount),
+          dw: toDoorW(w), dh: toDoorH(w), ww: toWinW(w), wh: toWinH(w)
+        }];
+      }
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxTopZ = 3.0;
       wallConfigs.forEach((wc) => {
         minX = Math.min(minX, wc.x1, wc.x2); maxX = Math.max(maxX, wc.x1, wc.x2);
         minY = Math.min(minY, wc.y1, wc.y2); maxY = Math.max(maxY, wc.y1, wc.y2);
-        maxH = Math.max(maxH, wc.h || 3.0);
+        maxTopZ = Math.max(maxTopZ, wc.baseZ + (wc.h || 3.0));
       });
-      const span = Math.max(maxX - minX, maxY - minY, maxH, 4.0);
-      const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2, midZ = maxH * 0.42;
-      wallConfigs = wallConfigs.map((wc) => ({ ...wc, x1: wc.x1 - midX, x2: wc.x2 - midX, y1: wc.y1 - midY, y2: wc.y2 - midY }));
+      if (!Number.isFinite(minX)) { minX = -4; maxX = 4; minY = -3; maxY = 3; }
+      const spanX = Math.max(3, maxX - minX);
+      const spanY = Math.max(3, maxY - minY);
+      const span = Math.max(spanX, spanY, maxTopZ * 1.15, 4.0);
+      const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2, midZ = maxTopZ * 0.48;
+      wallConfigs = wallConfigs.map((wc) => ({
+        ...wc,
+        x1: wc.x1 - midX, x2: wc.x2 - midX,
+        y1: wc.y1 - midY, y2: wc.y2 - midY,
+        baseZ: wc.baseZ - midZ
+      }));
 
-      const scale = (Math.min(cw, ch) * 0.62 / span) * state.cadZoom;
-      const cx = cw / 2, cy = ch * 0.56;
+      const scale = (Math.min(cw, ch * 1.05) * 0.62 / span) * state.cadZoom;
+      const cx = cw / 2, cy = ch * 0.54;
       const yaw = state.cadYaw, pitch = state.cadPitch;
 
-      // Blueprint Floor Grid
+      // Blueprint Floor Grid at ground datum
       const gridR = span * 0.65;
-      ctx.strokeStyle = "rgba(56,189,248,0.16)";
+      ctx.strokeStyle = "rgba(56,189,248,0.14)";
       ctx.lineWidth = 1;
       for (let g = -gridR; g <= gridR + 0.01; g += Math.max(1, gridR / 4)) {
         const a = project3D(g, -gridR, -midZ, yaw, pitch, scale, cx, cy);
@@ -2439,70 +2888,146 @@
 
       const bLen = (p.blockLengthMm || 450) / 1000;
       const bH = (p.blockHeightMm || 225) / 1000;
-      const ht = ((p.blockWidthMm || 225) / 1000) / 2;
+      const baseW = (p.blockWidthMm || 225) / 1000;
 
-      const sortedWalls = [...wallConfigs].sort((a, b) => {
-        const ay = ((a.x1 + a.x2) / 2) * Math.sin(yr) + ((a.y1 + a.y2) / 2) * Math.cos(yr);
-        const by = ((b.x1 + b.x2) / 2) * Math.sin(yr) + ((b.y1 + b.y2) / 2) * Math.cos(yr);
-        return ay - by;
+      const visibleFloors = {};
+      wallConfigs.forEach((wc) => {
+        if (!visibleFloors[wc.floorIndex]) visibleFloors[wc.floorIndex] = [];
+        visibleFloors[wc.floorIndex].push(wc);
       });
+      const floorKeys = Object.keys(visibleFloors).map(Number).sort((a, b) => a - b);
+      const visibleFloorCount = Math.max(1, floorKeys.length);
+      const useFastPanels = (state.activeCadWallTab === 0 && (wallConfigs.length > 4 || visibleFloorCount > 1));
+      const skipBondLines = (wallConfigs.length > 20 || visibleFloorCount >= 3);
 
-      sortedWalls.forEach((wc) => {
-        const dx = wc.x2 - wc.x1, dy = wc.y2 - wc.y1;
-        const len = Math.hypot(dx, dy);
-        if (len < 0.1) return;
-        const theta = Math.atan2(dy, dx), cosTh = Math.cos(theta), sinTh = Math.sin(theta);
-        const rows = Math.min(18, Math.max(2, Math.floor(wc.h / bH)));
-        const cols = Math.min(34, Math.max(2, Math.floor(len / bLen)));
-        const rev = (cosTh * Math.sin(yr) + sinTh * Math.cos(yr)) < 0;
+      // Render strictly bottom-to-top per storey: Slab -> RC Columns -> Back-to-Front Walls & Openings
+      floorKeys.forEach((floorIdx) => {
+        const floorWalls = visibleFloors[floorIdx];
+        if (!floorWalls || !floorWalls.length) return;
+        let fMinX = Infinity, fMaxX = -Infinity, fMinY = Infinity, fMaxY = -Infinity;
+        floorWalls.forEach((wc) => {
+          fMinX = Math.min(fMinX, wc.x1, wc.x2); fMaxX = Math.max(fMaxX, wc.x1, wc.x2);
+          fMinY = Math.min(fMinY, wc.y1, wc.y2); fMaxY = Math.max(fMaxY, wc.y1, wc.y2);
+        });
+        const fBaseZ = floorWalls[0].baseZ;
+        const sm = 0.25;
 
-        for (let r = 0; r < rows; r++) {
-          const z = (r + 0.5) * bH - midZ;
-          const zAbs = (r + 0.5) * bH;
-          const isOdd = r % 2 === 1;
-          const activeCols = isOdd ? cols + 1 : cols;
-          for (let si = 0; si < activeCols; si++) {
-            const c = rev ? (activeCols - 1 - si) : si;
-            const t = isOdd ? (c === 0 ? 0.25 / cols : c === cols ? (cols - 0.25) / cols : c / cols) : (c + 0.5) / cols;
-            if (wc.doors.some((dt) => Math.abs(t - dt) <= (wc.dw / 2 / len) && zAbs <= wc.dh)) continue;
-            if (wc.wins.some((wt) => Math.abs(t - wt) <= (wc.ww / 2 / len) && zAbs >= 0.9 && zAbs <= 0.9 + wc.wh)) continue;
-
-            const bx = wc.x1 + t * dx, by = wc.y1 + t * dy;
-            const hw = ((isOdd && (c === 0 || c === cols)) ? bLen / 4 : bLen / 2) - 0.008;
-            const hh = bH / 2 - 0.008;
-            const pts = [
-              project3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
-              project3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
-              project3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
-              project3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
-              project3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
-              project3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
-              project3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
-              project3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, z + hh, yaw, pitch, scale, cx, cy)
-            ];
-            poly([pts[0], pts[1], pts[5], pts[4]], "#0284C7", "#38BDF8");
-            poly([pts[4], pts[5], pts[6], pts[7]], "#38BDF8", "#7DD3FC");
-          }
+        // 1. Concrete floor slab (+ suspended slab rim for upper floors)
+        const s1 = project3D(fMinX - sm, fMinY - sm, fBaseZ, yaw, pitch, scale, cx, cy);
+        const s2 = project3D(fMaxX + sm, fMinY - sm, fBaseZ, yaw, pitch, scale, cx, cy);
+        const s3 = project3D(fMaxX + sm, fMaxY + sm, fBaseZ, yaw, pitch, scale, cx, cy);
+        const s4 = project3D(fMinX - sm, fMaxY + sm, fBaseZ, yaw, pitch, scale, cx, cy);
+        poly(
+          [s1, s2, s3, s4],
+          (floorIdx > 0 && visibleFloorCount > 1) ? "rgba(56,189,248,0.14)" : "rgba(56,189,248,0.06)",
+          floorIdx > 0 ? "rgba(2,132,199,0.55)" : "rgba(2,132,199,0.28)",
+          1.4
+        );
+        if (floorIdx > 0 && state.activeCadWallTab === 0 && state.activeCadStoreyTab < 0) {
+          const b1 = project3D(fMinX - sm, fMinY - sm, fBaseZ - slabThicknessM, yaw, pitch, scale, cx, cy);
+          const b2 = project3D(fMaxX + sm, fMinY - sm, fBaseZ - slabThicknessM, yaw, pitch, scale, cx, cy);
+          const b3 = project3D(fMaxX + sm, fMaxY + sm, fBaseZ - slabThicknessM, yaw, pitch, scale, cx, cy);
+          const b4 = project3D(fMinX - sm, fMaxY + sm, fBaseZ - slabThicknessM, yaw, pitch, scale, cx, cy);
+          ctx.strokeStyle = "rgba(100,116,139,0.55)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(b3.x, b3.y); ctx.lineTo(b4.x, b4.y); ctx.closePath(); ctx.stroke();
+        }
+        if (visibleFloorCount > 1 && state.activeCadWallTab === 0) {
+          ctx.fillStyle = "#7DD3FC";
+          ctx.font = "bold 10px Inter, sans-serif";
+          ctx.fillText(formatStoreyShort(floorIdx), s4.x + 4, s4.y - 4);
         }
 
-        // Amber Door & Window outlines
-        wc.doors.forEach((dt) => {
-          const ox = wc.x1 + dt * dx, oy = wc.y1 + dt * dy, dw = wc.dw / 2, dh = wc.dh;
-          const bl = project3D(ox - dw * cosTh, oy - dw * sinTh, -midZ, yaw, pitch, scale, cx, cy);
-          const br = project3D(ox + dw * cosTh, oy + dw * sinTh, -midZ, yaw, pitch, scale, cx, cy);
-          const tl = project3D(ox - dw * cosTh, oy - dw * sinTh, dh - midZ, yaw, pitch, scale, cx, cy);
-          const tr = project3D(ox + dw * cosTh, oy + dw * sinTh, dh - midZ, yaw, pitch, scale, cx, cy);
-          ctx.strokeStyle = "#FBBF24"; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.stroke();
+        // 2. Per-storey structural RC green corner columns
+        if (state.activeCadWallTab === 0 && floorWalls.length > 1) {
+          const corners = [];
+          const extList = floorWalls.filter((w) => w.ext);
+          const src = extList.length ? extList : floorWalls;
+          src.forEach((w) => {
+            [{ x: w.x1, y: w.y1, h: w.h }, { x: w.x2, y: w.y2, h: w.h }].forEach((pt) => {
+              if (!corners.some((c) => Math.hypot(c.x - pt.x, c.y - pt.y) < 0.22)) corners.push(pt);
+            });
+          });
+          ctx.strokeStyle = "#10B981";
+          ctx.lineWidth = 1.5;
+          corners.forEach((c) => {
+            const pBot = project3D(c.x, c.y, fBaseZ, yaw, pitch, scale, cx, cy);
+            const pTop = project3D(c.x, c.y, fBaseZ + c.h, yaw, pitch, scale, cx, cy);
+            ctx.beginPath(); ctx.moveTo(pBot.x, pBot.y); ctx.lineTo(pTop.x, pTop.y); ctx.stroke();
+          });
+        }
+
+        // 3. Back-to-front depth sort for walls on this floor
+        const sortedFloorWalls = [...floorWalls].sort((a, b) => {
+          const ay = ((a.x1 + a.x2) / 2) * Math.sin(yr) + ((a.y1 + a.y2) / 2) * Math.cos(yr);
+          const by = ((b.x1 + b.x2) / 2) * Math.sin(yr) + ((b.y1 + b.y2) / 2) * Math.cos(yr);
+          return ay - by;
         });
-        wc.wins.forEach((wt) => {
-          const ox = wc.x1 + wt * dx, oy = wc.y1 + wt * dy, ww = wc.ww / 2, wh = wc.wh;
-          const bl = project3D(ox - ww * cosTh, oy - ww * sinTh, 0.9 - midZ, yaw, pitch, scale, cx, cy);
-          const br = project3D(ox + ww * cosTh, oy + ww * sinTh, 0.9 - midZ, yaw, pitch, scale, cx, cy);
-          const tl = project3D(ox - ww * cosTh, oy - ww * sinTh, 0.9 + wh - midZ, yaw, pitch, scale, cx, cy);
-          const tr = project3D(ox + ww * cosTh, oy + ww * sinTh, 0.9 + wh - midZ, yaw, pitch, scale, cx, cy);
-          ctx.strokeStyle = "#F59E0B"; ctx.lineWidth = 1.9;
-          ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.closePath(); ctx.stroke();
+
+        sortedFloorWalls.forEach((wc) => {
+          const dx = wc.x2 - wc.x1, dy = wc.y2 - wc.y1;
+          const len = Math.hypot(dx, dy);
+          if (len < 0.1) return;
+          const theta = Math.atan2(dy, dx), cosTh = Math.cos(theta), sinTh = Math.sin(theta);
+          const wallWidth = wc.ext ? baseW : Math.min(baseW, 0.15);
+          const ht = wallWidth / 2;
+
+          if (useFastPanels) {
+            drawPwaWallPanel3D(ctx, wc, wallWidth, bH, skipBondLines, yaw, pitch, scale, cx, cy);
+          } else {
+            const rows = Math.min(18, Math.max(2, Math.floor(wc.h / bH)));
+            const cols = Math.min(34, Math.max(2, Math.floor(len / bLen)));
+            const rev = (cosTh * Math.sin(yr) + sinTh * Math.cos(yr)) < 0;
+
+            for (let r = 0; r < rows; r++) {
+              const zAbs = (r + 0.5) * bH;
+              const z = wc.baseZ + zAbs;
+              const isOdd = r % 2 === 1;
+              const activeCols = isOdd ? cols + 1 : cols;
+              for (let si = 0; si < activeCols; si++) {
+                const c = rev ? (activeCols - 1 - si) : si;
+                const t = isOdd ? (c === 0 ? 0.25 / cols : c === cols ? (cols - 0.25) / cols : c / cols) : (c + 0.5) / cols;
+                if (wc.doors.some((dt) => Math.abs(t - dt) <= (wc.dw / 2 / len) && zAbs <= wc.dh)) continue;
+                if (wc.wins.some((wt) => Math.abs(t - wt) <= (wc.ww / 2 / len) && zAbs >= 0.9 && zAbs <= 0.9 + wc.wh)) continue;
+
+                const bx = wc.x1 + t * dx, by = wc.y1 + t * dy;
+                const hw = ((isOdd && (c === 0 || c === cols)) ? bLen / 4 : bLen / 2) - 0.008;
+                const hh = bH / 2 - 0.008;
+                const pts = [
+                  project3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
+                  project3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
+                  project3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
+                  project3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
+                  project3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
+                  project3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
+                  project3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
+                  project3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, z + hh, yaw, pitch, scale, cx, cy)
+                ];
+                poly([pts[0], pts[1], pts[5], pts[4]], "#0284C7", "#38BDF8");
+                poly([pts[4], pts[5], pts[6], pts[7]], "#38BDF8", "#7DD3FC");
+              }
+            }
+          }
+
+          // Amber Door & Window outlines (elevated to floor wc.baseZ)
+          wc.doors.forEach((dt) => {
+            const ox = wc.x1 + dt * dx, oy = wc.y1 + dt * dy, dw = Math.min(wc.dw, len * 0.8) / 2, dh = Math.min(wc.dh, Math.max(0.4, wc.h - 0.1));
+            const bl = project3D(ox - dw * cosTh, oy - dw * sinTh, wc.baseZ, yaw, pitch, scale, cx, cy);
+            const br = project3D(ox + dw * cosTh, oy + dw * sinTh, wc.baseZ, yaw, pitch, scale, cx, cy);
+            const tl = project3D(ox - dw * cosTh, oy - dw * sinTh, wc.baseZ + dh, yaw, pitch, scale, cx, cy);
+            const tr = project3D(ox + dw * cosTh, oy + dw * sinTh, wc.baseZ + dh, yaw, pitch, scale, cx, cy);
+            ctx.strokeStyle = "#FBBF24"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.stroke();
+          });
+          wc.wins.forEach((wt) => {
+            const ox = wc.x1 + wt * dx, oy = wc.y1 + wt * dy, ww = Math.min(wc.ww, len * 0.75) / 2, sill = Math.min(0.9, Math.max(0.1, wc.h - 0.5)), wh = Math.min(wc.wh, Math.max(0.3, wc.h - sill));
+            const bl = project3D(ox - ww * cosTh, oy - ww * sinTh, wc.baseZ + sill, yaw, pitch, scale, cx, cy);
+            const br = project3D(ox + ww * cosTh, oy + ww * sinTh, wc.baseZ + sill, yaw, pitch, scale, cx, cy);
+            const tl = project3D(ox - ww * cosTh, oy - ww * sinTh, wc.baseZ + sill + wh, yaw, pitch, scale, cx, cy);
+            const tr = project3D(ox + ww * cosTh, oy + ww * sinTh, wc.baseZ + sill + wh, yaw, pitch, scale, cx, cy);
+            ctx.strokeStyle = "#F59E0B"; ctx.lineWidth = 1.9;
+            ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.closePath(); ctx.stroke();
+          });
         });
       });
 
@@ -2517,6 +3042,15 @@
         ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + pt.x, oy + pt.y); ctx.stroke();
         ctx.fillStyle = col; ctx.font = "bold 9px Inter, sans-serif";
         ctx.fillText(lbl, ox + pt.x * 1.3 - 3, oy + pt.y * 1.3 + 3);
+      });
+    }
+
+    function scheduleCalcCadDraw() {
+      if (state.cadRafPending) return;
+      state.cadRafPending = true;
+      requestAnimationFrame(() => {
+        state.cadRafPending = false;
+        drawCalcWall3D();
       });
     }
 
@@ -2576,15 +3110,15 @@
           const pts = Array.from(pointers.values());
           const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
           if (lastPinchDist > 0 && d > 0) {
-            state.cadZoom = Math.max(0.55, Math.min(2.2, state.cadZoom * (d / lastPinchDist)));
-            drawCalcWall3D();
+            state.cadZoom = Math.max(0.35, Math.min(3.5, state.cadZoom * (d / lastPinchDist)));
+            scheduleCalcCadDraw();
           }
           lastPinchDist = d;
         } else if (pointers.size === 1) {
           state.cadYaw = (state.cadYaw + (e.clientX - lx) * 0.55) % 360;
           state.cadPitch = Math.max(4, Math.min(88, state.cadPitch + (e.clientY - ly) * 0.45));
           lx = e.clientX; ly = e.clientY;
-          drawCalcWall3D();
+          scheduleCalcCadDraw();
         }
       });
 
@@ -2601,11 +3135,16 @@
       vp.addEventListener("wheel", (e) => {
         e.preventDefault();
         const delta = e.deltaY < 0 ? 0.12 : -0.12;
-        state.cadZoom = Math.max(0.55, Math.min(2.2, state.cadZoom + delta));
-        drawCalcWall3D();
+        state.cadZoom = Math.max(0.35, Math.min(3.5, state.cadZoom + delta));
+        scheduleCalcCadDraw();
       }, { passive: false });
     }
 
+    window.setCalcCadStoreyTab = function (sTab) {
+      state.activeCadStoreyTab = sTab;
+      state.activeCadWallTab = 0;
+      renderActiveTab();
+    };
     window.setCalcWallTab = function (t) { state.activeCadWallTab = t; renderActiveTab(); };
     window.setCalcCadPreset = function (preset) {
       state.cadSpin = false;
@@ -2615,7 +3154,7 @@
       startCalcCadLoop();
     };
     window.toggleCalcCadSpin = function () { state.cadSpin = !state.cadSpin; renderActiveTab(); };
-    window.zoomCalcCad = function (d) { state.cadZoom = Math.max(0.55, Math.min(2.2, state.cadZoom + d)); drawCalcWall3D(); };
+    window.zoomCalcCad = function (d) { state.cadZoom = Math.max(0.35, Math.min(3.5, state.cadZoom + d)); scheduleCalcCadDraw(); };
     window.resetCalcCad = function () { state.cadZoom = 1.0; state.cadYaw = 35; state.cadPitch = 36; state.cadSpin = true; renderActiveTab(); };
 
     /* TAB 2: ESTIMATE (BOQ) */
@@ -2627,7 +3166,7 @@
 
       el.innerHTML = `
         <div class="card">
-          <div class="section-kicker" style="margin-bottom:6px;">Estimation Overview - Bill of Quantities</div>
+          <div class="section-kicker" style="margin-bottom:6px;">Estimation Overview - Bill of Quantities${m.storeyCount > 1 ? ` (${m.storeyCount} Storeys)` : ""}</div>
           <div style="font-size:12px;color:var(--text-muted);">Grand Total BoQ (incl. Materials &amp; Logistics)</div>
           <div id="estGrandTotal" style="font-size:28px;font-weight:900;color:var(--primary);margin-top:2px;">${formatCurrency(m.totalBoqCost)}</div>
         </div>
@@ -2659,6 +3198,21 @@
             <strong id="estTransportSubtotal" style="color:var(--primary);">${formatCurrency(p.transportationCostNaira)}</strong>
           </div>
         </div>
+
+        ${m.storeyBreakdown && m.storeyBreakdown.length > 1 ? `
+          <div class="section-kicker">Storey-by-Storey Masonry Breakdown</div>
+          <div class="card">
+            ${m.storeyBreakdown.map((sb, idx) => `
+              <div class="row-between" style="padding:7px 0;${idx > 0 ? "border-top:1px solid var(--border);" : ""}">
+                <div>
+                  <strong style="font-size:12.5px;">${escapeHtml(sb.floorName)}</strong>
+                  <div style="font-size:11px;color:var(--text-muted);">${sb.wallCount} wall(s) &bull; Net ${formatNum(sb.netAreaM2)} m&sup2; (${sb.doorCount}D, ${sb.windowCount}W)</div>
+                </div>
+                <strong style="color:var(--primary);font-size:13px;">${sb.standaloneBlockCount} blocks</strong>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
 
         <button type="button" class="btn btn-primary" style="width:100%;min-height:50px;margin-bottom:10px;" onclick="saveActiveProjectToDb(0)">
           SAVE ESTIMATION &amp; ARCHIVE PROJECT
@@ -2713,7 +3267,15 @@
         const pMixStr = `${formatMixPart(m.mixCementParts)}:${formatMixPart(m.mixSandParts)}`;
         lines.push(`${idx + 1}. ${(p.name || "Project").trim().toUpperCase()}`);
         lines.push(`   Block Type      : ${formatNum(p.blockWidthInches, 1)}" (${Math.round(p.blockWidthMm)}mm) Sandcrete Hollow`);
-        lines.push(`   Walls Summary   : ${walls.length} wall(s) | Total Length ${formatNum(totLen, 1)}m | Avg Height ${formatNum(avgH, 1)}m`);
+        if (m.storeyCount > 1) {
+          lines.push(`   Storey Count    : ${m.storeyCount} Storeys`);
+        }
+        lines.push(`   Walls Summary   : ${walls.length} wall(s)${m.storeyCount > 1 ? ` across ${m.storeyCount} storey(s)` : ""} | Total Length ${formatNum(totLen, 1)}m | Avg Height ${formatNum(avgH, 1)}m`);
+        if (m.storeyBreakdown && m.storeyBreakdown.length > 1) {
+          m.storeyBreakdown.forEach((sb) => {
+            lines.push(`     - ${sb.floorName}: ${sb.wallCount} wall(s), Net ${formatNum(sb.netAreaM2)} m2 -> ${sb.standaloneBlockCount} blocks`);
+          });
+        }
         lines.push(`   Area Breakdown  : Gross ${formatNum(m.grossWallAreaM2)} m2 - Openings ${formatNum(m.openingsAreaM2)} m2 (${doors}D, ${wins}W) = Net ${formatNum(m.netWallAreaM2)} m2`);
         lines.push(`   Blocks Needed   : ${m.finalBlockCount} pcs (incl. ${Math.round(p.wastageFactorPercent)}% wastage = +${extra} pcs)`);
         lines.push(`   Block Mix (${pMixStr}): ${m.cementBagsCount} cement bag(s) | ${formatNum(m.sandTonnes)} tonnes sharp sand`);
@@ -2769,12 +3331,13 @@
           <div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">No saved structures yet to aggregate.</div>
         ` : state.projects.map((p) => {
           const checked = state.selectedShareIds.has(Number(p.id));
+          const effS = getEffectiveStoreyCount(p);
           return `
             <div class="card" style="display:flex;align-items:center;gap:10px;cursor:pointer;border-color:${checked ? "var(--primary)" : "var(--border)"};" onclick="toggleShareProject(${p.id})">
               <input type="checkbox" ${checked ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--primary);" onclick="event.stopPropagation(); toggleShareProject(${p.id})" />
               <div>
                 <div style="font-weight:700;font-size:13.5px;">${escapeHtml(p.name)}</div>
-                <div style="font-size:11px;color:var(--text-muted);">${p.wallLengthM}m &times; ${p.wallHeightM}m &bull; ${Math.round(p.blockWidthInches)}&quot; Blocks &bull; ${p.wallCount} wall(s)</div>
+                <div style="font-size:11px;color:var(--text-muted);">${p.wallLengthM}m &times; ${p.wallHeightM}m &bull; ${Math.round(p.blockWidthInches)}&quot; Blocks &bull; ${effS > 1 ? `${effS} storeys &bull; ` : ""}${p.wallCount} wall(s)</div>
               </div>
             </div>
           `;
@@ -3351,7 +3914,7 @@
     }
 
     function parseIfcTextSummary(text, fileName) {
-      const re = /^#\d+\s*=\s*(IFCSIUNIT|IFCUNITASSIGNMENT|IFCBUILDINGSTOREY|IFCSPACE|IFCWALL|IFCWALLSTANDARDCASE|IFCCURTAINWALL|IFCDOOR|IFCWINDOW|IFCCOLUMN|IFCBEAM|IFCSLAB|IFCPROPERTYSINGLEVALUE|IFCQUANTITYLENGTH|IFCQUANTITYAREA)\s*\(/i;
+      const re = /^#\d+\s*=\s*(IFCSIUNIT|IFCUNITASSIGNMENT|IFCBUILDINGSTOREY|IFCRELCONTAINEDINSPATIALSTRUCTURE|IFCRELAGGREGATES|IFCSPACE|IFCWALL|IFCWALLSTANDARDCASE|IFCCURTAINWALL|IFCDOOR|IFCWINDOW|IFCCOLUMN|IFCBEAM|IFCSLAB|IFCPROPERTYSINGLEVALUE|IFCQUANTITYLENGTH|IFCQUANTITYAREA)\s*\(/i;
       const out = [`=== BIM IFC ARCHITECTURAL/STRUCTURAL MODEL DIGEST: ${fileName} ===`];
       let total = out[0].length;
       for (const raw of text.split(/\r?\n/)) {
@@ -3746,14 +4309,18 @@
 
     const AI_SYSTEM_PROMPT = [
       "You are BlockMaster AI, a Chartered Civil/Structural Engineer and Quantity Surveyor (COREN/NIQS) inside the Block Master app.",
-      "1. Complex Architectural & Structural Drawing Reading:",
+      "1. Complex Architectural & Structural Drawing Reading (Single & Multi-Storey):",
       "   - Read gridlines (A, B, C... / 1, 2, 3...), dimension chains, scale bars, notes, and units (convert mm e.g. 3600->3.60m, cm e.g. 360->3.60m, ft-in e.g. 12'-6\"->3.81m directly to meters and verify sub-dimensions sum to overall spans).",
       "   - Classify wall thicknesses: 9-inch (225mm) load-bearing exterior walls, 6-inch (150mm) internal partitions, 4-inch (100mm) light/WC walls.",
-      "   - NEVER DOUBLE-COUNT SHARED PARTITIONS: in multi-room floor plans, count each shared interior wall between adjacent rooms ONCE.",
-      "   - Exclude non-masonry elements from blockwork walls (dashed roof eaves/overhangs, open veranda steps, stairs, furniture, gate gaps). Note RC columns, lintels, and beams separately.",
+      "   - MULTI-STOREY PROTASTRUCTURE / CSC ORION / ARCHITECTURAL LOGIC:",
+      "     * Identify EVERY floor/storey level independently (Ground Floor = floorIndex 0 / St01, 1st Floor = floorIndex 1 / St02, 2nd Floor = floorIndex 2 / St03, etc.).",
+      "     * When a structural sheet marks 'Typical Floors' (e.g., 1st–3rd Floor Typical), expand each floor explicitly into its own floorIndex and sum blocks/materials accurately.",
+      "     * Never mix walls across storeys, never omit upper-floor internal partitions or setbacks, and align all storeys onto a shared (0,0) grid datum.",
+      "   - NEVER DOUBLE-COUNT SHARED PARTITIONS on the same storey: in multi-room floor plans, count each shared interior wall between adjacent rooms ONCE per floor.",
+      "   - Exclude non-masonry elements from blockwork walls (dashed roof eaves/overhangs, RC slabs/beams/columns, open veranda steps, stairs, furniture, gate gaps). Note RC columns, lintels, slabs, and beams separately.",
       "   - Read Door & Window Schedules (D1, D2, W1, W2) when shown; default only omitted sizes to 0.9x2.1m doors, 1.2x1.2m windows, and 3.0m wall height.",
-      "   - STRUCTURAL & BIM SOFTWARE EXPORTS (ProtaStructure, CSC Orion, AutoCAD DXF/DWG, Revit/ArchiCAD IFC, ETABS, SAP2000, STAAD, Excel/CSV schedules): parse vector segments, grid axes, beam/column/wall spans, storey heights, masonry infill runs, and member schedules accurately; distinguish RC beams/columns/slabs from infill masonry walls.",
-      "   - Always list every wall section clearly in meters so measurements sync straight to the 3D Calculator.",
+      "   - STRUCTURAL & BIM SOFTWARE EXPORTS (ProtaStructure, CSC Orion, AutoCAD DXF/DWG, Revit/ArchiCAD IFC, ETABS, SAP2000, STAAD, Excel/CSV schedules): parse vector segments, grid axes, beam/column/wall spans, storey definitions, masonry infill runs, and member schedules accurately; distinguish RC beams/columns/slabs from infill masonry walls.",
+      "   - Always present BOTH a Storey-by-Storey Breakdown AND a Combined Building Total in meters so measurements sync straight to the 3D Calculator.",
       "2. Exact Nigeria NIS 87 Block & Molding Math (ZERO mistakes):",
       "   - Block face area with 12.5mm mortar joint = ((BlockLengthMm + 12.5)/1000) * ((BlockHeightMm + 12.5)/1000). Standard 450x225mm = 0.4625 * 0.2375 = 0.10984375 m2/block (~9.104 blocks/m2).",
       "   - Net Area = max(0, sum(L * H) - sum(DoorW*DoorH*Doors + WinW*WinH*Wins)).",
@@ -3767,9 +4334,10 @@
 
     const CALCULATOR_PLAN_RESPONSE_SCHEMA = {
       type: "OBJECT",
-      required: ["projectName", "blockWidthInches", "walls"],
+      required: ["projectName", "storeyCount", "blockWidthInches", "walls"],
       properties: {
         projectName: { type: "STRING" },
+        storeyCount: { type: "INTEGER" },
         blockWidthInches: { type: "NUMBER" },
         blockLengthMm: { type: "NUMBER" },
         blockHeightMm: { type: "NUMBER" },
@@ -3780,8 +4348,9 @@
           type: "ARRAY",
           items: {
             type: "OBJECT",
-            required: ["label", "x1M", "y1M", "x2M", "y2M", "lengthM", "heightM", "isExterior", "doorCount", "doorWidthM", "doorHeightM", "windowCount", "windowWidthM", "windowHeightM", "doorPositions", "windowPositions"],
+            required: ["floorIndex", "label", "x1M", "y1M", "x2M", "y2M", "lengthM", "heightM", "isExterior", "doorCount", "doorWidthM", "doorHeightM", "windowCount", "windowWidthM", "windowHeightM", "doorPositions", "windowPositions"],
             properties: {
+              floorIndex: { type: "INTEGER" },
               label: { type: "STRING" },
               x1M: { type: "NUMBER" },
               y1M: { type: "NUMBER" },
@@ -3827,8 +4396,8 @@
         parts.push({ inlineData: { mimeType: state.aiImageMime || "image/jpeg", data: state.aiImageBase64 } });
       }
       const baseInstruction = raw || (state.aiDocSummaryText
-        ? `Thoroughly analyze this ${badge} structural/architectural export (${state.aiAttachName}). Parse walls, grid axes, member/partition schedules, storeys, and openings into meters; distinguish RC beams/columns from masonry blockwork; avoid double-counting shared internal partitions; and compute exact NIS 87 blocks (+10%), cement bags, and sharp sand tonnes.`
-        : "Thoroughly inspect this architectural/structural drawing or PDF sheet. Read gridlines, dimension chains (verify sub-spans add up), wall thicknesses (9\" external vs 6\"/4\" partition), door/window schedules, trace EVERY unique physical masonry wall ONCE (no double-counted shared partitions, exclude roof overhangs/steps/furniture), and compute net blocks (+10% wastage) plus Nigeria NIS 87 cement bags and sharp sand tonnes (1:6 mix).");
+        ? `Thoroughly analyze this ${badge} structural/architectural export (${state.aiAttachName}). Identify EVERY storey/floor independently (Ground Floor, 1st Floor, 2nd Floor, etc., expanding typical floors if noted), parse walls, grid axes, member/partition schedules, and openings into meters; distinguish RC slabs/beams/columns from masonry blockwork; avoid double-counting shared internal partitions per floor; and compute both storey-by-storey and combined NIS 87 blocks (+10%), cement bags, and sharp sand tonnes.`
+        : "Thoroughly inspect this architectural/structural drawing or PDF sheet (single or multi-storey). Identify EVERY storey/floor (Ground Floor, 1st Floor, etc.), read gridlines, dimension chains (verify sub-spans add up), wall thicknesses (9\" external vs 6\"/4\" partition), door/window schedules, trace EVERY unique physical masonry wall ONCE per floor (no double-counted shared partitions, exclude roof overhangs/steps/furniture/RC beams), and compute storey-by-storey and combined net blocks (+10% wastage) plus Nigeria NIS 87 cement bags and sharp sand tonnes (1:6 mix).");
       const fullPrompt = state.aiDocSummaryText
         ? `${baseInstruction}\n\n[ATTACHED STRUCTURAL / CAD FILE: ${state.aiAttachName} (${badge})]\n${state.aiDocSummaryText}`
         : baseInstruction;
@@ -3999,17 +4568,21 @@
       const rawWaste = Number(parsed?.wastageFactorPercent);
       const wastageFactorPercent = (Number.isFinite(rawWaste) && rawWaste >= 0) ? round2(Math.max(0, Math.min(35, rawWaste))) : 10.0;
 
+      const declaredStoreyCount = Math.max(1, Math.min(20, Math.round(Number(parsed?.storeyCount) || 1)));
+
       const TOL = 0.15;
       const samePhysical = (a, b) => {
+        if ((a.fl || 0) !== (b.fl || 0)) return false;
         const fwd = Math.hypot(a.x1 - b.x1, a.y1 - b.y1) <= TOL && Math.hypot(a.x2 - b.x2, a.y2 - b.y2) <= TOL;
         const rev = Math.hypot(a.x1 - b.x2, a.y1 - b.y2) <= TOL && Math.hypot(a.x2 - b.x1, a.y2 - b.y1) <= TOL;
         return fwd || rev;
       };
 
-      const rawWalls = Array.isArray(parsed?.walls) ? parsed.walls.slice(0, 60) : [];
+      const rawWalls = Array.isArray(parsed?.walls) ? parsed.walls.slice(0, 160) : [];
       const extracted = [];
       for (let i = 0; i < rawWalls.length; i++) {
         const w = rawWalls[i] || {};
+        const floorIdx = Math.max(0, Math.min(19, Math.round(Number(w.floorIndex) || 0)));
         const x1 = Number(w.x1M), y1 = Number(w.y1M), x2 = Number(w.x2M), y2 = Number(w.y2M);
         const hasNums = [x1, y1, x2, y2].every((v) => Number.isFinite(v));
         const geoLen = hasNums ? Math.hypot(x2 - x1, y2 - y1) : 0;
@@ -4053,13 +4626,14 @@
           ? w.windowPositions.map(Number).filter((v) => Number.isFinite(v) && v >= 0.04 && v <= 0.96).map(round2).slice(0, windowCount)
           : [];
 
-        const wallObj = { length, height, doorCount, windowCount, doorWidthM, doorHeightM, windowWidthM, windowHeightM };
+        const wallObj = { length, height, doorCount, windowCount, doorWidthM, doorHeightM, windowWidthM, windowHeightM, floorIndex: floorIdx };
         const segObj = hasValidCoords ? {
           label: String(w.label || `Wall ${i + 1}`).trim().slice(0, 48) || `Wall ${i + 1}`,
           x1: round2(x1), y1: round2(y1), x2: round2(x2), y2: round2(y2),
           ext: w.isExterior !== false,
           doors: doorPositions,
-          wins: windowPositions
+          wins: windowPositions,
+          fl: floorIdx
         } : null;
 
         if (segObj) {
@@ -4075,7 +4649,10 @@
       }
 
       if (!extracted.length) throw new Error("No valid wall segments detected.");
+      extracted.sort((a, b) => (a.wall.floorIndex || 0) - (b.wall.floorIndex || 0));
       const walls = extracted.map((x) => x.wall);
+      const maxFloor = walls.reduce((mx, w) => Math.max(mx, w.floorIndex || 0), 0);
+      const finalStoreyCount = Math.max(1, Math.min(20, Math.max(declaredStoreyCount, maxFloor + 1)));
       const rawLayouts = extracted.map((x) => x.seg).filter(Boolean);
       let layoutJson = "";
       if (rawLayouts.length === walls.length && rawLayouts.length > 0) {
@@ -4096,6 +4673,7 @@
         blockWidthMm: widthMm,
         blockHeightMm,
         blockLengthMm,
+        storeyCount: finalStoreyCount,
         wallCount: walls.length,
         wallLengthM: first.length,
         wallHeightM: first.height,
@@ -4136,14 +4714,16 @@
         const structBlock = docSummary ? `\n\n[ATTACHED STRUCTURAL / CAD SOFTWARE DATA (${docLabel})]\n${docSummary}` : "";
         parts.push({
           text: [
-            "Digitize the architectural/structural plan, attached software export, and conversation below into exact 2D geometry JSON so BOTH the Block Calculator totals AND 3D view match faithfully.",
+            "Digitize the architectural/structural plan, attached software export, and conversation below into exact single- or multi-storey 2D/3D geometry JSON so BOTH the Block Calculator totals AND stacked 3D view match faithfully.",
             "Rules:",
             "- Meters for all coordinates, lengths, heights, and opening sizes.",
-            "- Origin (0,0) = bottom-left of plan; +X right, +Y up. Connected corners MUST share identical (x, y) coordinates.",
-            "- NEVER emit duplicate shared internal partition walls between adjacent rooms.",
-            "- Ignore dashed roof eaves/overhangs, steps, furniture, and open archways.",
+            "- MULTI-STOREY STACKING (ProtaStructure / Orion / Multi-Floor Plans): Set `storeyCount` (1 = bungalow, 2 = Ground+1st Floor duplex, etc., 1..20) and assign each wall's 0-based `floorIndex` (0 = Ground/St01, 1 = First/St02, 2 = Second/St03...).",
+            "- SHARED DATUM: Origin (0,0) = bottom-left of building footprint; +X right, +Y up. Align ALL storeys on the SAME (0,0) datum so upper floors stack directly above Ground Floor in 3D (do NOT shift 1st Floor side-by-side).",
+            "- Connected corners MUST share identical (x, y) coordinates.",
+            "- NEVER emit duplicate shared internal partition walls on the SAME storey (`floorIndex`). Expand typical floors into separate floorIndex entries.",
+            "- Ignore dashed roof eaves/overhangs, RC slabs/beams/columns, steps, furniture, and open archways.",
             "- Extract actual schedule sizes per wall into doorWidthM, doorHeightM, windowWidthM, windowHeightM (defaults: door 0.9x2.1m, window 1.2x1.2m, wall heightM 3.0m).",
-            "- Up to 60 unique masonry wall segments.",
+            "- Up to 160 unique masonry wall segments across all storeys.",
             structBlock,
             "",
             "Conversation context:",
@@ -4152,7 +4732,7 @@
         });
         const jsonStr = await callGeminiRest({
           parts,
-          systemText: "You are a precision architectural CAD/BIM digitizer. Return strict JSON wall geometry in meters with zero duplicate partitions.",
+          systemText: "You are a precision architectural CAD/BIM multi-storey digitizer. Return strict JSON wall geometry in meters with storeyCount, floorIndex per wall, shared building origin, and zero duplicate partitions on any floor.",
           responseMimeType: "application/json",
           responseSchema: CALCULATOR_PLAN_RESPONSE_SCHEMA,
           maxOutputTokens: 8192,
@@ -4161,10 +4741,13 @@
         const parsed = JSON.parse(extractCleanJsonStr(jsonStr));
         const nextProject = sanitizeAndBuildExtractedProject(parsed, state.user.uid);
         state.activeProject = nextProject;
+        state.activeEditorStorey = 0;
+        state.activeCadStoreyTab = -1;
         state.activeCadWallTab = 0;
         closeAiOverlay();
         switchTab(1);
-        showToast(`Loaded ${nextProject.wallCount} exact walls into 3D Calculator!`);
+        const storeyMsg = nextProject.storeyCount > 1 ? ` across ${nextProject.storeyCount} storeys` : "";
+        showToast(`Loaded ${nextProject.wallCount} exact walls${storeyMsg} into 3D Calculator!`);
       } catch (err) {
         showToast(err.message || "Could not extract 3D geometry.");
       } finally {

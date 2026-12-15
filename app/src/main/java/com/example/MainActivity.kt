@@ -1625,12 +1625,12 @@ fun CalculatorScreen(
                     )
                 }
                 Slider(
-                    value = project.wastageFactorPercent.toFloat(),
+                    value = project.wastageFactorPercent.toFloat().coerceIn(0f, 25f),
                     onValueChange = {
-                        onUpdateProject { p -> p.copy(wastageFactorPercent = it.toDouble()) }
+                        onUpdateProject { p -> p.copy(wastageFactorPercent = kotlin.math.round(it).toDouble()) }
                     },
                     valueRange = 0f..25f,
-                    steps = 5,
+                    steps = 4,
                     colors = SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.primary,
                         activeTrackColor = MaterialTheme.colorScheme.primary
@@ -2098,7 +2098,8 @@ fun EstimationScreen(
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val extraBlocksCount = (calculations.finalBlockCount - calculations.rawBlockCount.toInt()).coerceAtLeast(0)
+            val baseBlocksCount = if (calculations.rawBlockCount <= 0.0) 0 else kotlin.math.ceil(calculations.rawBlockCount - 1e-9).toInt()
+            val extraBlocksCount = (calculations.finalBlockCount - baseBlocksCount).coerceAtLeast(0)
             
             BoqBreakdownItem(
                 title = "Total Concrete hollow blocks required",

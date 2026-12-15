@@ -2005,15 +2005,20 @@
       const grossArea = effLength * 3.0;
       const openingDeduction = demo3dMode === "frame" ? (3 * 0.9 * 2.1 + 5 * 1.2 * 1.2) : (0.9 * 2.1 + 1.2 * 1.2);
       const netArea = Math.max(2, grossArea - openingDeduction);
-      const blocks = Math.ceil(netArea * 10 * 1.1);
+      const blockAreaWithMortar = ((450 + 12.5) / 1000) * ((225 + 12.5) / 1000);
+      const rawBlocks = netArea / blockAreaWithMortar;
+      const blocks = Math.ceil(rawBlocks * 1.1 - 1e-9);
       const unitRate = blockIn === 9 ? 750 : (blockIn === 6 ? 600 : 480);
-      const cementFactor = blockIn === 9 ? 0.14 : (blockIn === 6 ? 0.11 : 0.085);
-      const sandFactor = blockIn === 9 ? 0.036 : (blockIn === 6 ? 0.028 : 0.021);
-      const cementBags = Math.max(1, Math.ceil(netArea * cementFactor));
-      const sandTonnes = Math.max(0.2, netArea * sandFactor).toFixed(2);
+      const mmNum = blockIn === 9 ? 225 : (blockIn === 6 ? 150 : 100);
+      const solidFraction = mmNum >= 210 ? 0.67 : (mmNum >= 140 ? 0.70 : 0.75);
+      const solidVolPerBlockM3 = 0.45 * 0.225 * (mmNum / 1000) * solidFraction;
+      const dryMixVolM3 = blocks * solidVolPerBlockM3 * 1.25;
+      const cementVolM3 = dryMixVolM3 * (1 / 7);
+      const cementBags = Math.max(1, Math.ceil((cementVolM3 / (50 / 1440)) - 1e-9));
+      const sandVolM3 = dryMixVolM3 * (6 / 7);
+      const sandTonnes = (sandVolM3 * 1.60).toFixed(2);
       const boqBlocksCost = blocks * unitRate;
       const logistics = 25000;
-      const mmNum = blockIn === 9 ? 225 : (blockIn === 6 ? 150 : 100);
       return {
         lengthStr: lengthM.toFixed(1),
         netAreaStr: netArea.toFixed(2),
@@ -2557,7 +2562,7 @@
               <span>${m.blocks} &times; ${demoBlockSize}&quot; Blocks (@ ${formatNaira(m.unitRate)})</span><strong style="color:#fff;">${formatNaira(m.boqBlocksCost)}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:#CBD5E1;margin-bottom:5px;">
-              <span>Mortar Guide</span><strong style="color:#fff;">${m.cementBags} Cement Bags / ${m.sandTonnes}t Sand</strong>
+              <span>Block Mix (1:6)</span><strong style="color:#fff;">${m.cementBags} Cement Bags / ${m.sandTonnes}t Sand</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:#CBD5E1;">
               <span>Logistics &amp; Delivery</span><strong style="color:#fff;">${formatNaira(m.logistics)}</strong>

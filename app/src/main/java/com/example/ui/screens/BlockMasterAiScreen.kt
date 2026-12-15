@@ -5,10 +5,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,12 +39,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddComment
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
@@ -49,10 +55,12 @@ import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -84,6 +92,8 @@ import com.example.ui.viewmodel.AiChatMessage
 import com.example.ui.viewmodel.AiChatUiState
 import com.example.ui.viewmodel.AiChatViewModel
 import com.example.ui.viewmodel.AiConversationSummary
+import com.example.ui.viewmodel.AttachedPlanDocument
+import com.example.ui.viewmodel.StructuralFileParser
 import com.example.utils.getDebugAppCheckSecret
 import com.example.utils.resolveDebugAppCheckSecret
 import kotlinx.coroutines.Dispatchers
@@ -112,9 +122,12 @@ fun BlockMasterAiScreen(
     val quotaStatus by aiViewModel.quotaStatus.collectAsStateWithLifecycle()
     val isExtractingPlan by aiViewModel.isExtractingPlan.collectAsStateWithLifecycle()
     val activePlanBitmap by aiViewModel.activePlanBitmap.collectAsStateWithLifecycle()
+    val activePlanDocument by aiViewModel.activePlanDocument.collectAsStateWithLifecycle()
 
     var inputText by remember { mutableStateOf("") }
     var attachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var attachedDocument by remember { mutableStateOf<AttachedPlanDocument?>(null) }
+    var showAttachMenu by remember { mutableStateOf(false) }
     var showLiveVoiceOverlay by remember { mutableStateOf(false) }
 
     // WhatsApp-style Voice Note recording & playback state
@@ -255,7 +268,9 @@ fun BlockMasterAiScreen(
         }
 
         val imageToSend = attachedBitmap
+        val docToSend = attachedDocument
         attachedBitmap = null
+        attachedDocument = null
         coroutineScope.launch {
             val bytes = withContext(Dispatchers.IO) { file.readBytes() }
             if (bytes.size > 15 * 1024 * 1024) {
@@ -266,7 +281,8 @@ fun BlockMasterAiScreen(
                 audioFilePath = file.absolutePath,
                 audioBytes = bytes,
                 durationSec = duration,
-                attachedImage = imageToSend
+                attachedImage = imageToSend,
+                attachedDocument = docToSend
             )
         }
     }
@@ -345,13 +361,47 @@ fun BlockMasterAiScreen(
     ) { uri: Uri? ->
         if (uri != null) {
             coroutineScope.launch {
-                val decoded = loadScaledBitmapFromUri(context, uri, maxDimensionPx = 1536)
+                val decoded = loadScaledBitmapFromUri(context, uri, maxDimensionPx = 2048)
                 if (decoded != null) {
                     attachedBitmap = decoded
+                    attachedDocument = null
                 } else {
                     Toast.makeText(
                         context,
                         "Could not load that image. Please try another picture.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            coroutineScope.launch {
+                val mime = context.contentResolver.getType(uri).orEmpty().lowercase(Locale.US)
+                val name = resolveUriDisplayName(context, uri)
+                val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
+                val looksImage = mime.startsWith("image/") ||
+                    ext in setOf("png", "jpg", "jpeg", "webp", "bmp", "heic", "heif")
+                if (looksImage) {
+                    val decoded = loadScaledBitmapFromUri(context, uri, maxDimensionPx = 2048)
+                    if (decoded != null) {
+                        attachedBitmap = decoded
+                        attachedDocument = null
+                        return@launch
+                    }
+                }
+                val loadedDoc = loadStructuralDocumentFromUri(context, uri, name, mime)
+                if (loadedDoc != null) {
+                    attachedDocument = loadedDoc
+                    attachedBitmap = null
+                } else {
+                    Toast.makeText(
+                        context,
+                        "Could not read that file (keep size under 15 MB).",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -388,20 +438,23 @@ fun BlockMasterAiScreen(
 
     val isBusy = uiState is AiChatUiState.Loading || uiState is AiChatUiState.Streaming || isExtractingPlan
     val isQuotaBlocked = quotaStatus.isLimitReached
-    val canSend = (inputText.isNotBlank() || attachedBitmap != null) && !isBusy && !isQuotaBlocked
+    val hasPendingAttachment = attachedBitmap != null || attachedDocument != null
+    val canSend = (inputText.isNotBlank() || hasPendingAttachment) && !isBusy && !isQuotaBlocked
 
     val sendCurrentMessage = {
         if (canSend) {
             textToolbar.hide()
             val textToSend = inputText
             val imageToSend = attachedBitmap
+            val docToSend = attachedDocument
             inputText = ""
             attachedBitmap = null
-            aiViewModel.sendMessage(textToSend, imageToSend)
+            attachedDocument = null
+            aiViewModel.sendMessage(textToSend, imageToSend, docToSend)
         }
     }
 
-    val showCalculatorCta = (messages.any { !it.isUser } || activePlanBitmap != null) && !isBusy && !isQuotaBlocked
+    val showCalculatorCta = (messages.any { !it.isUser } || activePlanBitmap != null || activePlanDocument != null || hasPendingAttachment) && !isBusy && !isQuotaBlocked
 
     LaunchedEffect(messages.size, uiState, showCalculatorCta) {
         val totalItems = messages.size + (if (showCalculatorCta) 1 else 0) + (if (isBusy) 1 else 0)
@@ -428,6 +481,7 @@ fun BlockMasterAiScreen(
                 onNewChat = {
                     aiViewModel.startNewChat()
                     attachedBitmap = null
+                    attachedDocument = null
                     coroutineScope.launch { drawerState.close() }
                 },
                 onSelectConversation = { convId ->
@@ -535,6 +589,7 @@ fun BlockMasterAiScreen(
                                     stopVoicePlayback()
                                     textToolbar.hide()
                                     attachedBitmap = null
+                                    attachedDocument = null
                                     aiViewModel.startNewChat()
                                 },
                                 modifier = Modifier.testTag("ai_top_new_chat_button")
@@ -576,7 +631,8 @@ fun BlockMasterAiScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val previewBitmap = attachedBitmap
-                        if (previewBitmap != null) {
+                        val previewDoc = attachedDocument
+                        if (previewBitmap != null || previewDoc != null) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
@@ -592,16 +648,41 @@ fun BlockMasterAiScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Image(
-                                        bitmap = previewBitmap.asImageBitmap(),
-                                        contentDescription = stringResource(R.string.ai_attach_image_cd),
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(52.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                    )
+                                    if (previewBitmap != null) {
+                                        Image(
+                                            bitmap = previewBitmap.asImageBitmap(),
+                                            contentDescription = stringResource(R.string.ai_attach_image_cd),
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(52.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                        )
+                                    } else if (previewDoc != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(52.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = if (previewDoc.formatBadge == "PDF") {
+                                                    Icons.Default.PictureAsPdf
+                                                } else {
+                                                    Icons.Default.Description
+                                                },
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        text = stringResource(R.string.ai_image_attached_badge),
+                                        text = if (previewDoc != null) {
+                                            "${previewDoc.formatBadge}: ${previewDoc.displayName}"
+                                        } else {
+                                            stringResource(R.string.ai_image_attached_badge)
+                                        },
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -610,7 +691,10 @@ fun BlockMasterAiScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     IconButton(
-                                        onClick = { attachedBitmap = null },
+                                        onClick = {
+                                            attachedBitmap = null
+                                            attachedDocument = null
+                                        },
                                         modifier = Modifier.testTag("ai_remove_image_button")
                                     ) {
                                         Icon(
@@ -750,23 +834,23 @@ fun BlockMasterAiScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                IconButton(
+                                FilledTonalIconButton(
                                     onClick = {
                                         if (!isQuotaBlocked) {
-                                            photoPickerLauncher.launch(
-                                                PickVisualMediaRequest(
-                                                    ActivityResultContracts.PickVisualMedia.ImageOnly
-                                                )
-                                            )
+                                            focusManager.clearFocus()
+                                            showAttachMenu = true
                                         }
                                     },
                                     enabled = !isQuotaBlocked && !isBusy,
                                     modifier = Modifier
                                         .size(48.dp)
-                                        .testTag("ai_attach_image_button")
+                                        .testTag("ai_attach_plus_button"),
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                    )
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.AddPhotoAlternate,
+                                        imageVector = Icons.Default.Add,
                                         contentDescription = stringResource(R.string.ai_attach_image_cd),
                                         tint = if (!isQuotaBlocked && !isBusy) {
                                             MaterialTheme.colorScheme.primary
@@ -830,7 +914,7 @@ fun BlockMasterAiScreen(
                                     }
                                 }
 
-                                if (inputText.isNotBlank() || attachedBitmap != null) {
+                                if (inputText.isNotBlank() || hasPendingAttachment) {
                                     FilledIconButton(
                                         onClick = { sendCurrentMessage() },
                                         enabled = canSend,
@@ -1054,6 +1138,11 @@ fun BlockMasterAiScreen(
                                 )
                             }
                         },
+                        onUploadPdfClicked = {
+                            if (!isQuotaBlocked) {
+                                filePickerLauncher.launch(arrayOf("*/*"))
+                            }
+                        },
                         onStartLiveVoice = {
                             openLiveVoiceChat()
                         }
@@ -1075,8 +1164,7 @@ fun BlockMasterAiScreen(
                             )
                         }
 
-                        val hasAssistantReply = messages.any { !it.isUser }
-                        if ((hasAssistantReply || activePlanBitmap != null) && !isBusy && !isQuotaBlocked) {
+                        if (showCalculatorCta) {
                             item(key = "send_to_calculator_cta") {
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
@@ -1091,6 +1179,7 @@ fun BlockMasterAiScreen(
                                             } else {
                                                 aiViewModel.extractPlanToCalculator(
                                                     pendingBitmap = attachedBitmap,
+                                                    pendingDocument = attachedDocument,
                                                     onExtracted = onApplyPlanToCalculator
                                                 )
                                             }
@@ -1157,6 +1246,110 @@ fun BlockMasterAiScreen(
             }
         }
     }
+
+    if (showAttachMenu) {
+        ModalBottomSheet(
+            onDismissRequest = { showAttachMenu = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Attach to BlockMaster AI",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("ai_attach_option_pictures")
+                            .clickable {
+                                showAttachMenu = false
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                                    )
+                                )
+                            }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Image,
+                                contentDescription = "Attach picture or drawing image",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Text(
+                                text = "Pictures",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Floor plans, drawings & site photos",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("ai_attach_option_files")
+                            .clickable {
+                                showAttachMenu = false
+                                filePickerLauncher.launch(arrayOf("*/*"))
+                            }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AttachFile,
+                                contentDescription = "Attach file from phone storage",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Text(
+                                text = "Files",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Prota, Orion, DXF, IFC, PDF, XLSX, CSV",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+        }
+    }
 }
 
 private suspend fun loadScaledBitmapFromUri(
@@ -1165,6 +1358,17 @@ private suspend fun loadScaledBitmapFromUri(
     maxDimensionPx: Int
 ): Bitmap? = withContext(Dispatchers.IO) {
     try {
+        val orientation = try {
+            context.contentResolver.openInputStream(uri)?.use { exifStream ->
+                ExifInterface(exifStream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
+        } catch (_: Exception) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+
         val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { stream ->
             BitmapFactory.decodeStream(stream, null, boundsOpts)
@@ -1178,22 +1382,82 @@ private suspend fun loadScaledBitmapFromUri(
             sampleSize *= 2
         }
 
-        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
         val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
             BitmapFactory.decodeStream(stream, null, decodeOpts)
         } ?: return@withContext null
 
-        val longest = max(raw.width, raw.height)
+        val upright = applyExifOrientation(raw, orientation)
+        val longest = max(upright.width, upright.height)
         if (longest <= maxDimensionPx) {
-            raw
+            upright
         } else {
             val scale = maxDimensionPx.toFloat() / longest.toFloat()
-            val targetW = (raw.width * scale).toInt().coerceAtLeast(1)
-            val targetH = (raw.height * scale).toInt().coerceAtLeast(1)
-            val scaled = Bitmap.createScaledBitmap(raw, targetW, targetH, true)
-            if (scaled != raw) raw.recycle()
+            val targetW = (upright.width * scale).toInt().coerceAtLeast(1)
+            val targetH = (upright.height * scale).toInt().coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(upright, targetW, targetH, true)
+            if (scaled != upright) upright.recycle()
             scaled
         }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+        else -> return bitmap
+    }
+    return try {
+        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (rotated != bitmap) bitmap.recycle()
+        rotated
+    } catch (_: Exception) {
+        bitmap
+    }
+}
+
+private fun resolveUriDisplayName(context: Context, uri: Uri): String {
+    var displayName = "Structural_Plan"
+    try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) {
+                    cursor.getString(idx)?.takeIf { it.isNotBlank() }?.let { displayName = it }
+                }
+            }
+        }
+    } catch (_: Exception) {
+    }
+    return displayName
+}
+
+private suspend fun loadStructuralDocumentFromUri(
+    context: Context,
+    uri: Uri,
+    resolvedName: String,
+    resolvedMime: String
+): AttachedPlanDocument? = withContext(Dispatchers.IO) {
+    try {
+        val maxBytes = 15 * 1024 * 1024
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: return@withContext null
+        if (bytes.isEmpty() || bytes.size > maxBytes) return@withContext null
+        StructuralFileParser.parseDocument(
+            bytes = bytes,
+            displayName = resolvedName,
+            mimeType = resolvedMime
+        )
     } catch (_: Exception) {
         null
     }
@@ -1411,11 +1675,12 @@ private fun AiWelcomeState(
     modifier: Modifier = Modifier,
     onPromptSelected: (String) -> Unit,
     onUploadPlanClicked: () -> Unit,
+    onUploadPdfClicked: () -> Unit,
     onStartLiveVoice: () -> Unit
 ) {
     val starterPrompts = listOf(
         "How many 9-inch blocks are needed for a 10m x 3m wall?",
-        "What is the recommended cement and sharp sand ratio for block laying?",
+        "What cement and sharp sand volume is needed for 1,000 9-inch blocks at 1:6 mix?",
         "How much wastage buffer should I include on site?"
     )
 
@@ -1458,31 +1723,63 @@ private fun AiWelcomeState(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = promptsEnabled) { onUploadPlanClicked() }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(enabled = promptsEnabled) { onUploadPlanClicked() }
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AddPhotoAlternate,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Upload architectural / structural plan to analyze",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Image,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "Attach Picture",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(enabled = promptsEnabled) { onUploadPdfClicked() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AttachFile,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "Attach CAD / File",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
 
@@ -1574,6 +1871,37 @@ private fun ChatBubble(
                             .heightIn(max = 180.dp)
                             .clip(RoundedCornerShape(10.dp))
                     )
+                }
+                val docLabel = message.pdfDocLabel
+                if (!docLabel.isNullOrBlank()) {
+                    val docBadge = message.pdfDocBadge ?: "FILE"
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.Black.copy(alpha = 0.18f))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (docBadge == "PDF") {
+                                Icons.Default.PictureAsPdf
+                            } else {
+                                Icons.Default.Description
+                            },
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "[$docBadge] $docLabel",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 val localVoicePath = message.voiceNotePath

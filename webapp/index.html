@@ -837,14 +837,36 @@
       <div id="aiMessages" class="ai-messages"></div>
 
       <div id="aiPendingAttachment" style="display:none;padding:6px 12px;background:var(--surface-var);align-items:center;justify-content:space-between;gap:8px;">
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <img id="aiAttachThumb" alt="Attached plan" style="width:36px;height:36px;object-fit:cover;border-radius:6px;" />
-          <span style="font-size:11.5px;font-weight:700;">Floor plan / photo attached</span>
+          <div id="aiAttachDocBadge" style="display:none;min-width:36px;height:36px;padding:0 6px;border-radius:6px;background:rgba(59,130,246,0.2);color:var(--primary);font-size:10px;font-weight:900;align-items:center;justify-content:center;gap:3px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span id="aiAttachBadgeText">FILE</span>
+          </div>
+          <span id="aiAttachLabel" style="font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Attachment ready</span>
         </div>
-        <button type="button" onclick="clearAiAttachment()" style="background:none;border:none;color:var(--danger);font-weight:800;font-size:16px;cursor:pointer;">&times;</button>
+        <button type="button" onclick="clearAiAttachment()" style="background:none;border:none;color:var(--danger);font-weight:800;font-size:16px;cursor:pointer;" aria-label="Remove attachment">&times;</button>
       </div>
 
-      <div class="ai-composer">
+      <div class="ai-composer" style="position:relative;">
+        <div id="aiAttachMenu" style="display:none;position:absolute;bottom:calc(100% + 8px);left:10px;right:10px;z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px;box-shadow:0 12px 30px rgba(0,0,0,0.35);">
+          <div class="row-between" style="margin-bottom:8px;">
+            <strong style="font-size:12.5px;">Attach to BlockMaster AI</strong>
+            <button type="button" onclick="toggleAiAttachMenu(false)" style="background:none;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;line-height:1;" aria-label="Close attach menu">&times;</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" class="btn btn-subtle" style="flex-direction:column;gap:5px;padding:12px 8px;border:1px solid rgba(59,130,246,0.35);background:rgba(59,130,246,0.1);" onclick="pickAiAttachment('image')">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span style="font-size:12.5px;font-weight:800;color:var(--primary);">Pictures</span>
+              <span style="font-size:10px;color:var(--text-muted);font-weight:600;line-height:1.25;">Drawings &amp; Photos</span>
+            </button>
+            <button type="button" class="btn btn-subtle" style="flex-direction:column;gap:5px;padding:12px 8px;border:1px solid rgba(59,130,246,0.35);background:rgba(16,185,129,0.1);" onclick="pickAiAttachment('file')">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span style="font-size:12.5px;font-weight:800;color:var(--primary);">Files</span>
+              <span style="font-size:10px;color:var(--text-muted);font-weight:600;line-height:1.25;">Prota, Orion, DXF, IFC, PDF, XLSX</span>
+            </button>
+          </div>
+        </div>
         <div id="aiRecordingBar" style="display:none;align-items:center;justify-content:space-between;padding:6px 10px;margin-bottom:6px;border-radius:10px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);">
           <span id="aiRecordingTimer" style="font-size:12px;font-weight:700;color:#EF4444;">Recording voice note... 0:00</span>
           <div style="display:flex;gap:8px;">
@@ -853,9 +875,10 @@
           </div>
         </div>
         <div class="ai-input-row">
-          <input type="file" id="aiFileInput" accept="image/*" style="display:none;" onchange="handleAiImagePicked(event)" />
-          <button type="button" class="btn btn-subtle" style="min-height:44px;width:44px;padding:0;" onclick="document.getElementById('aiFileInput').click()" aria-label="Attach architectural drawing">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <input type="file" id="aiImageFileInput" accept="image/*" style="display:none;" onchange="handleAiFilePicked(event)" />
+          <input type="file" id="aiDocFileInput" accept="*/*" style="display:none;" onchange="handleAiFilePicked(event)" />
+          <button type="button" id="aiAttachPlusBtn" class="btn btn-subtle" style="min-height:44px;width:44px;padding:0;" onclick="toggleAiAttachMenu()" aria-label="Add image or structural file" title="Attach Picture or File">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
           <button type="button" id="aiMicBtn" class="btn btn-subtle" style="min-height:44px;width:44px;padding:0;" onclick="toggleVoiceNoteRecording()" aria-label="Record WhatsApp-style voice note">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
@@ -1058,7 +1081,14 @@
       aiImageBase64: null,
       aiImageMime: "image/jpeg",
       aiImagePreviewUrl: "",
+      aiAttachName: "",
+      aiDocBadge: "",
+      aiDocSummaryText: null,
       aiPlanContextBase64: null,
+      aiPlanContextMime: "image/jpeg",
+      aiPlanContextSummaryText: null,
+      aiPlanContextName: "",
+      aiPlanContextBadge: "",
       // Voice Notes & Live Voice
       liveGender: localStorage.getItem("bm_voice_gender") === "MALE" ? "MALE" : "FEMALE",
       livePhase: "PAUSED",
@@ -1367,8 +1397,8 @@
       let gross = 0;
       let openings = 0;
       walls.forEach((w) => {
-        const h = w.height > 0 ? w.height : 3.0;
-        const l = w.length > 0 ? w.length : 15.0;
+        const h = Math.max(0, Number(w.height) || 0);
+        const l = Math.max(0, Number(w.length) || 0);
         gross += l * h;
         const dc = Math.max(0, w.doorCount || 0);
         const wc = Math.max(0, w.windowCount || 0);
@@ -1380,17 +1410,19 @@
       });
       const net = Math.max(0, gross - openings);
       const mortarJointMm = 12.5;
-      const bLen = (p.blockLengthMm || 450) + mortarJointMm;
-      const bHt = (p.blockHeightMm || 225) + mortarJointMm;
+      const effLenMm = Number(p.blockLengthMm) > 0 ? Number(p.blockLengthMm) : 450;
+      const effHtMm = Number(p.blockHeightMm) > 0 ? Number(p.blockHeightMm) : 225;
+      const effWidthMm = Number(p.blockWidthMm) > 0 ? Number(p.blockWidthMm) : 225;
+      const bLen = effLenMm + mortarJointMm;
+      const bHt = effHtMm + mortarJointMm;
       const blockArea = (bLen / 1000.0) * (bHt / 1000.0);
       const rawBlocks = blockArea > 0 ? net / blockArea : 0;
-      const wastePct = Number(p.wastageFactorPercent) || 0;
-      const finalBlocks = wastePct > 0 ? Math.ceil(rawBlocks * (1 + wastePct / 100.0)) : Math.ceil(rawBlocks);
-      const bWidth = Number(p.blockWidthMm) || 225;
-      const bLenM = (Number(p.blockLengthMm) || 450) / 1000.0;
-      const bHtM = (Number(p.blockHeightMm) || 225) / 1000.0;
-      const bWidM = bWidth / 1000.0;
-      const solidFraction = bWidth >= 210 ? 0.67 : (bWidth >= 140 ? 0.70 : 0.75);
+      const wastePct = Math.max(0, Number(p.wastageFactorPercent) || 0);
+      const finalBlocks = rawBlocks <= 0 ? 0 : Math.max(0, Math.ceil(rawBlocks * (1 + wastePct / 100.0) - 1e-9));
+      const bLenM = effLenMm / 1000.0;
+      const bHtM = effHtMm / 1000.0;
+      const bWidM = effWidthMm / 1000.0;
+      const solidFraction = effWidthMm >= 210 ? 0.67 : (effWidthMm >= 140 ? 0.70 : 0.75);
       const solidVolPerBlockM3 = bLenM * bHtM * bWidM * solidFraction;
       const dryMixVolumeM3 = finalBlocks * solidVolPerBlockM3 * 1.25;
       const mixCementParts = Number(p.mixCementParts) > 0 ? Number(p.mixCementParts) : 1.0;
@@ -1399,7 +1431,7 @@
       const oneBagCementVolM3 = 50.0 / 1440.0; // Nigeria 50kg OPC cement @ 1440 kg/m3
       const cementVolumeM3 = dryMixVolumeM3 * (mixCementParts / totalMixParts);
       const exactCementBags = cementVolumeM3 / oneBagCementVolM3;
-      const cementBags = finalBlocks > 0 ? Math.max(1, Math.ceil(exactCementBags)) : 0;
+      const cementBags = (finalBlocks > 0 && exactCementBags > 0) ? Math.max(1, Math.ceil(exactCementBags - 1e-9)) : 0;
       const sandVolumeM3 = dryMixVolumeM3 * (mixSandParts / totalMixParts);
       const sandTonnes = sandVolumeM3 * 1.60; // Nigeria sharp sand @ 1600 kg/m3
       const blockCost = finalBlocks * (Number(p.pricePerBlockNaira) || 0);
@@ -1426,19 +1458,22 @@
 
     function populateProjectEstimates(p) {
       const m = calculateMetrics(p);
+      const laborRate = Number.isFinite(Number(p.pricePerLaborLayNaira)) ? Number(p.pricePerLaborLayNaira) : 250;
+      const cementRate = Number.isFinite(Number(p.pricePerCementBagNaira)) ? Number(p.pricePerCementBagNaira) : 9500;
+      const sandRate = Number.isFinite(Number(p.pricePerSandTonneNaira)) ? Number(p.pricePerSandTonneNaira) : 12000;
       return {
         ...p,
         estimatedBlockCount: m.finalBlockCount,
         estimatedCementBags: m.cementBagsCount,
         estimatedSandTonnes: m.sandTonnes,
-        estimatedLaborCost: m.finalBlockCount * (Number(p.pricePerLaborLayNaira) || 250),
+        estimatedLaborCost: m.finalBlockCount * laborRate,
         estimatedTotalCost: m.totalBoqCost,
         estimatedNetWallAreaM2: m.netWallAreaM2,
         estimatedGrossWallAreaM2: m.grossWallAreaM2,
         estimatedOpeningsAreaM2: m.openingsAreaM2,
         estimatedBlockCost: m.blockCost,
-        estimatedCementBagsCost: m.cementBagsCount * (Number(p.pricePerCementBagNaira) || 9500),
-        estimatedSandCost: m.sandTonnes * (Number(p.pricePerSandTonneNaira) || 12000)
+        estimatedCementBagsCost: m.cementBagsCount * cementRate,
+        estimatedSandCost: m.sandTonnes * sandRate
       };
     }
 
@@ -1970,7 +2005,7 @@
         <div class="section-kicker">Wall Layout &amp; Openings</div>
         <div class="card">
           <div class="grid-2">
-            <div class="field"><label for="calcWallCountIn">No. of Walls</label><input id="calcWallCountIn" class="input" type="number" inputmode="numeric" min="1" max="36" value="${p.wallCount}" oninput="onWallCountChanged(this.value)" onblur="onWallCountBlur(this)" /></div>
+            <div class="field"><label for="calcWallCountIn">No. of Walls</label><input id="calcWallCountIn" class="input" type="number" inputmode="numeric" min="1" max="60" value="${p.wallCount}" oninput="onWallCountChanged(this.value)" onblur="onWallCountBlur(this)" /></div>
             <div class="field"><label>Wastage Buffer (%)</label><input class="input" type="number" min="0" max="35" value="${p.wastageFactorPercent}" oninput="onWastageChanged(this.value)" /></div>
           </div>
           <div id="wallsListContainer">
@@ -2170,7 +2205,7 @@
       if (trimmed === "") return; // Let user erase digits freely without snapping back to 1
       const parsed = parseInt(trimmed, 10);
       if (!Number.isFinite(parsed) || parsed < 1) return;
-      const cnt = Math.min(36, parsed);
+      const cnt = Math.min(60, parsed);
       const nextProj = { ...state.activeProject, wallCount: cnt, wallLayoutJson: "" };
       const scaledWalls = getParsedWalls(nextProj);
       state.activeProject = { ...nextProj, wallDimensionsText: serializeWalls(scaledWalls) };
@@ -2183,7 +2218,7 @@
     };
     window.onWallCountBlur = function (el) {
       const parsed = parseInt(String(el.value || "").trim(), 10);
-      const cnt = Number.isFinite(parsed) ? Math.max(1, Math.min(36, parsed)) : 1;
+      const cnt = Number.isFinite(parsed) ? Math.max(1, Math.min(60, parsed)) : 1;
       el.value = String(cnt);
       if (state.activeProject.wallCount !== cnt) {
         const nextProj = { ...state.activeProject, wallCount: cnt, wallLayoutJson: "" };
@@ -2587,7 +2622,8 @@
     function renderEstimate(el) {
       const p = state.activeProject;
       const m = calculateMetrics(p);
-      const extraBlocks = Math.max(0, m.finalBlockCount - Math.floor(m.rawBlockCount));
+      const baseBlocks = m.rawBlockCount <= 0 ? 0 : Math.ceil(m.rawBlockCount - 1e-9);
+      const extraBlocks = Math.max(0, m.finalBlockCount - baseBlocks);
 
       el.innerHTML = `
         <div class="card">
@@ -2637,7 +2673,8 @@
       state.activeProject = { ...state.activeProject, [field]: parseFloat(val) || 0 };
       const p = state.activeProject;
       const m = calculateMetrics(p);
-      const extraBlocks = Math.max(0, m.finalBlockCount - Math.floor(m.rawBlockCount));
+      const baseBlocks = m.rawBlockCount <= 0 ? 0 : Math.ceil(m.rawBlockCount - 1e-9);
+      const extraBlocks = Math.max(0, m.finalBlockCount - baseBlocks);
       const g = document.getElementById("estGrandTotal"); if (g) g.textContent = formatCurrency(m.totalBoqCost);
       const b = document.getElementById("estBlockSubtotal"); if (b) b.textContent = formatCurrency(m.blockCost);
       const w = document.getElementById("estWasteSubtotal"); if (w) w.textContent = formatCurrency(extraBlocks * (p.pricePerBlockNaira || 0));
@@ -2666,7 +2703,8 @@
         const wins = walls.reduce((a, w) => a + (w.windowCount || 0), 0);
         const totLen = walls.reduce((a, w) => a + (w.length || 0), 0);
         const avgH = walls.reduce((a, w) => a + (w.height || 3), 0) / (walls.length || 1);
-        const extra = Math.max(0, m.finalBlockCount - Math.ceil(m.rawBlockCount));
+        const baseRounded = m.rawBlockCount <= 0 ? 0 : Math.ceil(m.rawBlockCount - 1e-9);
+        const extra = Math.max(0, m.finalBlockCount - baseRounded);
 
         totGross += m.grossWallAreaM2; totOpen += m.openingsAreaM2; totNet += m.netWallAreaM2;
         totBlocks += m.finalBlockCount; totCement += m.cementBagsCount; totSand += m.sandTonnes;
@@ -3001,12 +3039,23 @@
       state.aiMessages = [];
       state.aiStreamingText = "";
       state.aiPlanContextBase64 = null;
+      state.aiPlanContextMime = "image/jpeg";
+      state.aiPlanContextSummaryText = null;
+      state.aiPlanContextName = "";
+      state.aiPlanContextBadge = "";
+      clearAiAttachment();
       if (state._unsubAiMsgs) { state._unsubAiMsgs(); state._unsubAiMsgs = null; }
       renderAiMessages();
     };
 
     window.selectAiConversation = function (convId) {
       state.activeConvId = convId;
+      state.aiPlanContextBase64 = null;
+      state.aiPlanContextMime = "image/jpeg";
+      state.aiPlanContextSummaryText = null;
+      state.aiPlanContextName = "";
+      state.aiPlanContextBadge = "";
+      clearAiAttachment();
       toggleAiDrawer(false);
       if (state._unsubAiMsgs) state._unsubAiMsgs();
       const mq = query(collection(firestore, "users", state.user.uid, "ai_conversations", convId, "messages"), orderBy("seqTimeMs", "asc"));
@@ -3044,7 +3093,8 @@
       const el = document.getElementById("aiMessages");
       const extBar = document.getElementById("aiExtractBar");
       if (!el) return;
-      if (extBar) extBar.style.display = state.aiMessages.length > 0 ? "flex" : "none";
+      const hasAnyContext = state.aiMessages.length > 0 || state.aiPlanContextBase64 || state.aiImageBase64 || state.aiDocSummaryText || state.aiPlanContextSummaryText;
+      if (extBar) extBar.style.display = hasAnyContext ? "flex" : "none";
 
       if (!state.aiMessages.length && !state.aiStreamingText) {
         el.innerHTML = `
@@ -3052,11 +3102,13 @@
             <img src="./icon-192.png" alt="BlockMaster AI" style="width:58px;height:58px;border-radius:16px;margin-bottom:10px;" />
             <h3 style="font-size:17px;margin-bottom:6px;">BlockMaster AI</h3>
             <p style="font-size:12.5px;color:var(--text-muted);line-height:1.5;margin-bottom:14px;">
-              Upload a floor plan, send a WhatsApp-style voice note, ask block/cement/Naira BOQ questions, or tap <strong>Live Voice</strong>.
+              Tap <strong>+</strong> to attach floor plan pictures or structural software files (ProtaStructure, Orion, DXF, IFC, PDF, XLSX, CSV), send a voice note, or start <strong>Live Voice</strong>.
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;">
-              <button type="button" class="cad-pill" onclick="fillAiPrompt('How many 9-inch blocks and cement bags for a 15m x 3m fence with 1 gate?')">15m Fence Quote</button>
-              <button type="button" class="cad-pill" onclick="fillAiPrompt('Compare 9-inch vs 6-inch blocks cost for a 2-bedroom flat in Nigeria')">9&quot; vs 6&quot; Blocks</button>
+              <button type="button" class="cad-pill" onclick="pickAiAttachment('image')">Attach Picture</button>
+              <button type="button" class="cad-pill" onclick="pickAiAttachment('file')">Attach CAD / Structural File</button>
+              <button type="button" class="cad-pill" onclick="fillAiPrompt('How many 9-inch blocks, cement bags and sand tonnes (1:6 mix) for a 15m x 3m fence with 1 gate?')">15m Fence Quote</button>
+              <button type="button" class="cad-pill" onclick="fillAiPrompt('Compare 9-inch vs 6-inch blocks and NIS 87 molding materials for a 2-bedroom flat in Nigeria')">9&quot; vs 6&quot; Blocks</button>
             </div>
           </div>
         `;
@@ -3074,28 +3126,481 @@
       sendAiPrompt();
     };
 
-    window.handleAiImagePicked = function (e) {
+    window.toggleAiAttachMenu = function (force) {
+      const menu = document.getElementById("aiAttachMenu");
+      if (!menu) return;
+      const open = typeof force === "boolean" ? force : (menu.style.display === "none" || !menu.style.display);
+      menu.style.display = open ? "block" : "none";
+    };
+
+    window.pickAiAttachment = function (kind) {
+      toggleAiAttachMenu(false);
+      const id = kind === "image" ? "aiImageFileInput" : "aiDocFileInput";
+      const inp = document.getElementById(id);
+      if (inp) {
+        inp.value = "";
+        inp.click();
+      }
+    };
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read selected file."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readFileAsArrayBuffer(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Could not read selected file."));
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function downscaleImageDataUrl(dataUrl, maxDim = 2048, quality = 0.90) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          if (!w || !h) { resolve({ dataUrl, mime: "image/jpeg" }); return; }
+          const longest = Math.max(w, h);
+          const scale = longest > maxDim ? (maxDim / longest) : 1;
+          const cw = Math.max(1, Math.round(w * scale));
+          const ch = Math.max(1, Math.round(h * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = cw;
+          canvas.height = ch;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          const outUrl = canvas.toDataURL("image/jpeg", quality);
+          resolve({ dataUrl: outUrl, mime: "image/jpeg" });
+        };
+        img.onerror = () => reject(new Error("Invalid image format."));
+        img.src = dataUrl;
+      });
+    }
+
+    /* Structural & Architectural Software Parser (DXF, IFC, ETABS, XLSX, DOCX, CSV, TXT, Prota, Orion, DWG, PDF) */
+    const MAX_STRUCTURAL_DIGEST_CHARS = 42000;
+
+    function decodeBytesText(bytes) {
+      if (!bytes || !bytes.length) return "";
+      if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+        return new TextDecoder("utf-16le").decode(bytes.subarray(2));
+      }
+      if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+        return new TextDecoder("utf-16be").decode(bytes.subarray(2));
+      }
+      if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+        return new TextDecoder("utf-8").decode(bytes.subarray(3));
+      }
+      return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    }
+
+    async function unzipEntriesMap(bytes) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const entries = new Map();
+      // Locate End of Central Directory (0x06054b50)
+      let eocd = -1;
+      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65560); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) return entries;
+      const cdOffset = view.getUint32(eocd + 16, true);
+      const total = view.getUint16(eocd + 10, true);
+      let ptr = cdOffset;
+      for (let k = 0; k < total && ptr + 46 <= bytes.length; k++) {
+        if (view.getUint32(ptr, true) !== 0x02014b50) break;
+        const method = view.getUint16(ptr + 10, true);
+        const compSize = view.getUint32(ptr + 20, true);
+        const nameLen = view.getUint16(ptr + 28, true);
+        const extraLen = view.getUint16(ptr + 30, true);
+        const commLen = view.getUint16(ptr + 32, true);
+        const lfhOffset = view.getUint32(ptr + 42, true);
+        const name = new TextDecoder().decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+        ptr += 46 + nameLen + extraLen + commLen;
+        if (name.endsWith("/") || compSize > 8 * 1024 * 1024) continue;
+        if (lfhOffset + 30 > bytes.length || view.getUint32(lfhOffset, true) !== 0x04034b50) continue;
+        const lNameLen = view.getUint16(lfhOffset + 26, true);
+        const lExtraLen = view.getUint16(lfhOffset + 28, true);
+        const dataStart = lfhOffset + 30 + lNameLen + lExtraLen;
+        const compBytes = bytes.subarray(dataStart, dataStart + compSize);
+        if (method === 0) {
+          entries.set(name, compBytes);
+        } else if (method === 8 && typeof DecompressionStream !== "undefined") {
+          try {
+            const ds = new DecompressionStream("deflate-raw");
+            const writer = ds.writable.getWriter();
+            writer.write(compBytes);
+            writer.close();
+            const ab = await new Response(ds.readable).arrayBuffer();
+            entries.set(name, new Uint8Array(ab));
+          } catch (_) {}
+        }
+      }
+      return entries;
+    }
+
+    function parseDxfTextSummary(text, fileName) {
+      const rawLines = text.split(/\r?\n/).map((s) => s.trim());
+      let section = "", curVar = "", insUnits = -1;
+      const dxfLines = [], dxfPolys = [], dxfLabels = [], dxfInserts = [];
+      const layerCounts = {};
+      let active = "", layer = "0", x1 = NaN, y1 = NaN, x2 = NaN, y2 = NaN, polyClosed = false, polyPts = [], pendX = NaN, lbl = "", ins = "";
+
+      const flush = () => {
+        if (!active) return;
+        layerCounts[layer] = (layerCounts[layer] || 0) + 1;
+        if (active === "LINE" && [x1, y1, x2, y2].every(Number.isFinite) && Math.hypot(x2 - x1, y2 - y1) > 1e-3 && dxfLines.length < 2500) {
+          dxfLines.push({ layer, x1, y1, x2, y2 });
+        } else if ((active === "LWPOLYLINE" || active === "POLYLINE") && polyPts.length >= 2 && dxfPolys.length < 800) {
+          dxfPolys.push({ layer, closed: polyClosed, pts: polyPts });
+        } else if ((active === "TEXT" || active === "MTEXT") && lbl.trim() && Number.isFinite(x1) && Number.isFinite(y1) && dxfLabels.length < 600) {
+          const clean = lbl.replace(/\\P/g, " ").replace(/\\[A-Za-z][^;]*;/g, "").replace(/[{}]/g, "").trim();
+          if (clean) dxfLabels.push({ layer, text: clean.slice(0, 80), x: x1, y: y1 });
+        } else if (active === "INSERT" && ins.trim() && Number.isFinite(x1) && Number.isFinite(y1) && dxfInserts.length < 600) {
+          dxfInserts.push({ layer, name: ins.trim(), x: x1, y: y1 });
+        }
+        active = ""; layer = "0"; x1 = y1 = x2 = y2 = pendX = NaN; polyClosed = false; polyPts = []; lbl = ""; ins = "";
+      };
+
+      for (let i = 0; i + 1 < rawLines.length; i += 2) {
+        const code = parseInt(rawLines[i], 10);
+        const val = rawLines[i + 1];
+        if (!Number.isFinite(code)) continue;
+        if (code === 0 && val === "SECTION") {
+          flush();
+          if (i + 3 < rawLines.length && parseInt(rawLines[i + 2], 10) === 2) { section = rawLines[i + 3].toUpperCase(); i += 2; }
+          continue;
+        }
+        if (code === 0 && val === "ENDSEC") { flush(); section = ""; continue; }
+        if (section === "HEADER") {
+          if (code === 9) curVar = val;
+          else if (curVar === "$INSUNITS" && code === 70) insUnits = parseInt(val, 10);
+        } else if (section === "ENTITIES") {
+          if (code === 0) { flush(); active = val.toUpperCase(); }
+          else if (code === 8) layer = val || "0";
+          else if (code === 10) { const n = Number(val); if (Number.isFinite(n)) { if (active === "LWPOLYLINE") pendX = n; else x1 = n; } }
+          else if (code === 20) { const n = Number(val); if (Number.isFinite(n)) { if (active === "LWPOLYLINE") { if (Number.isFinite(pendX)) { polyPts.push([pendX, n]); pendX = NaN; } } else y1 = n; } }
+          else if (code === 11) { const n = Number(val); if (Number.isFinite(n)) x2 = n; }
+          else if (code === 21) { const n = Number(val); if (Number.isFinite(n)) y2 = n; }
+          else if (code === 70 && active === "LWPOLYLINE") polyClosed = ((parseInt(val, 10) || 0) & 1) === 1;
+          else if ((code === 1 || code === 3) && (active === "TEXT" || active === "MTEXT")) lbl += val;
+          else if (code === 2 && active === "INSERT") ins = val;
+        }
+      }
+      flush();
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const track = (x, y) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
+      dxfLines.forEach((s) => { track(s.x1, s.y1); track(s.x2, s.y2); });
+      dxfPolys.forEach((p) => p.pts.forEach(([x, y]) => track(x, y)));
+      if (!Number.isFinite(minX)) { minX = maxX = minY = maxY = 0; }
+      const span = Math.max(maxX - minX, maxY - minY);
+      let unitLabel = "Meters", toM = 1.0;
+      if (insUnits === 1) { unitLabel = "Inches (INSUNITS=1)"; toM = 0.0254; }
+      else if (insUnits === 2) { unitLabel = "Feet (INSUNITS=2)"; toM = 0.3048; }
+      else if (insUnits === 4) { unitLabel = "Millimeters (INSUNITS=4)"; toM = 0.001; }
+      else if (insUnits === 5) { unitLabel = "Centimeters (INSUNITS=5)"; toM = 0.01; }
+      else if (insUnits === 6) { unitLabel = "Meters (INSUNITS=6)"; toM = 1.0; }
+      else if (span > 1500) { unitLabel = `Inferred Millimeters (span=${Math.round(span)})`; toM = 0.001; }
+      else if (span > 150) { unitLabel = `Inferred Centimeters (span=${Math.round(span)})`; toM = 0.01; }
+
+      const segs = [];
+      dxfLines.forEach((s) => {
+        const ax = (s.x1 - minX) * toM, ay = (s.y1 - minY) * toM, bx = (s.x2 - minX) * toM, by = (s.y2 - minY) * toM;
+        const len = Math.hypot(bx - ax, by - ay);
+        if (len >= 0.25) segs.push({ layer: s.layer, ax, ay, bx, by, len });
+      });
+      dxfPolys.forEach((p) => {
+        const cnt = p.closed ? p.pts.length : p.pts.length - 1;
+        for (let k = 0; k < cnt; k++) {
+          const p1 = p.pts[k], p2 = p.pts[(k + 1) % p.pts.length];
+          const ax = (p1[0] - minX) * toM, ay = (p1[1] - minY) * toM, bx = (p2[0] - minX) * toM, by = (p2[1] - minY) * toM;
+          const len = Math.hypot(bx - ax, by - ay);
+          if (len >= 0.25) segs.push({ layer: p.layer, ax, ay, bx, by, len });
+        }
+      });
+      const wallRe = /(wall|block|masonry|part|arch|a-wall|s-wall|ext|int|grid|beam|0)/i;
+      segs.sort((a, b) => ((wallRe.test(b.layer) ? 1000 : 0) + b.len) - ((wallRe.test(a.layer) ? 1000 : 0) + a.len));
+
+      const out = [
+        `=== ARCHITECTURAL / STRUCTURAL DXF CAD DIGEST: ${fileName} ===`,
+        `Units: ${unitLabel} | Normalized Footprint: ${round2((maxX - minX) * toM)}m x ${round2((maxY - minY) * toM)}m`,
+        `Layers: ${Object.entries(layerCounts).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `${k}(${v})`).join(", ")}`,
+        "",
+        "Vector Segments Normalized to (0,0) in METERS:"
+      ];
+      segs.slice(0, 360).forEach((s) => out.push(`[${s.layer}] (${round2(s.ax)},${round2(s.ay)}) -> (${round2(s.bx)},${round2(s.by)}) = ${round2(s.len)}m`));
+      if (dxfInserts.length) {
+        out.push("", "CAD Block Inserts (Doors / Windows / Columns) in METERS:");
+        dxfInserts.slice(0, 150).forEach((d) => out.push(`[${d.layer}] block=${d.name} at (${round2((d.x - minX) * toM)},${round2((d.y - minY) * toM)})`));
+      }
+      if (dxfLabels.length) {
+        out.push("", "Drawing Text / Grid / Schedule Annotations in METERS:");
+        dxfLabels.slice(0, 220).forEach((l) => out.push(`[${l.layer}] "${l.text}" at (${round2((l.x - minX) * toM)},${round2((l.y - minY) * toM)})`));
+      }
+      return out.join("\n").slice(0, MAX_STRUCTURAL_DIGEST_CHARS);
+    }
+
+    function parseIfcTextSummary(text, fileName) {
+      const re = /^#\d+\s*=\s*(IFCSIUNIT|IFCUNITASSIGNMENT|IFCBUILDINGSTOREY|IFCSPACE|IFCWALL|IFCWALLSTANDARDCASE|IFCCURTAINWALL|IFCDOOR|IFCWINDOW|IFCCOLUMN|IFCBEAM|IFCSLAB|IFCPROPERTYSINGLEVALUE|IFCQUANTITYLENGTH|IFCQUANTITYAREA)\s*\(/i;
+      const out = [`=== BIM IFC ARCHITECTURAL/STRUCTURAL MODEL DIGEST: ${fileName} ===`];
+      let total = out[0].length;
+      for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim();
+        if (re.test(line)) {
+          const item = line.slice(0, 240);
+          out.push(item);
+          total += item.length + 1;
+          if (total >= MAX_STRUCTURAL_DIGEST_CHARS - 200) break;
+        }
+      }
+      if (out.length === 1) out.push(text.slice(0, MAX_STRUCTURAL_DIGEST_CHARS - 200));
+      return out.join("\n").slice(0, MAX_STRUCTURAL_DIGEST_CHARS);
+    }
+
+    async function parseXlsxBytesSummary(bytes, fileName) {
+      const entries = await unzipEntriesMap(bytes);
+      if (!entries.size) return `=== EXCEL WORKBOOK (${fileName}) ===\nCould not read compressed XML workbook. Export as CSV, DXF, or PDF.`;
+      const sharedStrings = [];
+      const ssBytes = entries.get("xl/sharedStrings.xml") || entries.get("xl/sharedstrings.xml");
+      if (ssBytes) {
+        const xml = decodeBytesText(ssBytes);
+        const siRe = /<si[^>]*>([\s\S]*?)<\/si>/gi;
+        let m;
+        while ((m = siRe.exec(xml)) !== null) {
+          const txt = m[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+          sharedStrings.push(txt);
+        }
+      }
+      const out = [`=== EXCEL STRUCTURAL / QUANTITY TAKEOFF WORKBOOK: ${fileName} ===`];
+      for (const [name, sBytes] of entries.entries()) {
+        if (!/^xl\/worksheets\/sheet\d+\.xml$/i.test(name)) continue;
+        out.push(`\n--- Sheet: ${name} ---`);
+        const xml = decodeBytesText(sBytes);
+        const rowRe = /<row[^>]*>([\s\S]*?)<\/row>/gi;
+        let rm;
+        while ((rm = rowRe.exec(xml)) !== null) {
+          const cells = [];
+          const cellRe = /<c([^>]*)>([\s\S]*?)<\/c>/gi;
+          let cm;
+          while ((cm = cellRe.exec(rm[1])) !== null) {
+            const tMatch = /\bt="([^"]*)"/i.exec(cm[1]);
+            const cType = tMatch ? tMatch[1] : "";
+            const valMatch = /<(?:v|t)[^>]*>([\s\S]*?)<\/(?:v|t)>/i.exec(cm[2]);
+            const rawVal = valMatch ? valMatch[1].replace(/<[^>]+>/g, "").trim() : "";
+            const resolved = cType === "s" ? (sharedStrings[parseInt(rawVal, 10)] ?? rawVal) : rawVal;
+            if (resolved) cells.push(resolved);
+          }
+          if (cells.length) out.push(cells.join(" | "));
+          if (out.join("\n").length >= MAX_STRUCTURAL_DIGEST_CHARS - 200) break;
+        }
+      }
+      return out.join("\n").slice(0, MAX_STRUCTURAL_DIGEST_CHARS);
+    }
+
+    async function parseDocxBytesSummary(bytes, fileName) {
+      const entries = await unzipEntriesMap(bytes);
+      const docBytes = entries.get("word/document.xml");
+      if (!docBytes) return `=== WORD REPORT (${fileName}) ===\nCould not read DOCX XML. Save as PDF or TXT.`;
+      const xml = decodeBytesText(docBytes);
+      const out = [`=== WORD / STRUCTURAL REPORT DOCUMENT: ${fileName} ===`];
+      const pRe = /<w:p[^>]*>([\s\S]*?)<\/w:p>/gi;
+      let pm;
+      while ((pm = pRe.exec(xml)) !== null) {
+        const txt = pm[1].replace(/<\/w:tc>/gi, " | ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+        if (txt) out.push(txt);
+        if (out.join("\n").length >= MAX_STRUCTURAL_DIGEST_CHARS - 200) break;
+      }
+      return out.join("\n").slice(0, MAX_STRUCTURAL_DIGEST_CHARS);
+    }
+
+    function parseBinaryStructuralSummary(bytes, fileName, ext) {
+      let head = "";
+      for (let i = 0; i < Math.min(bytes.length, 64); i++) head += String.fromCharCode(bytes[i]);
+      let detected = `Proprietary CAD / Structural Binary (.${ext || "bin"})`;
+      if (head.startsWith("AC10")) detected = `AutoCAD DWG (${head.slice(0, 6)})`;
+      else if (head.includes("Standard Jet DB") || head.includes("Standard ACE DB")) detected = `CSC Orion / ProtaStructure Database (.${ext || "mdb"})`;
+      else if (ext === "pst" || ext === "pb") detected = `ProtaStructure Native Project (.${ext})`;
+      else if (ext === "orion") detected = "CSC Orion Structural Project (.orion)";
+      else if (ext === "dwg") detected = "AutoCAD Binary DWG (.dwg)";
+      else if (["rvt", "rte", "rfa"].includes(ext)) detected = `Autodesk Revit Binary BIM (.${ext})`;
+
+      const seen = new Set();
+      const useful = (s) => {
+        if (s.length < 3 || s.length > 140) return false;
+        const alnum = (s.match(/[a-zA-Z0-9]/g) || []).length;
+        return alnum >= 2 && (alnum / s.length) >= 0.45 && !/^([a-zA-Z0-9])\1+$/.test(s);
+      };
+      let buf = "";
+      for (let i = 0; i < bytes.length && seen.size < 450; i++) {
+        const b = bytes[i];
+        if (b >= 32 && b <= 126) buf += String.fromCharCode(b);
+        else { if (buf.length >= 4 && useful(buf.trim())) seen.add(buf.trim()); buf = ""; }
+      }
+      let u16 = "";
+      for (let i = 0; i + 1 < bytes.length && seen.size < 700;) {
+        const lo = bytes[i], hi = bytes[i + 1];
+        if (hi === 0 && lo >= 32 && lo <= 126) { u16 += String.fromCharCode(lo); i += 2; }
+        else { if (u16.length >= 4 && useful(u16.trim())) seen.add(u16.trim()); u16 = ""; i += 1; }
+      }
+      const hintRe = /(wall|beam|col|slab|grid|story|storey|level|floor|door|win|prota|orion|lintel|footing|mm|cm|\d+x\d+|\d+\.\d+)/i;
+      const sorted = Array.from(seen).sort((a, b) => (hintRe.test(b) ? 1 : 0) - (hintRe.test(a) ? 1 : 0)).slice(0, 280);
+      return [
+        `=== ${detected}: ${fileName} (${Math.round(bytes.length / 1024)} KB) ===`,
+        "IMPORTANT NOTE: Proprietary binary structural/CAD file. Recovered embedded member, grid, layer, and label metadata follow below. If full vector wall lines are omitted in the binary container, explain clearly and advise exporting DXF, IFC, PDF, or XLSX/CSV from ProtaStructure/Orion/AutoCAD for 100% vector accuracy.",
+        "",
+        "Recovered Embedded Text / Metadata:",
+        ...(sorted.length ? sorted.map((t) => `• ${t}`) : ["(No readable strings recovered — encrypted/compressed proprietary binary.)"])
+      ].join("\n").slice(0, MAX_STRUCTURAL_DIGEST_CHARS);
+    }
+
+    async function parseStructuralDocumentFile(file) {
+      const ab = await readFileAsArrayBuffer(file);
+      const bytes = new Uint8Array(ab);
+      const name = file.name || "Structural_Plan";
+      const ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+      const mime = (file.type || "").toLowerCase();
+      const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4B && (bytes[2] === 0x03 || bytes[2] === 0x05);
+      const isPdf = (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) || ext === "pdf" || mime === "application/pdf";
+
+      if (isPdf) {
+        if (bytes.length > 12 * 1024 * 1024) throw new Error("PDF is too large (keep under 12 MB).");
+        const dataUrl = await readFileAsDataUrl(file);
+        const idx = dataUrl.indexOf(",");
+        return { kind: "pdf", base64: idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl, mimeType: "application/pdf", badge: "PDF", name, summaryText: null };
+      }
+
+      const headText = decodeBytesText(bytes.subarray(0, Math.min(bytes.length, 2048)));
+      let summaryText = "";
+      if (ext === "dxf" || mime.includes("dxf") || (headText.includes("SECTION") && (headText.includes("HEADER") || headText.includes("ENTITIES")))) {
+        summaryText = parseDxfTextSummary(decodeBytesText(bytes), name);
+      } else if (ext === "ifc" || headText.toUpperCase().includes("ISO-10303-21") || headText.toUpperCase().includes("IFCPROJECT")) {
+        summaryText = parseIfcTextSummary(decodeBytesText(bytes), name);
+      } else if (["e2k", "$et", "s2k", "$2k", "f2k", "std"].includes(ext)) {
+        summaryText = `=== STRUCTURAL SOFTWARE MODEL (${ext.toUpperCase()}): ${name} ===\n${decodeBytesText(bytes).slice(0, MAX_STRUCTURAL_DIGEST_CHARS - 200)}`;
+      } else if (ext === "xlsx" || ext === "xlsm") {
+        summaryText = await parseXlsxBytesSummary(bytes, name);
+      } else if (ext === "docx") {
+        summaryText = await parseDocxBytesSummary(bytes, name);
+      } else if (ext === "zip" || isZip) {
+        const entries = await unzipEntriesMap(bytes);
+        const parts = [`=== ZIP STRUCTURAL ARCHIVE: ${name} ===`];
+        for (const [ename, ebytes] of entries.entries()) {
+          const eext = ename.includes(".") ? ename.split(".").pop().toLowerCase() : "";
+          if (eext === "dxf") parts.push(parseDxfTextSummary(decodeBytesText(ebytes), ename).slice(0, 14000));
+          else if (eext === "ifc") parts.push(parseIfcTextSummary(decodeBytesText(ebytes), ename).slice(0, 14000));
+          else if (["csv", "txt", "json", "xml", "e2k", "std"].includes(eext)) parts.push(`\n[Entry: ${ename}]\n${decodeBytesText(ebytes).slice(0, 12000)}`);
+          else parts.push(`[Binary Entry: ${ename} (${ebytes.length} bytes)]`);
+          if (parts.join("\n").length >= MAX_STRUCTURAL_DIGEST_CHARS - 300) break;
+        }
+        summaryText = parts.join("\n").slice(0, MAX_STRUCTURAL_DIGEST_CHARS);
+      } else if (["csv", "tsv", "txt", "json", "xml", "rpt", "log", "dat", "asc", "md", "html", "htm", "rtf"].includes(ext) || mime.startsWith("text/") || mime === "application/json") {
+        let rawTxt = decodeBytesText(bytes);
+        if (ext === "rtf") rawTxt = rawTxt.replace(/\{\\\*[^{}]*\}/g, " ").replace(/\\[a-zA-Z]+-?\d*\s?/g, " ").replace(/[{}]/g, "");
+        summaryText = `=== STRUCTURAL / ARCHITECTURAL ${(ext || "TEXT").toUpperCase()} EXPORT: ${name} ===\n${rawTxt.trim().slice(0, MAX_STRUCTURAL_DIGEST_CHARS - 200)}`;
+      } else {
+        summaryText = parseBinaryStructuralSummary(bytes, name, ext);
+      }
+
+      const badge = ext === "dxf" ? "DXF CAD"
+        : ext === "dwg" ? "DWG CAD"
+        : ext === "ifc" ? "BIM IFC"
+        : (ext === "pst" || ext === "pb") ? "PROTA"
+        : (ext === "orion" || ext === "mdb" || ext === "accdb") ? "ORION"
+        : (ext === "e2k" || ext === "$et" || ext === "etb" || ext === "edb") ? "ETABS"
+        : (ext ? ext.slice(0, 6).toUpperCase() : "FILE");
+      return { kind: "doc", base64: null, mimeType: "text/plain", badge, name, summaryText };
+    }
+
+    window.handleAiFilePicked = async function (e) {
       const file = e.target.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const res = String(reader.result || "");
-        const idx = res.indexOf(",");
-        state.aiImageBase64 = idx >= 0 ? res.slice(idx + 1) : res;
-        state.aiImageMime = file.type || "image/jpeg";
-        state.aiImagePreviewUrl = res;
-        state.aiPlanContextBase64 = state.aiImageBase64;
-        document.getElementById("aiAttachThumb").src = res;
+      toggleAiAttachMenu(false);
+      const ext = (file.name || "").split(".").pop()?.toLowerCase() || "";
+      const isImage = (file.type || "").startsWith("image/") || ["png", "jpg", "jpeg", "webp", "bmp", "heic", "heif"].includes(ext);
+      const thumbEl = document.getElementById("aiAttachThumb");
+      const docBadgeEl = document.getElementById("aiAttachDocBadge");
+      const badgeTextEl = document.getElementById("aiAttachBadgeText");
+      const labelEl = document.getElementById("aiAttachLabel");
+      try {
+        if (file.size > 15 * 1024 * 1024) {
+          showToast("Selected file is too large (keep under 15 MB).");
+          return;
+        }
+        if (isImage) {
+          let dataUrl = await readFileAsDataUrl(file);
+          let mime = file.type || "image/jpeg";
+          if (file.size > 3.2 * 1024 * 1024 || mime === "image/heic" || mime === "image/heif") {
+            const scaled = await downscaleImageDataUrl(dataUrl, 2048, 0.90);
+            dataUrl = scaled.dataUrl;
+            mime = scaled.mime;
+          }
+          const idx = dataUrl.indexOf(",");
+          state.aiImageBase64 = idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
+          state.aiImageMime = mime;
+          state.aiImagePreviewUrl = dataUrl;
+          state.aiAttachName = file.name || "Floor plan / photo";
+          state.aiDocBadge = "IMG";
+          state.aiDocSummaryText = null;
+          state.aiPlanContextBase64 = state.aiImageBase64;
+          state.aiPlanContextMime = mime;
+          state.aiPlanContextSummaryText = null;
+          state.aiPlanContextName = state.aiAttachName;
+          state.aiPlanContextBadge = "IMG";
+          if (docBadgeEl) docBadgeEl.style.display = "none";
+          if (thumbEl) { thumbEl.style.display = "block"; thumbEl.src = dataUrl; }
+          if (labelEl) labelEl.textContent = state.aiAttachName;
+        } else {
+          const parsedDoc = await parseStructuralDocumentFile(file);
+          state.aiImageBase64 = parsedDoc.base64;
+          state.aiImageMime = parsedDoc.mimeType;
+          state.aiImagePreviewUrl = "";
+          state.aiAttachName = parsedDoc.name;
+          state.aiDocBadge = parsedDoc.badge;
+          state.aiDocSummaryText = parsedDoc.summaryText;
+          state.aiPlanContextBase64 = parsedDoc.base64;
+          state.aiPlanContextMime = parsedDoc.mimeType;
+          state.aiPlanContextSummaryText = parsedDoc.summaryText;
+          state.aiPlanContextName = parsedDoc.name;
+          state.aiPlanContextBadge = parsedDoc.badge;
+          if (thumbEl) thumbEl.style.display = "none";
+          if (docBadgeEl) docBadgeEl.style.display = "flex";
+          if (badgeTextEl) badgeTextEl.textContent = parsedDoc.badge;
+          if (labelEl) labelEl.textContent = `${parsedDoc.badge}: ${parsedDoc.name}`;
+        }
         document.getElementById("aiPendingAttachment").style.display = "flex";
-      };
-      reader.readAsDataURL(file);
+        renderAiMessages();
+      } catch (err) {
+        showToast(err.message || "Could not load selected file.");
+      }
     };
 
     window.clearAiAttachment = function () {
       state.aiImageBase64 = null;
+      state.aiImageMime = "image/jpeg";
       state.aiImagePreviewUrl = "";
-      document.getElementById("aiPendingAttachment").style.display = "none";
-      document.getElementById("aiFileInput").value = "";
+      state.aiAttachName = "";
+      state.aiDocBadge = "";
+      state.aiDocSummaryText = null;
+      const pend = document.getElementById("aiPendingAttachment");
+      if (pend) pend.style.display = "none";
+      ["aiImageFileInput", "aiDocFileInput"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      const thumbEl = document.getElementById("aiAttachThumb");
+      if (thumbEl) thumbEl.src = "";
+      const docBadgeEl = document.getElementById("aiAttachDocBadge");
+      if (docBadgeEl) docBadgeEl.style.display = "none";
     };
 
     async function reserveQuotaAndSaveUserMsg(text) {
@@ -3158,29 +3663,36 @@
       });
     }
 
-    async function callGeminiRest({ parts, systemText, responseMimeType, isVoiceTurn, onChunk }) {
-      const models = isVoiceTurn ? ["gemini-2.5-flash", "gemini-2.0-flash"] : ["gemini-2.5-flash", "gemini-2.0-flash"];
-      const historyContents = state.aiMessages.slice(-(isVoiceTurn ? 8 : 16)).map((m) => ({
-        role: m.role === "user" ? "user" : "model",
-        parts: [{ text: m.text }]
-      }));
+    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, includeHistory = true, onChunk }) {
+      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+      const historyContents = includeHistory
+        ? state.aiMessages.slice(-(isVoiceTurn ? 8 : 16)).map((m) => ({
+            role: m.role === "user" ? "user" : "model",
+            parts: [{ text: m.text }]
+          }))
+        : [];
       historyContents.push({ role: "user", parts });
 
-      const body = {
-        systemInstruction: { parts: [{ text: systemText }] },
-        contents: historyContents,
-        generationConfig: {
-          maxOutputTokens: isVoiceTurn ? 420 : 2048,
-          ...(responseMimeType ? { responseMimeType } : {})
-        }
+      const resolvedMaxTokens = maxOutputTokens || (isVoiceTurn ? 420 : (responseMimeType === "application/json" ? 8192 : 4096));
+      const baseGenConfig = {
+        maxOutputTokens: resolvedMaxTokens,
+        ...(responseMimeType ? { responseMimeType } : {}),
+        ...(responseSchema ? { responseSchema } : {})
       };
 
       let lastErr = null;
       for (const model of models) {
+        const body = {
+          systemInstruction: { parts: [{ text: systemText }] },
+          contents: historyContents,
+          generationConfig: baseGenConfig
+        };
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 45000);
         try {
           if (onChunk) {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${FIREBASE_API_KEY}`;
-            const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+            const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
             if (!res.ok) throw new Error(`AI service HTTP ${res.status}`);
             const reader = res.body.getReader();
             const decoder = new TextDecoder();
@@ -3205,40 +3717,127 @@
             if (full.trim()) return full.trim();
           } else {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${FIREBASE_API_KEY}`;
-            const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-            if (!res.ok) throw new Error(`AI service HTTP ${res.status}`);
+            const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
+            if (!res.ok) {
+              // If schema was rejected by fallback model, retry once without responseSchema
+              if (res.status === 400 && responseSchema) {
+                const retryBody = { ...body, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } };
+                const res2 = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retryBody), signal: ctrl.signal });
+                if (res2.ok) {
+                  const d2 = await res2.json();
+                  const t2 = d2?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
+                  if (t2.trim()) return t2.trim();
+                }
+              }
+              throw new Error(`AI service HTTP ${res.status}`);
+            }
             const data = await res.json();
             const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
             if (txt.trim()) return txt.trim();
           }
         } catch (err) {
-          lastErr = err;
+          lastErr = err?.name === "AbortError" ? new Error("AI request timed out.") : err;
+        } finally {
+          clearTimeout(tid);
         }
       }
       throw lastErr || new Error("Unable to reach BlockMaster AI right now.");
     }
 
-    const AI_SYSTEM_PROMPT = "You are BlockMaster AI, an expert civil engineering quantity surveyor and architectural plan reader inside the Block Master app. Compute wall areas, door/window deductions, 9-inch/6-inch/4-inch sandcrete blocks (+10% wastage), 1:6 cement bags (~50 pcs/bag 9\", ~65 for 6\", ~80 for 4\"), sharp sand (~0.35 tonnes per bag), and Naira estimates clearly.";
+    const AI_SYSTEM_PROMPT = [
+      "You are BlockMaster AI, a Chartered Civil/Structural Engineer and Quantity Surveyor (COREN/NIQS) inside the Block Master app.",
+      "1. Complex Architectural & Structural Drawing Reading:",
+      "   - Read gridlines (A, B, C... / 1, 2, 3...), dimension chains, scale bars, notes, and units (convert mm e.g. 3600->3.60m, cm e.g. 360->3.60m, ft-in e.g. 12'-6\"->3.81m directly to meters and verify sub-dimensions sum to overall spans).",
+      "   - Classify wall thicknesses: 9-inch (225mm) load-bearing exterior walls, 6-inch (150mm) internal partitions, 4-inch (100mm) light/WC walls.",
+      "   - NEVER DOUBLE-COUNT SHARED PARTITIONS: in multi-room floor plans, count each shared interior wall between adjacent rooms ONCE.",
+      "   - Exclude non-masonry elements from blockwork walls (dashed roof eaves/overhangs, open veranda steps, stairs, furniture, gate gaps). Note RC columns, lintels, and beams separately.",
+      "   - Read Door & Window Schedules (D1, D2, W1, W2) when shown; default only omitted sizes to 0.9x2.1m doors, 1.2x1.2m windows, and 3.0m wall height.",
+      "   - STRUCTURAL & BIM SOFTWARE EXPORTS (ProtaStructure, CSC Orion, AutoCAD DXF/DWG, Revit/ArchiCAD IFC, ETABS, SAP2000, STAAD, Excel/CSV schedules): parse vector segments, grid axes, beam/column/wall spans, storey heights, masonry infill runs, and member schedules accurately; distinguish RC beams/columns/slabs from infill masonry walls.",
+      "   - Always list every wall section clearly in meters so measurements sync straight to the 3D Calculator.",
+      "2. Exact Nigeria NIS 87 Block & Molding Math (ZERO mistakes):",
+      "   - Block face area with 12.5mm mortar joint = ((BlockLengthMm + 12.5)/1000) * ((BlockHeightMm + 12.5)/1000). Standard 450x225mm = 0.4625 * 0.2375 = 0.10984375 m2/block (~9.104 blocks/m2).",
+      "   - Net Area = max(0, sum(L * H) - sum(DoorW*DoorH*Doors + WinW*WinH*Wins)).",
+      "   - Required Blocks = ceil((NetArea / BlockFaceAreaWithMortar) * (1 + Wastage%/100)) (default 10%).",
+      "   - Molding Materials (Nigeria NIS 87 Volume Method for making the blocks, default 1:6 volumetric mix or specified C:S):",
+      "     * Solid fraction per hollow block: 9\" (225mm) = 67% (0.01526 m3/pc), 6\" (150mm) = 70% (0.01063 m3/pc), 4\" (100mm) = 75% (0.00759 m3/pc).",
+      "     * Dry compacted volume = RequiredBlocks * SolidVolPerBlock * 1.25.",
+      "     * Cement (50kg OPC @ 1440 kg/m3 = 0.034722 m3/bag) = ceil((DryVol * C/(C+S)) / 0.034722).",
+      "     * Sharp Sand (@ 1600 kg/m3) = (DryVol * S/(C+S)) * 1.60 tonnes."
+    ].join("\n");
+
+    const CALCULATOR_PLAN_RESPONSE_SCHEMA = {
+      type: "OBJECT",
+      required: ["projectName", "blockWidthInches", "walls"],
+      properties: {
+        projectName: { type: "STRING" },
+        blockWidthInches: { type: "NUMBER" },
+        blockLengthMm: { type: "NUMBER" },
+        blockHeightMm: { type: "NUMBER" },
+        mixCementParts: { type: "NUMBER" },
+        mixSandParts: { type: "NUMBER" },
+        wastageFactorPercent: { type: "NUMBER" },
+        walls: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            required: ["label", "x1M", "y1M", "x2M", "y2M", "lengthM", "heightM", "isExterior", "doorCount", "doorWidthM", "doorHeightM", "windowCount", "windowWidthM", "windowHeightM", "doorPositions", "windowPositions"],
+            properties: {
+              label: { type: "STRING" },
+              x1M: { type: "NUMBER" },
+              y1M: { type: "NUMBER" },
+              x2M: { type: "NUMBER" },
+              y2M: { type: "NUMBER" },
+              lengthM: { type: "NUMBER" },
+              heightM: { type: "NUMBER" },
+              isExterior: { type: "BOOLEAN" },
+              doorCount: { type: "INTEGER" },
+              doorWidthM: { type: "NUMBER" },
+              doorHeightM: { type: "NUMBER" },
+              windowCount: { type: "INTEGER" },
+              windowWidthM: { type: "NUMBER" },
+              windowHeightM: { type: "NUMBER" },
+              doorPositions: { type: "ARRAY", items: { type: "NUMBER" } },
+              windowPositions: { type: "ARRAY", items: { type: "NUMBER" } }
+            }
+          }
+        }
+      }
+    };
 
     window.sendAiPrompt = async function () {
       if (state.aiBusy) return;
       const input = document.getElementById("aiPromptInput");
       const raw = input.value.trim();
-      if (!raw && !state.aiImageBase64) return;
+      if (!raw && !state.aiImageBase64 && !state.aiDocSummaryText) return;
       if (!hasFullAccess() && state.aiUsedToday >= DAILY_FREE_AI_LIMIT) {
         openPaywallModal(`Free accounts include ${DAILY_FREE_AI_LIMIT} AI requests/day. Upgrade to Pro for unlimited BlockMaster AI.`);
         return;
       }
 
-      const persistedText = state.aiImageBase64 ? (raw ? `[Attached Image] ${raw}` : "[Uploaded Drawing/Image for Analysis]") : raw;
+      const hasPendingFile = Boolean(state.aiImageBase64 || state.aiDocSummaryText);
+      const badge = state.aiDocBadge || (state.aiImageMime === "application/pdf" ? "PDF" : "Image");
+      const persistedText = hasPendingFile
+        ? (state.aiImageMime?.startsWith("image/")
+            ? (raw ? `[Attached Image] ${raw}` : "[Uploaded Drawing/Image for Analysis]")
+            : (raw ? `[${badge}: ${state.aiAttachName || "Plan"}] ${raw}` : `[Uploaded ${badge}: ${state.aiAttachName || "Plan"}]`))
+        : raw;
+
       const parts = [];
-      if (state.aiImageBase64) parts.push({ inlineData: { mimeType: state.aiImageMime, data: state.aiImageBase64 } });
-      parts.push({ text: raw || "Analyze this architectural floor plan or site photo with wall dimensions in meters, block count, cement bags, and sharp sand." });
+      if (state.aiImageBase64 && !state.aiDocSummaryText) {
+        parts.push({ inlineData: { mimeType: state.aiImageMime || "image/jpeg", data: state.aiImageBase64 } });
+      }
+      const baseInstruction = raw || (state.aiDocSummaryText
+        ? `Thoroughly analyze this ${badge} structural/architectural export (${state.aiAttachName}). Parse walls, grid axes, member/partition schedules, storeys, and openings into meters; distinguish RC beams/columns from masonry blockwork; avoid double-counting shared internal partitions; and compute exact NIS 87 blocks (+10%), cement bags, and sharp sand tonnes.`
+        : "Thoroughly inspect this architectural/structural drawing or PDF sheet. Read gridlines, dimension chains (verify sub-spans add up), wall thicknesses (9\" external vs 6\"/4\" partition), door/window schedules, trace EVERY unique physical masonry wall ONCE (no double-counted shared partitions, exclude roof overhangs/steps/furniture), and compute net blocks (+10% wastage) plus Nigeria NIS 87 cement bags and sharp sand tonnes (1:6 mix).");
+      const fullPrompt = state.aiDocSummaryText
+        ? `${baseInstruction}\n\n[ATTACHED STRUCTURAL / CAD FILE: ${state.aiAttachName} (${badge})]\n${state.aiDocSummaryText}`
+        : baseInstruction;
+      parts.push({ text: fullPrompt });
 
       input.value = "";
       clearAiAttachment();
       state.aiBusy = true;
-      state.aiStreamingText = "Thinking...";
+      state.aiStreamingText = "Analyzing drawing & structural data...";
       renderAiMessages();
 
       try {
@@ -3246,6 +3845,7 @@
         const reply = await callGeminiRest({
           parts,
           systemText: AI_SYSTEM_PROMPT,
+          maxOutputTokens: 4096,
           onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
         });
         state.aiStreamingText = "";
@@ -3344,11 +3944,17 @@
           try {
             const convId = await reserveQuotaAndSaveUserMsg(label);
             const parts = [{ inlineData: { mimeType: cleanMime, data: b64 } }];
-            if (state.aiPlanContextBase64) parts.push({ inlineData: { mimeType: "image/jpeg", data: state.aiPlanContextBase64 } });
-            parts.push({ text: "Listen carefully to this voice note from the user and answer their exact engineering/block question thoroughly." });
+            if (state.aiPlanContextBase64 && !state.aiPlanContextSummaryText) {
+              parts.push({ inlineData: { mimeType: state.aiPlanContextMime || "image/jpeg", data: state.aiPlanContextBase64 } });
+            }
+            const vnPrompt = state.aiPlanContextSummaryText
+              ? `Listen carefully to this voice note from the user and inspect the attached ${state.aiPlanContextBadge || "FILE"} structural data (${state.aiPlanContextName || "Plan"}). Answer their exact engineering/block question thoroughly using Nigeria NIS 87 metrics.\n\n[ATTACHED STRUCTURAL DATA]\n${state.aiPlanContextSummaryText}`
+              : "Listen carefully to this voice note from the user and inspect any attached drawing/PDF. Answer their exact engineering/block question thoroughly using Nigeria NIS 87 metrics.";
+            parts.push({ text: vnPrompt });
             const reply = await callGeminiRest({
               parts,
               systemText: AI_SYSTEM_PROMPT,
+              maxOutputTokens: 4096,
               onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
             });
             state.aiStreamingText = "";
@@ -3366,6 +3972,147 @@
       try { mr.stop(); } catch (_) {}
     };
 
+    /* Deterministic Plan Extraction Sanitizer (Exact parity with AiPlanSanitizer.kt) */
+    function round2(n) {
+      return Math.round((Number(n) || 0) * 100) / 100;
+    }
+
+    function extractCleanJsonStr(raw) {
+      const stripped = String(raw || "").trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim();
+      const s = stripped.indexOf("{");
+      const e = stripped.lastIndexOf("}");
+      return (s >= 0 && e > s) ? stripped.slice(s, e + 1) : stripped;
+    }
+
+    function sanitizeAndBuildExtractedProject(parsed, uid) {
+      const rawInches = Number(parsed?.blockWidthInches);
+      const snappedInches = (!Number.isFinite(rawInches) || rawInches <= 0) ? 9 : (rawInches >= 7.5 ? 9 : (rawInches >= 5.0 ? 6 : 4));
+      const widthMm = snappedInches === 9 ? 225 : (snappedInches === 6 ? 150 : 100);
+      const rawBLen = Number(parsed?.blockLengthMm);
+      const blockLengthMm = (Number.isFinite(rawBLen) && rawBLen >= 300 && rawBLen <= 600) ? Math.round(rawBLen) : 450;
+      const rawBHt = Number(parsed?.blockHeightMm);
+      const blockHeightMm = (Number.isFinite(rawBHt) && rawBHt >= 150 && rawBHt <= 350) ? Math.round(rawBHt) : 225;
+      const rawMixC = Number(parsed?.mixCementParts);
+      const mixCementParts = (Number.isFinite(rawMixC) && rawMixC > 0) ? round2(Math.max(0.5, Math.min(10, rawMixC))) : 1.0;
+      const rawMixS = Number(parsed?.mixSandParts);
+      const mixSandParts = (Number.isFinite(rawMixS) && rawMixS > 0) ? round2(Math.max(1.0, Math.min(20, rawMixS))) : 6.0;
+      const rawWaste = Number(parsed?.wastageFactorPercent);
+      const wastageFactorPercent = (Number.isFinite(rawWaste) && rawWaste >= 0) ? round2(Math.max(0, Math.min(35, rawWaste))) : 10.0;
+
+      const TOL = 0.15;
+      const samePhysical = (a, b) => {
+        const fwd = Math.hypot(a.x1 - b.x1, a.y1 - b.y1) <= TOL && Math.hypot(a.x2 - b.x2, a.y2 - b.y2) <= TOL;
+        const rev = Math.hypot(a.x1 - b.x2, a.y1 - b.y2) <= TOL && Math.hypot(a.x2 - b.x1, a.y2 - b.y1) <= TOL;
+        return fwd || rev;
+      };
+
+      const rawWalls = Array.isArray(parsed?.walls) ? parsed.walls.slice(0, 60) : [];
+      const extracted = [];
+      for (let i = 0; i < rawWalls.length; i++) {
+        const w = rawWalls[i] || {};
+        const x1 = Number(w.x1M), y1 = Number(w.y1M), x2 = Number(w.x2M), y2 = Number(w.y2M);
+        const hasNums = [x1, y1, x2, y2].every((v) => Number.isFinite(v));
+        const geoLen = hasNums ? Math.hypot(x2 - x1, y2 - y1) : 0;
+        const hasValidCoords = hasNums && geoLen >= 0.25;
+        const declLen = Number(w.lengthM);
+        let rawLength = 0;
+        if (Number.isFinite(declLen) && declLen > 0.25 && (!hasValidCoords || Math.abs(declLen - geoLen) <= Math.max(0.35, geoLen * 0.25))) {
+          rawLength = declLen;
+        } else if (hasValidCoords) {
+          rawLength = geoLen;
+        } else if (Number.isFinite(declLen) && declLen > 0.25) {
+          rawLength = declLen;
+        } else {
+          continue;
+        }
+
+        const length = Math.max(0.4, Math.min(500, round2(rawLength)));
+        const rawH = Number(w.heightM);
+        const height = (Number.isFinite(rawH) && rawH > 0.2) ? Math.max(0.5, Math.min(25, round2(rawH))) : 3.0;
+        const rawDW = Number(w.doorWidthM), rawDH = Number(w.doorHeightM);
+        const rawWW = Number(w.windowWidthM), rawWH = Number(w.windowHeightM);
+        const doorWidthM = (Number.isFinite(rawDW) && rawDW >= 0.4 && rawDW <= 6.0) ? round2(rawDW) : 0.9;
+        const doorHeightM = (Number.isFinite(rawDH) && rawDH >= 1.5 && rawDH <= 4.5) ? round2(rawDH) : 2.1;
+        const windowWidthM = (Number.isFinite(rawWW) && rawWW >= 0.3 && rawWW <= 6.0) ? round2(rawWW) : 1.2;
+        const windowHeightM = (Number.isFinite(rawWH) && rawWH >= 0.3 && rawWH <= 3.5) ? round2(rawWH) : 1.2;
+
+        let doorCount = Math.max(0, Math.min(20, Math.round(Number(w.doorCount) || 0)));
+        let windowCount = Math.max(0, Math.min(30, Math.round(Number(w.windowCount) || 0)));
+        const maxOpenArea = length * height * 0.90;
+        while (doorCount > 0 && (doorCount * doorWidthM * doorHeightM + windowCount * windowWidthM * windowHeightM) > maxOpenArea) {
+          doorCount--;
+        }
+        while (windowCount > 0 && (doorCount * doorWidthM * doorHeightM + windowCount * windowWidthM * windowHeightM) > maxOpenArea) {
+          windowCount--;
+        }
+
+        const doorPositions = Array.isArray(w.doorPositions)
+          ? w.doorPositions.map(Number).filter((v) => Number.isFinite(v) && v >= 0.04 && v <= 0.96).map(round2).slice(0, doorCount)
+          : [];
+        const windowPositions = Array.isArray(w.windowPositions)
+          ? w.windowPositions.map(Number).filter((v) => Number.isFinite(v) && v >= 0.04 && v <= 0.96).map(round2).slice(0, windowCount)
+          : [];
+
+        const wallObj = { length, height, doorCount, windowCount, doorWidthM, doorHeightM, windowWidthM, windowHeightM };
+        const segObj = hasValidCoords ? {
+          label: String(w.label || `Wall ${i + 1}`).trim().slice(0, 48) || `Wall ${i + 1}`,
+          x1: round2(x1), y1: round2(y1), x2: round2(x2), y2: round2(y2),
+          ext: w.isExterior !== false,
+          doors: doorPositions,
+          wins: windowPositions
+        } : null;
+
+        if (segObj) {
+          const dupIdx = extracted.findIndex((item) => item.seg && samePhysical(item.seg, segObj));
+          if (dupIdx >= 0) {
+            const prevScore = extracted[dupIdx].wall.doorCount + extracted[dupIdx].wall.windowCount;
+            const nextScore = wallObj.doorCount + wallObj.windowCount;
+            if (nextScore > prevScore) extracted[dupIdx] = { wall: wallObj, seg: segObj };
+            continue;
+          }
+        }
+        extracted.push({ wall: wallObj, seg: segObj });
+      }
+
+      if (!extracted.length) throw new Error("No valid wall segments detected.");
+      const walls = extracted.map((x) => x.wall);
+      const rawLayouts = extracted.map((x) => x.seg).filter(Boolean);
+      let layoutJson = "";
+      if (rawLayouts.length === walls.length && rawLayouts.length > 0) {
+        let minX = Infinity, minY = Infinity;
+        rawLayouts.forEach((s) => { minX = Math.min(minX, s.x1, s.x2); minY = Math.min(minY, s.y1, s.y2); });
+        layoutJson = JSON.stringify(rawLayouts.map((s) => ({
+          ...s,
+          x1: round2(s.x1 - minX), y1: round2(s.y1 - minY),
+          x2: round2(s.x2 - minX), y2: round2(s.y2 - minY)
+        })));
+      }
+
+      const first = walls[0];
+      return {
+        ...createDefaultProject(uid),
+        name: String(parsed?.projectName || "AI Extracted Floor Plan").trim().slice(0, 80) || "AI Extracted Floor Plan",
+        blockWidthInches: snappedInches,
+        blockWidthMm: widthMm,
+        blockHeightMm,
+        blockLengthMm,
+        wallCount: walls.length,
+        wallLengthM: first.length,
+        wallHeightM: first.height,
+        doorCount: walls.reduce((acc, w) => acc + w.doorCount, 0),
+        doorWidthM: first.doorWidthM,
+        doorHeightM: first.doorHeightM,
+        windowCount: walls.reduce((acc, w) => acc + w.windowCount, 0),
+        windowWidthM: first.windowWidthM,
+        windowHeightM: first.windowHeightM,
+        wastageFactorPercent,
+        mixCementParts,
+        mixSandParts,
+        wallDimensionsText: serializeWalls(walls),
+        wallLayoutJson: layoutJson
+      };
+    }
+
     /* 2D Plan to 3D Calculator Extractor (Pro Feature) */
     window.extractPlanToCalculator = async function () {
       if (!hasFullAccess()) {
@@ -3375,47 +4122,49 @@
       const btn = document.getElementById("aiExtractBtn");
       btn.disabled = true; btn.textContent = "Extracting...";
       try {
+        const mediaB64 = state.aiImageBase64 || state.aiPlanContextBase64;
+        const mediaMime = state.aiImageBase64 ? (state.aiImageMime || "image/jpeg") : (state.aiPlanContextMime || "image/jpeg");
+        const docSummary = state.aiDocSummaryText || state.aiPlanContextSummaryText;
+        const docLabel = state.aiDocSummaryText ? `${state.aiDocBadge}: ${state.aiAttachName}` : `${state.aiPlanContextBadge}: ${state.aiPlanContextName}`;
+        if (!mediaB64 && !docSummary && !state.aiMessages.length) {
+          showToast("Upload a drawing/file or discuss wall dimensions first.");
+          return;
+        }
         const parts = [];
-        if (state.aiPlanContextBase64) parts.push({ inlineData: { mimeType: "image/jpeg", data: state.aiPlanContextBase64 } });
+        if (mediaB64 && !docSummary) parts.push({ inlineData: { mimeType: mediaMime, data: mediaB64 } });
+        const conversationSummary = state.aiMessages.slice(-12).map((m) => `${m.role === "user" ? "USER" : "AI_ANALYSIS"}: ${m.text}`).join("\n\n");
+        const structBlock = docSummary ? `\n\n[ATTACHED STRUCTURAL / CAD SOFTWARE DATA (${docLabel})]\n${docSummary}` : "";
         parts.push({
-          text: `Return ONLY valid JSON matching this schema: {"projectName":string,"blockWidthInches":9|6|4,"walls":[{"label":string,"x1M":number,"y1M":number,"x2M":number,"y2M":number,"lengthM":number,"heightM":number,"isExterior":boolean,"doorCount":number,"windowCount":number,"doorPositions":[number],"windowPositions":[number]}]}. Extract the exact building walls and partitions discussed.`
+          text: [
+            "Digitize the architectural/structural plan, attached software export, and conversation below into exact 2D geometry JSON so BOTH the Block Calculator totals AND 3D view match faithfully.",
+            "Rules:",
+            "- Meters for all coordinates, lengths, heights, and opening sizes.",
+            "- Origin (0,0) = bottom-left of plan; +X right, +Y up. Connected corners MUST share identical (x, y) coordinates.",
+            "- NEVER emit duplicate shared internal partition walls between adjacent rooms.",
+            "- Ignore dashed roof eaves/overhangs, steps, furniture, and open archways.",
+            "- Extract actual schedule sizes per wall into doorWidthM, doorHeightM, windowWidthM, windowHeightM (defaults: door 0.9x2.1m, window 1.2x1.2m, wall heightM 3.0m).",
+            "- Up to 60 unique masonry wall segments.",
+            structBlock,
+            "",
+            "Conversation context:",
+            conversationSummary
+          ].join("\n")
         });
         const jsonStr = await callGeminiRest({
           parts,
-          systemText: "You are an architectural CAD digitizer. Return strict JSON coordinates in meters.",
-          responseMimeType: "application/json"
+          systemText: "You are a precision architectural CAD/BIM digitizer. Return strict JSON wall geometry in meters with zero duplicate partitions.",
+          responseMimeType: "application/json",
+          responseSchema: CALCULATOR_PLAN_RESPONSE_SCHEMA,
+          maxOutputTokens: 8192,
+          includeHistory: false
         });
-        const clean = jsonStr.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-        const parsed = JSON.parse(clean);
-        const walls = Array.isArray(parsed.walls) ? parsed.walls.slice(0, 36) : [];
-        if (!walls.length) throw new Error("No wall segments detected.");
-
-        const bw = [4, 6, 9].includes(Math.round(parsed.blockWidthInches)) ? Math.round(parsed.blockWidthInches) : 9;
-        const bwMm = bw === 9 ? 225 : bw === 6 ? 150 : 100;
-        const wallDimText = walls.map((w) => `${Math.max(0.5, Number(w.lengthM) || 4)},${Math.max(1, Number(w.heightM) || 3)},${w.doorCount || 0},${w.windowCount || 0}`).join("|");
-        const layoutJson = JSON.stringify(walls.map((w) => ({
-          label: w.label || "",
-          x1: Number(w.x1M) || 0, y1: Number(w.y1M) || 0, x2: Number(w.x2M) || 4, y2: Number(w.y2M) || 0,
-          ext: w.isExterior !== false,
-          doors: Array.isArray(w.doorPositions) ? w.doorPositions : [],
-          wins: Array.isArray(w.windowPositions) ? w.windowPositions : []
-        })));
-
-        state.activeProject = {
-          ...createDefaultProject(state.user.uid),
-          name: parsed.projectName || "AI Extracted Floor Plan",
-          blockWidthInches: bw,
-          blockWidthMm: bwMm,
-          wallCount: walls.length,
-          wallLengthM: Number(walls[0].lengthM) || 4,
-          wallHeightM: Number(walls[0].heightM) || 3,
-          wallDimensionsText: wallDimText,
-          wallLayoutJson: layoutJson
-        };
+        const parsed = JSON.parse(extractCleanJsonStr(jsonStr));
+        const nextProject = sanitizeAndBuildExtractedProject(parsed, state.user.uid);
+        state.activeProject = nextProject;
         state.activeCadWallTab = 0;
         closeAiOverlay();
         switchTab(1);
-        showToast(`Loaded ${walls.length} exact walls into 3D Calculator!`);
+        showToast(`Loaded ${nextProject.wallCount} exact walls into 3D Calculator!`);
       } catch (err) {
         showToast(err.message || "Could not extract 3D geometry.");
       } finally {

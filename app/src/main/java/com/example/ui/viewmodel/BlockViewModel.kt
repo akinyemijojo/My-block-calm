@@ -319,40 +319,43 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
     fun calculateProjectMetrics(proj: BlockProject): ProjectMetrics {
         // Nigeria standard mortar joints add ~12.5mm / 0.5" thickness to length and height of blocks
         val mortarJointMm = 12.5
-        val avgBlockLengthWithMortarM = (proj.blockLengthMm + mortarJointMm) / 1000.0
-        val avgBlockHeightWithMortarM = (proj.blockHeightMm + mortarJointMm) / 1000.0
+        val effLenMm = if (proj.blockLengthMm > 0.0) proj.blockLengthMm else 450.0
+        val effHtMm = if (proj.blockHeightMm > 0.0) proj.blockHeightMm else 225.0
+        val effWidthMm = if (proj.blockWidthMm > 0.0) proj.blockWidthMm else 225.0
+        val avgBlockLengthWithMortarM = (effLenMm + mortarJointMm) / 1000.0
+        val avgBlockHeightWithMortarM = (effHtMm + mortarJointMm) / 1000.0
         val blockFaceAreaWithMortar = avgBlockLengthWithMortarM * avgBlockHeightWithMortarM
 
         // Multiwall calculations: sum the areas of all individual walls
         val wallsList = proj.getParsedWalls(proj.wallCount)
-        val grossWallArea = wallsList.sumOf { it.length * it.height }
+        val grossWallArea = wallsList.sumOf { max(0.0, it.length) * max(0.0, it.height) }
 
         val totalOpeningsArea = wallsList.sumOf { wall ->
             val dw = if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9
             val dh = if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1
             val ww = if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2
             val wh = if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2
-            val wallDoorArea = dw * dh * wall.doorCount
-            val wallWindowArea = ww * wh * wall.windowCount
+            val wallDoorArea = dw * dh * wall.doorCount.coerceAtLeast(0)
+            val wallWindowArea = ww * wh * wall.windowCount.coerceAtLeast(0)
             wallDoorArea + wallWindowArea
         }
         val netWallArea = max(0.0, grossWallArea - totalOpeningsArea)
 
-        val rawCount = if (blockFaceAreaWithMortar > 0) netWallArea / blockFaceAreaWithMortar else 0.0
-        val wastageFactorMultiplier = 1.0 + (proj.wastageFactorPercent / 100.0)
-        val finalCount = ceil(rawCount * wastageFactorMultiplier).toInt()
+        val rawCount = if (blockFaceAreaWithMortar > 0.0) netWallArea / blockFaceAreaWithMortar else 0.0
+        val wastageFactorMultiplier = 1.0 + (proj.wastageFactorPercent.coerceAtLeast(0.0) / 100.0)
+        val finalCount = if (rawCount <= 0.0) 0 else ceil((rawCount * wastageFactorMultiplier) - 1e-9).toInt().coerceAtLeast(0)
 
         // Nigerian Standard (NIS 87) Volume Method for molding hollow sandcrete blocks:
         // 1. Net solid volume per hollow block = (L * H * W in m3) * solid core fraction
         //    9" (>=210mm): ~33% hollow cores -> 67% solid (~0.01526 m3 for 450x225x225)
         //    6" (>=140mm): ~30% hollow cores -> 70% solid (~0.01063 m3 for 450x225x150)
         //    4" (<140mm):  ~25% hollow cores -> 75% solid (~0.00759 m3 for 450x225x100)
-        val bLenM = (if (proj.blockLengthMm > 0.0) proj.blockLengthMm else 450.0) / 1000.0
-        val bHtM = (if (proj.blockHeightMm > 0.0) proj.blockHeightMm else 225.0) / 1000.0
-        val bWidthM = (if (proj.blockWidthMm > 0.0) proj.blockWidthMm else 225.0) / 1000.0
+        val bLenM = effLenMm / 1000.0
+        val bHtM = effHtMm / 1000.0
+        val bWidthM = effWidthMm / 1000.0
         val solidFraction = when {
-            proj.blockWidthMm >= 210.0 -> 0.67
-            proj.blockWidthMm >= 140.0 -> 0.70
+            effWidthMm >= 210.0 -> 0.67
+            effWidthMm >= 140.0 -> 0.70
             else -> 0.75
         }
         val solidVolPerBlockM3 = bLenM * bHtM * bWidthM * solidFraction
@@ -369,7 +372,7 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         val oneBagCementVolM3 = 50.0 / 1440.0
         val cementVolM3 = dryMixVolM3 * (cParts / totalMixParts)
         val cementBagsFraction = cementVolM3 / oneBagCementVolM3
-        val cementBags = if (finalCount > 0) ceil(cementBagsFraction).toInt() else 0
+        val cementBags = if (finalCount > 0 && cementBagsFraction > 0.0) max(1, ceil(cementBagsFraction - 1e-9).toInt()) else 0
         val cementCost = cementBags * proj.pricePerCementBagNaira
 
         // Standard Nigeria sharp sand bulk density: 1600 kg/m3 = 1.60 tonnes/m3

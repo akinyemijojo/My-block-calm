@@ -47,15 +47,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val TAG = "AiChatViewModel"
-private const val PRIMARY_TIMEOUT_MS = 40_000L
-private const val FALLBACK_TIMEOUT_MS = 40_000L
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val PLAN_PRIMARY_TIMEOUT_MS = 38_000L
+private const val PLAN_FALLBACK_TIMEOUT_MS = 22_000L
 private const val VOICE_PRIMARY_TIMEOUT_MS = 15_000L
 private const val VOICE_FALLBACK_TIMEOUT_MS = 25_000L
 private const val STOP_TIMEOUT_MILLIS = 5_000L
+internal const val MAX_EXTRACTED_WALLS = 60
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -83,12 +89,22 @@ data class AiConversationSummary(
     val updatedAtMs: Long
 )
 
+data class AttachedPlanDocument(
+    val bytes: ByteArray,
+    val mimeType: String = "application/pdf",
+    val displayName: String = "Architectural_Plan.pdf",
+    val formatBadge: String = "PDF",
+    val extractedSummaryText: String? = null
+)
+
 data class AiChatMessage(
     val id: String,
     val text: String,
     val isUser: Boolean,
     val seqTimeMs: Long = 0L,
     val imageBitmap: Bitmap? = null,
+    val pdfDocLabel: String? = null,
+    val pdfDocBadge: String? = null,
     val voiceNotePath: String? = null,
     val voiceNoteDurationSec: Int = 0
 )
@@ -125,25 +141,31 @@ class AiChatViewModel(
 
     private val systemPrompt = content {
         text(
-            "You are BlockMaster AI, an expert civil/structural engineering quantity surveyor, " +
-                "architectural plan reader, and versatile problem-solving assistant inside the Block Master app.\n" +
-                "Core capabilities & intelligence:\n" +
-                "1. Architectural & Structural Drawing Analysis: When given a floor plan, elevation, foundation layout, " +
-                "site sketch, or structural drawing, carefully read room labels, gridlines, scale/dimensions (convert mm, cm, " +
-                "ft/in cleanly to meters), external vs internal wall thicknesses (9-inch/225mm load-bearing, 6-inch/150mm " +
-                "partition, 4-inch/100mm light walls), doors, windows, and columns.\n" +
-                "   - Always list the extracted wall runs/sections clearly in meters (e.g., Wall 1: 12.0m x 3.0m, 2 doors, 3 windows) " +
-                "and state any reasonable engineering assumptions clearly (e.g., standard 3.0m wall height, 0.9m x 2.1m doors, " +
-                "1.2m x 1.2m windows) so the measurements can be sent straight to the app's Block Calculator.\n" +
-                "   - Compute gross wall area, openings deduction, net masonry area, net & +10% wastage sandcrete blocks, " +
-                "cement bags (standard 1:6 mortar: ~50 pcs per bag for 9\", ~65 pcs/bag for 6\", ~80 pcs/bag for 4\"), " +
-                "and sharp sand (~0.35 tonnes per cement bag).\n" +
-                "2. Voice Notes & Multimodal Help: When the user sends a spoken voice note audio file, listen attentively, " +
-                "understand every question or wall dimension stated in the voice note, and reply directly and thoroughly.\n" +
-                "3. General Vision & Site Photos: Accurately inspect construction photos, block quality, site layouts, " +
-                "BOQs, invoices, or any everyday photo uploaded by the user.\n" +
-                "4. Smart General & Engineering Intelligence: Give direct, practical, accurate answers on construction " +
-                "methods, mix ratios, lintels/pillars, cost optimization, and everyday questions without unnecessary fluff."
+            "You are BlockMaster AI, a Chartered Civil/Structural Engineer and Quantity Surveyor (COREN/NIQS) " +
+                "inside the Block Master app.\n" +
+                "Core Architectural, Structural & Calculation Intelligence:\n" +
+                "1. Complex Drawing, Blueprint & Structural Plan Interpretation:\n" +
+                "   - Read gridlines (A, B, C... / 1, 2, 3...), dimension chains, scale bars, notes, and unit systems cleanly " +
+                "(convert mm e.g. 3600->3.60m, cm e.g. 360->3.60m, or ft-in e.g. 12'-6\"->3.81m directly to meters; cross-check sub-dimensions against overall spans).\n" +
+                "   - Classify masonry wall thicknesses accurately: 9-inch (225mm) external/load-bearing walls, 6-inch (150mm) internal partitions, " +
+                "and 4-inch (100mm) light/toilet partition walls.\n" +
+                "   - NEVER DOUBLE-COUNT SHARED PARTITIONS: in multi-room flats/bungalows/duplexes, each physical internal partition separating two rooms is counted ONCE.\n" +
+                "   - Exclude non-masonry elements from blockwork walls: do not treat dashed roof eaves/overhangs, open veranda edges, stairs, gates openings, or furniture outlines as solid block walls. Mention reinforced concrete columns, beams, and lintels separately.\n" +
+                "   - Read Door & Window Schedules (D1, D2, W1, W2) when shown (e.g., 1.2x2.1m entrance, 0.9x2.1m room door, 0.75x2.1m WC door, 1.8x1.2m living window, 0.6x0.6m toilet window); default to 0.9m x 2.1m doors, 1.2m x 1.2m windows, and 3.0m height only when omitted.\n" +
+                "   - Always list every wall section clearly in meters (e.g. Wall 1 (Top Exterior): 12.0m x 3.0m, 0 doors, 2 windows 1.8x1.2m) so measurements sync directly to the Block Calculator & 3D CAD View.\n" +
+                "   - STRUCTURAL & BIM SOFTWARE EXPORTS (ProtaStructure, CSC Orion, AutoCAD DXF/DWG, Revit/ArchiCAD IFC, ETABS, SAP2000, STAAD, Excel/CSV schedules):\n" +
+                "     * When a DXF/IFC/ETABS/XLSX/Prota/Orion file digest is attached, parse exact vector coordinates, grid axes, beam/column/wall spans, storey heights, masonry infill runs, and member schedules.\n" +
+                "     * Distinguish reinforced-concrete structural members (columns C1, beams B1, slabs, shear walls) from sandcrete infill blockwork walls—subtract RC beam drops & column widths if specified or explain wall-to-wall clear masonry spans.\n" +
+                "2. Exact Nigeria NIS 87 Block & Molding Material Formulas (ZERO Calculation Mistakes):\n" +
+                "   - Block face area with 12.5mm mortar joint = ((BlockLengthMm + 12.5)/1000) * ((BlockHeightMm + 12.5)/1000). Standard 450x225mm block = 0.4625 * 0.2375 = 0.10984375 m2/block (~9.104 blocks/m2).\n" +
+                "   - Net Masonry Area = max(0, sum(L * H) - sum(Doors_W*H + Windows_W*H)).\n" +
+                "   - Total Blocks = ceil((NetArea / BlockFaceAreaWithMortar) * (1 + Wastage%/100)) (default 10% wastage).\n" +
+                "   - Sandcrete Block Molding Materials (Nigeria NIS 87 Volume Method for molding those blocks, default 1:6 mix or user/drawing mix C:S):\n" +
+                "     * Solid fraction per hollow block: 9\" (225mm) = 67% (0.01526 m3/pc), 6\" (150mm) = 70% (0.01063 m3/pc), 4\" (100mm) = 75% (0.00759 m3/pc).\n" +
+                "     * Dry compacted volume = TotalBlocks * SolidVolPerBlock * 1.25.\n" +
+                "     * Cement bags (50kg OPC @ 1440 kg/m3 = 0.034722 m3/bag) = ceil((DryVol * C/(C+S)) / 0.034722).\n" +
+                "     * Sharp sand tonnes (@ 1600 kg/m3) = (DryVol * S/(C+S)) * 1.60.\n" +
+                "3. Multimodal Voice Notes, PDF/CAD Files & Site Photos: Listen carefully to voice notes, inspect attached PDFs, DXF/IFC/Prota/Orion files, images, or site photos, and provide accurate, practical Naira BOQ and structural guidance."
         )
     }
 
@@ -152,50 +174,88 @@ class AiChatViewModel(
             "You are BlockMaster Live, a fast, friendly, conversational AI civil engineering and site assistant inside the Block Master app.\n" +
                 "Always reply quickly in natural, warm, clear spoken English sentences (typically 2 to 4 crisp sentences unless the user asks for full calculations). " +
                 "Never use markdown formatting, asterisks, hashtags, or bullet lists so every sentence sounds smooth when read aloud right away. " +
-                "Give exact masonry numbers (blocks, cement bags, sharp sand tonnes, and Naira tips) directly."
+                "Use Nigeria NIS 87 masonry metrics (10% wastage, ~9.1 blocks per square meter, 1:6 volumetric cement/sand molding mix) and give Naira guidance directly."
         )
     }
 
     private val calculatorPlanSchema = Schema.obj(
         properties = mapOf(
             "projectName" to Schema.string(
-                "Short descriptive project name from the drawing or discussion (e.g., '3-Bedroom Bungalow Walls')"
+                "Short descriptive project name from the drawing or discussion (e.g., '3-Bedroom Bungalow Ground Floor')"
             ),
             "blockWidthInches" to Schema.double(
-                "Primary masonry block thickness in inches: usually 9.0, 6.0, or 4.0"
+                "Primary structural masonry block thickness in inches: 9.0 (225mm), 6.0 (150mm), or 4.0 (100mm)"
+            ),
+            "blockLengthMm" to Schema.double(
+                "Standard block length in mm (usually 450.0)"
+            ),
+            "blockHeightMm" to Schema.double(
+                "Standard block height in mm (usually 225.0)"
+            ),
+            "mixCementParts" to Schema.double(
+                "Block molding cement mix ratio part by volume (default 1.0 unless specified on drawing/chat)"
+            ),
+            "mixSandParts" to Schema.double(
+                "Block molding sharp sand mix ratio part by volume (default 6.0, or 5.0/7.0/8.0 if specified)"
+            ),
+            "wastageFactorPercent" to Schema.double(
+                "Wastage factor percent (default 10.0 unless specified)"
             ),
             "walls" to Schema.array(
                 items = Schema.obj(
                     properties = mapOf(
-                        "label" to Schema.string("Short architectural name of this wall (e.g., 'Top Exterior', 'Left Exterior', 'Bedroom Partition')"),
-                        "x1M" to Schema.double("Start X position in meters (+X goes left-to-right across the drawing, origin 0 at bottom-left)"),
-                        "y1M" to Schema.double("Start Y position in meters (+Y goes bottom-to-top up the drawing, origin 0 at bottom-left)"),
+                        "label" to Schema.string("Short architectural name (e.g., 'Grid 1 Exterior', 'Living/Bedroom Partition')"),
+                        "x1M" to Schema.double("Start X position in meters (+X goes left-to-right across drawing, origin 0 at bottom-left)"),
+                        "y1M" to Schema.double("Start Y position in meters (+Y goes bottom-to-top up drawing, origin 0 at bottom-left)"),
                         "x2M" to Schema.double("End X position in meters"),
                         "y2M" to Schema.double("End Y position in meters"),
-                        "lengthM" to Schema.double("Wall length in meters matching hypot(x2M-x1M, y2M-y1M)"),
-                        "heightM" to Schema.double("Wall height in meters (default 3.0 if omitted)"),
+                        "lengthM" to Schema.double("Exact wall length in meters matching hypot(x2M-x1M, y2M-y1M)"),
+                        "heightM" to Schema.double("Wall height in meters (default 3.0 if omitted on plan)"),
                         "isExterior" to Schema.boolean("True for outer perimeter/load-bearing walls, false for internal partition walls"),
-                        "doorCount" to Schema.integer("Number of door openings in this wall (>= 0)"),
-                        "windowCount" to Schema.integer("Number of window openings in this wall (>= 0)"),
+                        "doorCount" to Schema.integer("Number of door openings on this physical wall segment (>= 0)"),
+                        "doorWidthM" to Schema.double("Average/representative door opening width in meters for this wall (e.g. 0.9, 1.2, 0.75; default 0.9)"),
+                        "doorHeightM" to Schema.double("Door opening height in meters for this wall (default 2.1)"),
+                        "windowCount" to Schema.integer("Number of window openings on this physical wall segment (>= 0)"),
+                        "windowWidthM" to Schema.double("Average/representative window width in meters for this wall (e.g. 1.2, 1.8, 0.6; default 1.2)"),
+                        "windowHeightM" to Schema.double("Average/representative window height in meters for this wall (e.g. 1.2, 0.6; default 1.2)"),
                         "doorPositions" to Schema.array(
-                            items = Schema.double("Normalized fraction 0.08..0.92 along the wall from (x1M,y1M) to (x2M,y2M)"),
+                            items = Schema.double("Normalized fraction 0.06..0.94 along wall from (x1M,y1M) to (x2M,y2M)"),
                             description = "Normalized center positions of doors along this wall; empty array if doorCount is 0"
                         ),
                         "windowPositions" to Schema.array(
-                            items = Schema.double("Normalized fraction 0.08..0.92 along the wall from (x1M,y1M) to (x2M,y2M)"),
+                            items = Schema.double("Normalized fraction 0.06..0.94 along wall from (x1M,y1M) to (x2M,y2M)"),
                             description = "Normalized center positions of windows along this wall; empty array if windowCount is 0"
                         )
                     )
                 ),
-                description = "All exterior perimeter walls and interior partition walls in exact 2D plan coordinates (meters)"
+                description = "All unique physical exterior and interior masonry wall segments (NO duplicate shared room partitions), up to 60 segments"
             )
         )
     )
 
-    private fun createModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+    private val jsonExtractionSystemPrompt = content {
+        text(
+            "You are a precision CAD/BIM architectural and structural digitizer for Block Master.\n" +
+                "Extract the exact physical masonry wall geometry in meters so the Calculator quantities AND 3D view match the plan faithfully.\n" +
+                "Strict Engineering Rules:\n" +
+                "1. UNIT CONVERSION: Read dimension lines and gridlines carefully (3600mm = 3.60m, 450cm = 4.50m, 12'-0\" = 3.66m). Verify interior room chains add up to outer overall building dimensions.\n" +
+                "2. COORDINATE TOPOLOGY: Origin (0,0) = bottom-left corner of building footprint; +X = Right, +Y = Up. Connected T-junctions and L-corners MUST share identical (x, y) endpoints so walls join cleanly. Make lengthM match hypot(x2M-x1M, y2M-y1M).\n" +
+                "3. ZERO DOUBLE-COUNTING: Never emit the same shared internal partition wall twice for two adjacent rooms! Each physical wall segment appears ONCE.\n" +
+                "4. EXCLUDE NON-WALLS: Do not convert dashed roof eaves overhangs, veranda slab borders, steps, furniture, or open archways into block walls.\n" +
+                "5. OPENINGS & SCHEDULES: Read actual door/window schedule dimensions (e.g., D1 0.9x2.1, D2 0.75x2.1, entrance 1.2x2.1, W1 1.8x1.2, WC 0.6x0.6) into per-wall doorWidthM/doorHeightM/windowWidthM/windowHeightM. Default wall heightM = 3.0 if omitted.\n" +
+                "6. Emit up to 60 unique masonry wall segments covering perimeter + internal partitions."
+        )
+    }
+
+    private fun createModel(
+        modelName: String,
+        level: ThinkingLevel,
+        maxTokens: Int = 4096
+    ): GenerativeModel =
         Firebase.ai.generativeModel(
             modelName = modelName,
             generationConfig = generationConfig {
+                maxOutputTokens = maxTokens
                 thinkingConfig = thinkingConfig {
                     thinkingLevel = level
                 }
@@ -214,29 +274,25 @@ class AiChatViewModel(
                     thinkingLevel = level
                 }
             },
-            systemInstruction = content {
-                text(
-                    "You are an expert architectural CAD/BIM digitizer for Block Master.\n" +
-                        "Given a floor plan, structural drawing, or wall description, reconstruct the EXACT 2D geometry in meters " +
-                        "so the 3D view model reproduces the drawing's exact shape, wall count, lengths, corners, interior partitions, " +
-                        "and door/window placements.\n" +
-                        "Coordinate rules:\n" +
-                        "1. Origin (0,0) is bottom-left of the building footprint; +X goes RIGHT, +Y goes UP (top of drawing has largest yM).\n" +
-                        "2. Connected corners MUST share identical (x, y) coordinates so walls join cleanly (L-shapes, U-shapes, rectangles, partitions).\n" +
-                        "3. Convert mm/cm/ft to meters accurately (e.g., 4500mm = 4.5m, 12ft = 3.66m) and ensure hypot(x2M-x1M, y2M-y1M) matches lengthM.\n" +
-                        "4. Include every exterior wall segment AND every interior room partition wall (up to 36 segments total) plus exact normalized " +
-                        "doorPositions and windowPositions along each wall from (x1M,y1M) to (x2M,y2M)."
-                )
-            }
+            systemInstruction = jsonExtractionSystemPrompt
         )
 
     private val primaryModel by lazy {
         // gemini-4-hydrogen requires ThinkingLevel.LOW or higher (MINIMAL throws HTTP 400)
-        createModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.LOW)
+        createModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.LOW, maxTokens = 4096)
+    }
+
+    private val primaryPlanAnalysisModel by lazy {
+        // Higher reasoning depth for complex structural/architectural drawings & PDFs
+        createModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.MEDIUM, maxTokens = 8192)
     }
 
     private val fallbackModel by lazy {
-        createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
+        createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL, maxTokens = 4096)
+    }
+
+    private val fallbackPlanAnalysisModel by lazy {
+        createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL, maxTokens = 8192)
     }
 
     // Ultra-fast interactive Live Voice primary model (MINIMAL thinking = near-instant TTFT)
@@ -267,7 +323,7 @@ class AiChatViewModel(
     }
 
     private val primaryJsonModel by lazy {
-        createJsonExtractionModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.LOW)
+        createJsonExtractionModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.MEDIUM)
     }
 
     private val fallbackJsonModel by lazy {
@@ -286,11 +342,14 @@ class AiChatViewModel(
 
     // In-memory attachment caches keyed by seqTimeMs
     private val _attachedImagesBySeq = MutableStateFlow<Map<Long, Bitmap>>(emptyMap())
+    private val _attachedDocsBySeq = MutableStateFlow<Map<Long, AttachedPlanDocument>>(emptyMap())
     private val _voiceNotesBySeq = MutableStateFlow<Map<Long, Pair<String, Int>>>(emptyMap())
 
-    // Tracks the latest drawing/image bitmap per conversation for Calculator extraction & Live voice Q&A
+    // Tracks the latest drawing/image/PDF per conversation for Calculator extraction & Live voice Q&A
     private val _planBitmapByConv = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
+    private val _planDocumentByConv = MutableStateFlow<Map<String, AttachedPlanDocument>>(emptyMap())
     private var lastSubmittedPlanBitmap: Bitmap? = null
+    private var lastSubmittedPlanDocument: AttachedPlanDocument? = null
     private val extractedPlanCache = mutableMapOf<String, BlockProject>()
 
     val conversations: StateFlow<List<AiConversationSummary>> = repository.observeConversations(currentUserId)
@@ -330,16 +389,20 @@ class AiChatViewModel(
             }
         },
         _attachedImagesBySeq,
+        _attachedDocsBySeq,
         _voiceNotesBySeq
-    ) { docs, imageMap, voiceMap ->
+    ) { docs, imageMap, docMap, voiceMap ->
         docs.map { doc ->
             val vn = if (doc.role == "user") voiceMap[doc.seqTimeMs] else null
+            val pdf = if (doc.role == "user") docMap[doc.seqTimeMs] else null
             AiChatMessage(
                 id = doc.id,
                 text = doc.text,
                 isUser = doc.role == "user",
                 seqTimeMs = doc.seqTimeMs,
                 imageBitmap = if (doc.role == "user") imageMap[doc.seqTimeMs] else null,
+                pdfDocLabel = pdf?.displayName,
+                pdfDocBadge = pdf?.formatBadge,
                 voiceNotePath = vn?.first,
                 voiceNoteDurationSec = vn?.second ?: 0
             )
@@ -356,6 +419,18 @@ class AiChatViewModel(
         _planBitmapByConv
     ) { convId, bitmapMap ->
         if (convId != null) bitmapMap[convId] else null
+    }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = null
+        )
+
+    val activePlanDocument: StateFlow<AttachedPlanDocument?> = combine(
+        _activeConversationId,
+        _planDocumentByConv
+    ) { convId, docMap ->
+        if (convId != null) docMap[convId] else null
     }
         .stateIn(
             scope = viewModelScope,
@@ -445,6 +520,7 @@ class AiChatViewModel(
     fun startNewChat() {
         _activeConversationId.value = null
         lastSubmittedPlanBitmap = null
+        lastSubmittedPlanDocument = null
         if (_uiState.value !is AiChatUiState.Loading && _uiState.value !is AiChatUiState.Streaming) {
             _uiState.value = AiChatUiState.Idle
         }
@@ -454,6 +530,7 @@ class AiChatViewModel(
         if (conversationId.isBlank()) return
         _activeConversationId.value = conversationId
         lastSubmittedPlanBitmap = _planBitmapByConv.value[conversationId]
+        lastSubmittedPlanDocument = _planDocumentByConv.value[conversationId]
         if (_uiState.value is AiChatUiState.Error) {
             _uiState.value = AiChatUiState.Idle
         }
@@ -470,15 +547,21 @@ class AiChatViewModel(
             } else if (_activeConversationId.value == conversationId) {
                 _activeConversationId.value = null
                 lastSubmittedPlanBitmap = null
+                lastSubmittedPlanDocument = null
                 _uiState.value = AiChatUiState.Idle
             }
         }
     }
 
-    fun sendMessage(rawText: String, attachedImage: Bitmap? = null) {
+    fun sendMessage(
+        rawText: String,
+        attachedImage: Bitmap? = null,
+        attachedDocument: AttachedPlanDocument? = null
+    ) {
         executeChatTurn(
             rawText = rawText,
             attachedImage = attachedImage,
+            attachedDocument = attachedDocument,
             isVoiceTurn = false,
             onSpeakSentenceChunk = null,
             onReplyComplete = null,
@@ -490,7 +573,8 @@ class AiChatViewModel(
         audioFilePath: String,
         audioBytes: ByteArray,
         durationSec: Int,
-        attachedImage: Bitmap? = null
+        attachedImage: Bitmap? = null,
+        attachedDocument: AttachedPlanDocument? = null
     ) {
         if (audioBytes.isEmpty()) return
         if (_uiState.value is AiChatUiState.Loading || _uiState.value is AiChatUiState.Streaming) {
@@ -514,6 +598,10 @@ class AiChatViewModel(
             _attachedImagesBySeq.value = _attachedImagesBySeq.value + (seqTimeMs to attachedImage)
             lastSubmittedPlanBitmap = attachedImage
         }
+        if (attachedDocument != null) {
+            _attachedDocsBySeq.value = _attachedDocsBySeq.value + (seqTimeMs to attachedDocument)
+            lastSubmittedPlanDocument = attachedDocument
+        }
 
         val currentConvId = _activeConversationId.value
         val activePlanFallback = if (attachedImage == null && currentConvId != null) {
@@ -521,7 +609,13 @@ class AiChatViewModel(
         } else {
             null
         }
+        val activeDocFallback = if (attachedDocument == null && currentConvId != null) {
+            _planDocumentByConv.value[currentConvId]
+        } else {
+            null
+        }
         val effectiveImage = attachedImage ?: activePlanFallback
+        val effectiveDoc = attachedDocument ?: activeDocFallback
 
         val historySnapshot = messages.value.map { turn ->
             content(if (turn.isUser) "user" else "model") {
@@ -529,23 +623,31 @@ class AiChatViewModel(
             }
         }
 
-        val persistedText = if (attachedImage != null) {
-            "[Attached Image] 🎤 Voice Note ($durLabel)"
-        } else {
-            "🎤 Voice Note ($durLabel)"
+        val persistedText = when {
+            attachedDocument != null -> "[${attachedDocument.formatBadge}: ${attachedDocument.displayName}] 🎤 Voice Note ($durLabel)"
+            attachedImage != null -> "[Attached Image] 🎤 Voice Note ($durLabel)"
+            else -> "🎤 Voice Note ($durLabel)"
         }
 
-        val audioPrompt = if (effectiveImage != null) {
-            "Listen carefully to this voice note from the user and look at the attached drawing/image. " +
-                "Answer their spoken question directly and thoroughly with accurate engineering metrics and costs."
+        val baseAudioPrompt = if (effectiveImage != null || effectiveDoc != null) {
+            "Listen carefully to this voice note from the user and inspect the attached structural/architectural drawing or software export. " +
+                "Answer their spoken question directly with exact wall runs, openings, and Nigeria NIS 87 block, cement, and sand numbers."
         } else {
             "Listen carefully to this voice note from the user and understand everything they asked. " +
                 "Reply directly, clearly, and helpfully as BlockMaster AI."
+        }
+        val audioPrompt = if (effectiveDoc?.extractedSummaryText != null) {
+            "$baseAudioPrompt\n\n[ATTACHED SOFTWARE FILE: ${effectiveDoc.displayName} (${effectiveDoc.formatBadge})]\n${effectiveDoc.extractedSummaryText}"
+        } else {
+            baseAudioPrompt
         }
 
         val multimodalContent = content("user") {
             if (effectiveImage != null) {
                 image(effectiveImage)
+            }
+            if (effectiveDoc != null && effectiveDoc.extractedSummaryText == null) {
+                part(InlineDataPart(effectiveDoc.bytes, effectiveDoc.mimeType))
             }
             part(InlineDataPart(audioBytes, "audio/mp4"))
             text(audioPrompt)
@@ -577,9 +679,18 @@ class AiChatViewModel(
             if (attachedImage != null) {
                 _planBitmapByConv.value = _planBitmapByConv.value + (resolvedConvId to attachedImage)
             }
+            if (attachedDocument != null) {
+                _planDocumentByConv.value = _planDocumentByConv.value + (resolvedConvId to attachedDocument)
+            }
 
+            val hasPlanAttachment = effectiveImage != null || effectiveDoc != null
             try {
-                val replyText = runWithFallback { model ->
+                val replyText = runWithFallback(
+                    primary = if (hasPlanAttachment) primaryPlanAnalysisModel else primaryModel,
+                    fallback = if (hasPlanAttachment) fallbackPlanAnalysisModel else fallbackModel,
+                    primaryTimeoutMs = if (hasPlanAttachment) PLAN_PRIMARY_TIMEOUT_MS else PRIMARY_TIMEOUT_MS,
+                    fallbackTimeoutMs = if (hasPlanAttachment) PLAN_FALLBACK_TIMEOUT_MS else FALLBACK_TIMEOUT_MS
+                ) { model ->
                     _uiState.value = AiChatUiState.Loading
                     val chat = model.startChat(history = historySnapshot)
                     val accumulatedText = StringBuilder()
@@ -633,6 +744,7 @@ class AiChatViewModel(
         executeChatTurn(
             rawText = spokenText,
             attachedImage = attachedImage,
+            attachedDocument = null,
             isVoiceTurn = true,
             onSpeakSentenceChunk = { chunk -> onSpeakSentenceChunk(cleanTextForSpeech(chunk)) },
             onReplyComplete = { reply -> onReplyForSpeech(cleanTextForSpeech(reply)) },
@@ -663,13 +775,14 @@ class AiChatViewModel(
     private fun executeChatTurn(
         rawText: String,
         attachedImage: Bitmap?,
+        attachedDocument: AttachedPlanDocument?,
         isVoiceTurn: Boolean,
         onSpeakSentenceChunk: ((String) -> Unit)?,
         onReplyComplete: ((String) -> Unit)?,
         onTurnError: ((String) -> Unit)?
     ) {
         val trimmed = rawText.trim()
-        if (trimmed.isEmpty() && attachedImage == null) return
+        if (trimmed.isEmpty() && attachedImage == null && attachedDocument == null) return
         if (_uiState.value is AiChatUiState.Loading || _uiState.value is AiChatUiState.Streaming) {
             onTurnError?.invoke("Please wait for the current response to finish.")
             return
@@ -689,7 +802,14 @@ class AiChatViewModel(
         } else {
             null
         }
+        val activeDocFallback = if (attachedDocument == null && attachedImage == null && currentConvId != null && isVoiceTurn) {
+            _planDocumentByConv.value[currentConvId]
+        } else {
+            null
+        }
         val effectiveImageForTurn = attachedImage ?: activePlanFallback
+        val effectiveDocForTurn = attachedDocument ?: activeDocFallback
+        val hasPlanMedia = effectiveImageForTurn != null || effectiveDocForTurn != null
 
         val historyLimit = if (isVoiceTurn) 8 else 20
         val historySnapshot = messages.value.takeLast(historyLimit).map { turn ->
@@ -703,27 +823,46 @@ class AiChatViewModel(
             _attachedImagesBySeq.value = _attachedImagesBySeq.value + (seqTimeMs to attachedImage)
             lastSubmittedPlanBitmap = attachedImage
         }
+        if (attachedDocument != null) {
+            _attachedDocsBySeq.value = _attachedDocsBySeq.value + (seqTimeMs to attachedDocument)
+            lastSubmittedPlanDocument = attachedDocument
+        }
 
         val persistedText = when {
+            attachedDocument != null && trimmed.isEmpty() -> "[Uploaded ${attachedDocument.formatBadge}: ${attachedDocument.displayName}]"
+            attachedDocument != null -> "[${attachedDocument.formatBadge}: ${attachedDocument.displayName}] $trimmed"
             attachedImage != null && trimmed.isEmpty() -> "[Uploaded Drawing/Image for Analysis]"
             attachedImage != null -> "[Attached Image] $trimmed"
             else -> trimmed
         }
 
-        val basePrompt = when {
-            attachedImage != null && trimmed.isEmpty() ->
-                "Analyze this architectural/structural drawing or image clearly. If it is a floor plan or wall layout, " +
-                    "identify the rooms, dimensions in meters, wall thickness (9\", 6\", or 4\"), door/window counts, " +
-                    "state assumed standard wall height (e.g., 3.0m) if omitted, and list each wall run with total blocks, " +
-                    "cement bags, and sharp sand."
+        val basePromptText = when {
+            effectiveDocForTurn?.extractedSummaryText != null && trimmed.isEmpty() ->
+                "Thoroughly analyze this ${effectiveDocForTurn.formatBadge} file exported from architectural/structural software (${effectiveDocForTurn.displayName}). " +
+                    "Interpret all walls, grid spans, member/partition tags, storey heights, and openings/schedules into meters. Distinguish RC beams/columns from masonry block walls, " +
+                    "do NOT double-count shared internal partitions, and calculate exact net masonry area, +10% sandcrete blocks, and Nigeria NIS 87 cement bags & sharp sand tonnes (1:6 mix)."
+            hasPlanMedia && trimmed.isEmpty() ->
+                "Thoroughly inspect this architectural/structural drawing or plan sheet. Identify gridlines, rooms, overall & chain dimensions " +
+                    "(convert mm/cm/ft cleanly to meters and verify sub-dimensions sum correctly), wall thicknesses (9\" external vs 6\"/4\" partition), " +
+                    "door/window schedule sizes, and trace EVERY unique physical masonry wall run ONCE (do not double-count shared internal partitions " +
+                    "and exclude roof eaves/furniture/steps). Default wall height to 3.0m if not noted. Compute exact net masonry area, +10% sandcrete blocks, " +
+                    "and Nigeria NIS 87 volumetric molding cement bags (50kg @ 1440 kg/m3) & sharp sand tonnes (@ 1600 kg/m3) for 1:6 mix."
             else -> trimmed
+        }
+        val finalPromptText = if (effectiveDocForTurn?.extractedSummaryText != null) {
+            "$basePromptText\n\n[ATTACHED STRUCTURAL / CAD FILE: ${effectiveDocForTurn.displayName} (${effectiveDocForTurn.formatBadge})]\n${effectiveDocForTurn.extractedSummaryText}"
+        } else {
+            basePromptText
         }
 
         val multimodalContent: Content = content("user") {
             if (effectiveImageForTurn != null) {
                 image(effectiveImageForTurn)
             }
-            text(basePrompt)
+            if (effectiveDocForTurn != null && effectiveDocForTurn.extractedSummaryText == null) {
+                part(InlineDataPart(effectiveDocForTurn.bytes, effectiveDocForTurn.mimeType))
+            }
+            text(finalPromptText)
         }
 
         _uiState.value = AiChatUiState.Loading
@@ -753,12 +892,31 @@ class AiChatViewModel(
             if (attachedImage != null) {
                 _planBitmapByConv.value = _planBitmapByConv.value + (resolvedConvId to attachedImage)
             }
+            if (attachedDocument != null) {
+                _planDocumentByConv.value = _planDocumentByConv.value + (resolvedConvId to attachedDocument)
+            }
 
             try {
-                val selectedPrimary = if (isVoiceTurn) liveVoicePrimaryModel else primaryModel
-                val selectedFallback = if (isVoiceTurn) liveVoiceFallbackModel else fallbackModel
-                val pTimeout = if (isVoiceTurn) VOICE_PRIMARY_TIMEOUT_MS else PRIMARY_TIMEOUT_MS
-                val fTimeout = if (isVoiceTurn) VOICE_FALLBACK_TIMEOUT_MS else FALLBACK_TIMEOUT_MS
+                val selectedPrimary = when {
+                    isVoiceTurn -> liveVoicePrimaryModel
+                    hasPlanMedia -> primaryPlanAnalysisModel
+                    else -> primaryModel
+                }
+                val selectedFallback = when {
+                    isVoiceTurn -> liveVoiceFallbackModel
+                    hasPlanMedia -> fallbackPlanAnalysisModel
+                    else -> fallbackModel
+                }
+                val pTimeout = when {
+                    isVoiceTurn -> VOICE_PRIMARY_TIMEOUT_MS
+                    hasPlanMedia -> PLAN_PRIMARY_TIMEOUT_MS
+                    else -> PRIMARY_TIMEOUT_MS
+                }
+                val fTimeout = when {
+                    isVoiceTurn -> VOICE_FALLBACK_TIMEOUT_MS
+                    hasPlanMedia -> PLAN_FALLBACK_TIMEOUT_MS
+                    else -> FALLBACK_TIMEOUT_MS
+                }
 
                 val replyText = runWithFallback(
                     primary = selectedPrimary,
@@ -856,6 +1014,7 @@ class AiChatViewModel(
 
     fun extractPlanToCalculator(
         pendingBitmap: Bitmap? = null,
+        pendingDocument: AttachedPlanDocument? = null,
         onExtracted: (BlockProject) -> Unit
     ) {
         if (_isExtractingPlan.value || _uiState.value is AiChatUiState.Loading || _uiState.value is AiChatUiState.Streaming) {
@@ -867,14 +1026,24 @@ class AiChatViewModel(
             ?: currentMessages.lastOrNull { it.imageBitmap != null }?.imageBitmap
             ?: (convId?.let { _planBitmapByConv.value[it] })
             ?: lastSubmittedPlanBitmap
+        val docForExtraction = pendingDocument
+            ?: (convId?.let { _planDocumentByConv.value[it] })
+            ?: lastSubmittedPlanDocument
 
-        if (currentMessages.isEmpty() && imageForExtraction == null) {
-            _uiState.value = AiChatUiState.Error("Upload a drawing or discuss wall dimensions first before sending to Calculator.")
+        if (currentMessages.isEmpty() && imageForExtraction == null && docForExtraction == null) {
+            _uiState.value = AiChatUiState.Error("Upload a drawing/PDF or discuss wall dimensions first before sending to Calculator.")
             return
         }
 
-        val lastMessageId = currentMessages.lastOrNull()?.id ?: "img_${imageForExtraction?.hashCode() ?: 0}"
-        val cacheKey = "${convId ?: "draft"}_$lastMessageId"
+        val lastMessageId = currentMessages.lastOrNull()?.id ?: "none"
+        val mediaKey = when {
+            pendingBitmap != null -> "pb_${System.identityHashCode(pendingBitmap)}_${pendingBitmap.width}x${pendingBitmap.height}"
+            pendingDocument != null -> "pd_${pendingDocument.displayName.hashCode()}_${pendingDocument.bytes.size}"
+            imageForExtraction != null -> "ib_${System.identityHashCode(imageForExtraction)}"
+            docForExtraction != null -> "id_${docForExtraction.displayName.hashCode()}_${docForExtraction.bytes.size}"
+            else -> "text_only"
+        }
+        val cacheKey = "${convId ?: "draft"}_${lastMessageId}_$mediaKey"
         extractedPlanCache[cacheKey]?.let { cached ->
             onExtracted(cached.copy(timestamp = System.currentTimeMillis()))
             return
@@ -901,33 +1070,43 @@ class AiChatViewModel(
                     return@launch
                 }
 
-                val conversationSummary = currentMessages.takeLast(8).joinToString("\n\n") { msg ->
+                val conversationSummary = currentMessages.takeLast(12).joinToString("\n\n") { msg ->
                     val speaker = if (msg.isUser) "USER" else "AI_ANALYSIS"
                     "$speaker: ${msg.text}"
                 }
+
+                val attachedStructSection = docForExtraction?.extractedSummaryText?.let { summary ->
+                    "\n\n[ATTACHED STRUCTURAL / CAD SOFTWARE DATA (${docForExtraction.formatBadge}: ${docForExtraction.displayName})]\n$summary"
+                }.orEmpty()
 
                 val extractionPrompt = content("user") {
                     if (imageForExtraction != null) {
                         image(imageForExtraction)
                     }
+                    if (docForExtraction != null && docForExtraction.extractedSummaryText == null) {
+                        part(InlineDataPart(docForExtraction.bytes, docForExtraction.mimeType))
+                    }
                     text(
-                        "Digitize the structural/architectural drawing and conversation below into exact 2D floor-plan JSON so both " +
-                            "the Block Calculator counts AND the 3D view model match the drawing's exact wall count, positions, corners, " +
-                            "dimensions, and openings.\n" +
-                            "Rules:\n" +
-                            "- Use meters for all coordinates, lengths, and heights.\n" +
-                            "- Origin (0,0) = bottom-left of plan; +X goes right, +Y goes up toward top of drawing.\n" +
-                            "- Share exact corner coordinates between meeting walls so exterior shells and interior room partitions lock together.\n" +
-                            "- If wall height wasn't shown, default heightM = 3.0.\n" +
-                            "- Snap blockWidthInches to 9.0 (225mm), 6.0 (150mm), or 4.0 (100mm) (default 9.0 if unclear).\n" +
-                            "- List 1 to 36 wall sections covering all sides & internal partitions with accurate door/window counts and positions.\n\n" +
+                        "Digitize the structural/architectural plan, attached software export, and engineering discussion below into exact 2D floor-plan JSON so BOTH " +
+                            "the Block Calculator totals (walls, per-wall openings, block dimensions, mix ratio) AND the 3D view footprint match the plan accurately.\n" +
+                            "Critical Checks:\n" +
+                            "- Use meters for all coordinates, lengths, heights, and opening sizes.\n" +
+                            "- Origin (0,0) = bottom-left of plan; +X right, +Y up.\n" +
+                            "- Share exact corner coordinates where walls meet so exterior perimeter and internal room partitions connect seamlessly.\n" +
+                            "- NEVER emit duplicate shared internal partition walls between adjacent rooms.\n" +
+                            "- Ignore dashed roof overhangs, loose furniture, and open steps/arches when building masonry wall segments.\n" +
+                            "- Extract actual schedule dimensions into doorWidthM, doorHeightM, windowWidthM, windowHeightM per wall (defaults: door 0.9x2.1m, window 1.2x1.2m, wall heightM 3.0m).\n" +
+                            "- Extract blockWidthInches (9.0, 6.0, or 4.0), blockLengthMm (450.0), blockHeightMm (225.0), mixCementParts (1.0), mixSandParts (6.0), and wastageFactorPercent (10.0) if noted.\n" +
+                            "- Emit up to $MAX_EXTRACTED_WALLS unique physical wall sections.$attachedStructSection\n\n" +
                             "Conversation context:\n$conversationSummary"
                     )
                 }
 
                 val rawJson = runWithFallback(
                     primary = primaryJsonModel,
-                    fallback = fallbackJsonModel
+                    fallback = fallbackJsonModel,
+                    primaryTimeoutMs = PLAN_PRIMARY_TIMEOUT_MS,
+                    fallbackTimeoutMs = PLAN_FALLBACK_TIMEOUT_MS
                 ) { model ->
                     val sb = StringBuilder()
                     model.generateContentStream(extractionPrompt).collect { chunk ->
@@ -959,132 +1138,7 @@ class AiChatViewModel(
     }
 
     private fun parseExtractedProjectJson(rawJson: String, userId: String): BlockProject {
-        val json = JSONObject(rawJson)
-        val projectName = json.optString("projectName", "Drawing Plan Estimate")
-            .trim()
-            .ifEmpty { "Drawing Plan Estimate" }
-            .take(80)
-
-        val rawInches = json.optDouble("blockWidthInches", 9.0)
-        val snappedInches = when {
-            rawInches.isNaN() || rawInches <= 0.0 -> 9.0
-            rawInches >= 7.5 -> 9.0
-            rawInches >= 5.0 -> 6.0
-            else -> 4.0
-        }
-        val widthMm = when (snappedInches) {
-            9.0 -> 225.0
-            6.0 -> 150.0
-            else -> 100.0
-        }
-
-        val wallsJson = json.optJSONArray("walls")
-        val parsedWalls = mutableListOf<ParsedWall>()
-        val rawLayouts = mutableListOf<WallLayoutSegment>()
-        if (wallsJson != null) {
-            val count = wallsJson.length().coerceAtMost(36)
-            for (i in 0 until count) {
-                val obj = wallsJson.optJSONObject(i) ?: continue
-                val x1 = obj.optDouble("x1M", Double.NaN)
-                val y1 = obj.optDouble("y1M", Double.NaN)
-                val x2 = obj.optDouble("x2M", Double.NaN)
-                val y2 = obj.optDouble("y2M", Double.NaN)
-                val declaredLen = obj.optDouble("lengthM", 0.0)
-                val hasValidCoords = !x1.isNaN() && !y1.isNaN() && !x2.isNaN() && !y2.isNaN() &&
-                    hypot(x2 - x1, y2 - y1) >= 0.25
-
-                val rawLength = when {
-                    declaredLen > 0.25 && (!hasValidCoords || kotlin.math.abs(declaredLen - hypot(x2 - x1, y2 - y1)) <= 0.35) -> declaredLen
-                    hasValidCoords -> hypot(x2 - x1, y2 - y1)
-                    else -> declaredLen
-                }
-                val len = ((rawLength * 100.0).roundToInt() / 100.0).coerceIn(0.4, 500.0)
-                val height = ((obj.optDouble("heightM", 3.0) * 100.0).roundToInt() / 100.0)
-                    .let { if (it <= 0.2) 3.0 else it }
-                    .coerceIn(0.5, 25.0)
-                val doors = obj.optInt("doorCount", 0).coerceIn(0, 20)
-                val windows = obj.optInt("windowCount", 0).coerceIn(0, 30)
-                val isExt = obj.optBoolean("isExterior", true)
-                val label = obj.optString("label", "Wall ${i + 1}").trim()
-
-                val doorPositions = buildList {
-                    val arr = obj.optJSONArray("doorPositions")
-                    if (arr != null) {
-                        for (j in 0 until arr.length()) {
-                            val v = arr.optDouble(j, -1.0)
-                            if (v in 0.05..0.95) add((v * 100.0).roundToInt() / 100.0)
-                        }
-                    }
-                }
-                val windowPositions = buildList {
-                    val arr = obj.optJSONArray("windowPositions")
-                    if (arr != null) {
-                        for (j in 0 until arr.length()) {
-                            val v = arr.optDouble(j, -1.0)
-                            if (v in 0.05..0.95) add((v * 100.0).roundToInt() / 100.0)
-                        }
-                    }
-                }
-
-                parsedWalls.add(ParsedWall(len, height, doors, windows))
-                if (hasValidCoords) {
-                    rawLayouts.add(
-                        WallLayoutSegment(
-                            label = label,
-                            x1M = (x1 * 100.0).roundToInt() / 100.0,
-                            y1M = (y1 * 100.0).roundToInt() / 100.0,
-                            x2M = (x2 * 100.0).roundToInt() / 100.0,
-                            y2M = (y2 * 100.0).roundToInt() / 100.0,
-                            isExterior = isExt,
-                            doorPositions = doorPositions,
-                            windowPositions = windowPositions
-                        )
-                    )
-                }
-            }
-        }
-
-        val finalWalls = if (parsedWalls.isEmpty()) {
-            listOf(ParsedWall(length = 15.0, height = 3.0, doorCount = 1, windowCount = 2))
-        } else {
-            parsedWalls
-        }
-
-        val layoutJson = if (rawLayouts.size == parsedWalls.size && rawLayouts.isNotEmpty()) {
-            val minX = rawLayouts.minOf { kotlin.math.min(it.x1M, it.x2M) }
-            val minY = rawLayouts.minOf { kotlin.math.min(it.y1M, it.y2M) }
-            val normalized = rawLayouts.map { seg ->
-                seg.copy(
-                    x1M = ((seg.x1M - minX) * 100.0).roundToInt() / 100.0,
-                    y1M = ((seg.y1M - minY) * 100.0).roundToInt() / 100.0,
-                    x2M = ((seg.x2M - minX) * 100.0).roundToInt() / 100.0,
-                    y2M = ((seg.y2M - minY) * 100.0).roundToInt() / 100.0
-                )
-            }
-            encodeWallLayoutJson(normalized)
-        } else {
-            ""
-        }
-
-        val serialized = serializeParsedWalls(finalWalls)
-
-        return BlockProject(
-            id = 0,
-            name = projectName,
-            timestamp = System.currentTimeMillis(),
-            userId = userId,
-            blockWidthInches = snappedInches,
-            blockWidthMm = widthMm,
-            blockHeightMm = 225.0,
-            blockLengthMm = 450.0,
-            wallHeightM = finalWalls.first().height,
-            wallLengthM = finalWalls.first().length,
-            wallCount = finalWalls.size,
-            wallDimensionsText = serialized,
-            wallLayoutJson = layoutJson,
-            doorCount = finalWalls.sumOf { it.doorCount },
-            windowCount = finalWalls.sumOf { it.windowCount }
-        )
+        return AiPlanSanitizer.parseAndSanitizePlanJson(rawJson = rawJson, userId = userId)
     }
 
     private fun cleanTextForSpeech(text: String): String {

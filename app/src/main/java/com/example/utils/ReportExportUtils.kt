@@ -82,7 +82,7 @@ fun buildNeatShareableReport(
         val totalWindows = walls.sumOf { it.windowCount }
         val totalLength = walls.sumOf { it.length }
         val avgHeight = if (walls.isNotEmpty()) walls.map { it.height }.average() else p.wallHeightM
-        val rawBlocksRounded = kotlin.math.ceil(m.rawBlockCount).toInt()
+        val rawBlocksRounded = if (m.rawBlockCount <= 0.0) 0 else kotlin.math.ceil(m.rawBlockCount - 1e-9).toInt()
         val extraWastageBlocks = (m.finalBlockCount - rawBlocksRounded).coerceAtLeast(0)
         val mixStr = "${if (m.mixCementParts % 1.0 == 0.0) m.mixCementParts.toInt() else formatNum(m.mixCementParts, 1)}:${if (m.mixSandParts % 1.0 == 0.0) m.mixSandParts.toInt() else formatNum(m.mixSandParts, 1)}"
 
@@ -361,7 +361,8 @@ private fun renderPdfBytes(
         val totalWindows = walls.sumOf { it.windowCount }
         val totalLen = walls.sumOf { it.length }
         val avgH = if (walls.isNotEmpty()) walls.map { it.height }.average() else p.wallHeightM
-        val extraWastage = (m.finalBlockCount - kotlin.math.ceil(m.rawBlockCount).toInt()).coerceAtLeast(0)
+        val baseRounded = if (m.rawBlockCount <= 0.0) 0 else kotlin.math.ceil(m.rawBlockCount - 1e-9).toInt()
+        val extraWastage = (m.finalBlockCount - baseRounded).coerceAtLeast(0)
 
         val top = y
         canvas.drawRoundRect(margin, top, margin + contentWidth, top + cardHeight, 8f, 8f, paintBgCard)
@@ -542,7 +543,8 @@ private fun renderDocxBytes(
         val totalWindows = walls.sumOf { it.windowCount }
         val totalLen = walls.sumOf { it.length }
         val avgH = if (walls.isNotEmpty()) walls.map { it.height }.average() else p.wallHeightM
-        val extraWastage = (m.finalBlockCount - kotlin.math.ceil(m.rawBlockCount).toInt()).coerceAtLeast(0)
+        val baseRounded = if (m.rawBlockCount <= 0.0) 0 else kotlin.math.ceil(m.rawBlockCount - 1e-9).toInt()
+        val extraWastage = (m.finalBlockCount - baseRounded).coerceAtLeast(0)
 
         bodyXml.append(docxParagraph("${idx + 1}. ${p.name.trim()}", bold = true, sizeHalfPt = 24, colorHex = "1D4ED8"))
         bodyXml.append(

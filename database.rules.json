@@ -2,10 +2,25 @@
   "rules": {
     "users": {
       "$uid": {
-        // Authenticated users can read and write only their own user data and sub-paths
-        ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && auth.uid == $uid"
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "projects": {
+          "$project_id": {
+            ".validate": "newData.hasChildren(['id', 'name', 'userId'])"
+          }
+        }
       }
+    },
+    "notifications": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email_verified === true && auth.token.email === 'akinyemijoseph2947080@gmail.com'",
+      "$notif_id": {
+        ".validate": "newData.hasChildren(['title', 'content'])"
+      }
+    },
+    "app_meta": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email_verified === true && auth.token.email === 'akinyemijoseph2947080@gmail.com'"
     }
   }
 }

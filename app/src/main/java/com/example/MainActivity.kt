@@ -3519,6 +3519,14 @@ fun NotificationsCabinetDialog(
     var devVersionInput by remember { mutableStateOf("v2.1.2026 Pro") }
     var isSendingDevNotification by remember { mutableStateOf(false) }
     var isUpdatingDevVersion by remember { mutableStateOf(false) }
+    var editingNotifId by remember { mutableStateOf<String?>(null) }
+    var editOriginalTitle by remember { mutableStateOf("") }
+    var editOriginalContent by remember { mutableStateOf("") }
+    var editTitleInput by remember { mutableStateOf("") }
+    var editDateInput by remember { mutableStateOf("") }
+    var editContentInput by remember { mutableStateOf("") }
+    var deletingNotifId by remember { mutableStateOf<String?>(null) }
+    var isSavingNotifAction by remember { mutableStateOf(false) }
 
     val refreshNotifications = {
         isLoadingNotifications = true
@@ -3625,35 +3633,210 @@ fun NotificationsCabinetDialog(
                     }
                 } else {
                     notificationsList.forEach { notification ->
+                        val notifId = notification["id"] ?: ""
+                        val notifTitle = notification["title"] ?: ""
+                        val notifContent = notification["content"] ?: ""
+                        val notifDate = notification["date"] ?: ""
+                        val canManage = isDeveloper && notifId.isNotBlank() && notifId != "welcome_1"
+
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
                             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
+                                if (canManage && editingNotifId == notifId) {
                                     Text(
-                                        text = notification["title"] ?: "",
-                                        fontSize = 11.sp,
+                                        text = "Edit Broadcast Message",
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
-                                    Text(
-                                        text = notification["date"] ?: "",
-                                        fontSize = 9.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    OutlinedTextField(
+                                        value = editTitleInput,
+                                        onValueChange = { editTitleInput = it },
+                                        label = { Text("Bulletin Title", fontSize = 9.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textStyle = TextStyle(fontSize = 11.sp)
                                     )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    OutlinedTextField(
+                                        value = editDateInput,
+                                        onValueChange = { editDateInput = it },
+                                        label = { Text("Display Date", fontSize = 9.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textStyle = TextStyle(fontSize = 11.sp)
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    OutlinedTextField(
+                                        value = editContentInput,
+                                        onValueChange = { editContentInput = it },
+                                        label = { Text("Bulletin Description", fontSize = 9.sp) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        minLines = 2,
+                                        textStyle = TextStyle(fontSize = 11.sp)
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { editingNotifId = null },
+                                            enabled = !isSavingNotifAction,
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("cancel_edit_broadcast"),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Text("Cancel", fontSize = 11.sp)
+                                        }
+                                        Button(
+                                            onClick = {
+                                                if (editTitleInput.trim().isEmpty() || editContentInput.trim().isEmpty()) {
+                                                    Toast.makeText(context, "Title and description cannot be empty.", Toast.LENGTH_SHORT).show()
+                                                    return@Button
+                                                }
+                                                isSavingNotifAction = true
+                                                FirebaseBroadcastManager.updateNotification(
+                                                    context = context,
+                                                    id = notifId,
+                                                    oldTitle = editOriginalTitle,
+                                                    oldContent = editOriginalContent,
+                                                    newTitle = editTitleInput,
+                                                    newContent = editContentInput,
+                                                    newDate = editDateInput
+                                                ) { _, msg ->
+                                                    isSavingNotifAction = false
+                                                    editingNotifId = null
+                                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                    refreshNotifications()
+                                                }
+                                            },
+                                            enabled = !isSavingNotifAction,
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("save_edit_broadcast"),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            if (isSavingNotifAction) {
+                                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                                            } else {
+                                                Text("Save", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Text(
+                                            text = notifTitle,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                        )
+                                        Text(
+                                            text = notifDate,
+                                            fontSize = 9.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = notifContent,
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        lineHeight = 14.sp
+                                    )
+                                    if (canManage) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                            horizontalArrangement = Arrangement.End,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    deletingNotifId = null
+                                                    editingNotifId = notifId
+                                                    editOriginalTitle = notifTitle
+                                                    editOriginalContent = notifContent
+                                                    editTitleInput = notifTitle
+                                                    editDateInput = notifDate
+                                                    editContentInput = notifContent
+                                                },
+                                                modifier = Modifier.testTag("edit_broadcast_$notifId")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Edit,
+                                                    contentDescription = "Edit broadcast",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    editingNotifId = null
+                                                    deletingNotifId = if (deletingNotifId == notifId) null else notifId
+                                                },
+                                                modifier = Modifier.testTag("delete_broadcast_$notifId")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Delete,
+                                                    contentDescription = "Delete broadcast",
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                        if (deletingNotifId == notifId) {
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "Delete for all users?",
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                OutlinedButton(
+                                                    onClick = { deletingNotifId = null },
+                                                    enabled = !isSavingNotifAction,
+                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                ) {
+                                                    Text("Cancel", fontSize = 10.sp)
+                                                }
+                                                Button(
+                                                    onClick = {
+                                                        isSavingNotifAction = true
+                                                        FirebaseBroadcastManager.deleteNotification(
+                                                            context = context,
+                                                            id = notifId,
+                                                            title = notifTitle,
+                                                            content = notifContent
+                                                        ) { _, msg ->
+                                                            isSavingNotifAction = false
+                                                            deletingNotifId = null
+                                                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                            refreshNotifications()
+                                                        }
+                                                    },
+                                                    enabled = !isSavingNotifAction,
+                                                    modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_delete_broadcast_$notifId"),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                                ) {
+                                                    Text("Delete", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Text(
-                                    text = notification["content"] ?: "",
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    lineHeight = 14.sp
-                                )
                             }
                         }
                     }
@@ -3948,8 +4131,8 @@ fun NotificationsCabinetDialog(
                                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                                             ) {
                                                 Text(
-                                                    text = "{\n  \"rules\": {\n    \".read\": true,\n    \".write\": true\n  }\n}",
-                                                    fontSize = 10.sp,
+                                                    text = "{\n  \"rules\": {\n    \"notifications\": {\n      \".read\": true,\n      \".write\": \"auth != null && auth.token.email_verified == true && auth.token.email == 'akinyemijoseph2947080@gmail.com'\"\n    },\n    \"app_meta\": {\n      \".read\": true,\n      \".write\": \"auth != null && auth.token.email_verified == true && auth.token.email == 'akinyemijoseph2947080@gmail.com'\"\n    }\n  }\n}",
+                                                    fontSize = 9.sp,
                                                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                                     modifier = Modifier.padding(8.dp),
                                                     color = MaterialTheme.colorScheme.onSurface
@@ -3958,11 +4141,11 @@ fun NotificationsCabinetDialog(
                                             Spacer(modifier = Modifier.height(6.dp))
                                             OutlinedButton(
                                                 onClick = {
-                                                    val rulesText = "{\n  \"rules\": {\n    \".read\": true,\n    \".write\": true\n  }\n}"
+                                                    val rulesText = "{\n  \"rules\": {\n    \"users\": {\n      \"\$uid\": {\n        \".read\": \"auth != null && auth.uid == \$uid\",\n        \".write\": \"auth != null && auth.uid == \$uid\"\n      }\n    },\n    \"notifications\": {\n      \".read\": true,\n      \".write\": \"auth != null && auth.token.email_verified == true && auth.token.email == 'akinyemijoseph2947080@gmail.com'\"\n    },\n    \"app_meta\": {\n      \".read\": true,\n      \".write\": \"auth != null && auth.token.email_verified == true && auth.token.email == 'akinyemijoseph2947080@gmail.com'\"\n    }\n  }\n}"
                                                     clipboardManager.setText(AnnotatedString(rulesText))
                                                     Toast.makeText(context, "Firebase Database Rules copied to clipboard!", Toast.LENGTH_SHORT).show()
                                                 },
-                                                modifier = Modifier.fillMaxWidth().height(32.dp),
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                                 shape = RoundedCornerShape(6.dp)
                                             ) {
                                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(12.dp))

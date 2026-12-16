@@ -1018,6 +1018,7 @@
       onValue as rtdbOnValue,
       get as rtdbGet,
       set as rtdbSet,
+      update as rtdbUpdate,
       remove as rtdbRemove,
       push as rtdbPush
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
@@ -4465,14 +4466,10 @@
       }
 
       if (!appCheckToken && !localGeminiKey) {
-        const setupErr = new Error("Web AI needs server proxy credentials or a Web AI key. Opening Web AI Setup...");
-        setupErr.code = "WEB_AI_NEEDS_SETUP";
-        throw setupErr;
+        throw new Error("Unable to reach BlockMaster AI service right now. Please try again.");
       }
       if (sawAuthOrConfigBlock) {
-        const setupErr = new Error("Web AI authorization failed (401/403). Check your Web AI connection settings.");
-        setupErr.code = "WEB_AI_NEEDS_SETUP";
-        throw setupErr;
+        throw new Error("AI authorization failed (401/403). Please refresh and try again.");
       }
       throw lastErr || new Error("Unable to reach BlockMaster AI right now.");
     }
@@ -4592,7 +4589,6 @@
       } catch (err) {
         state.aiStreamingText = "";
         showToast(err.message || "AI request failed");
-        if (err?.code === "WEB_AI_NEEDS_SETUP") openWebAiSetupModal();
       } finally {
         state.aiBusy = false;
         renderAiMessages();
@@ -4702,7 +4698,6 @@
           } catch (err) {
             state.aiStreamingText = "";
             showToast(err.message || "Could not process voice note.");
-            if (err?.code === "WEB_AI_NEEDS_SETUP") openWebAiSetupModal();
           } finally {
             state.aiBusy = false;
             renderAiMessages();
@@ -4922,7 +4917,6 @@
         showToast(`Loaded ${nextProject.wallCount} exact walls${storeyMsg} into 3D Calculator!`);
       } catch (err) {
         showToast(err.message || "Could not extract 3D geometry.");
-        if (err?.code === "WEB_AI_NEEDS_SETUP") openWebAiSetupModal();
       } finally {
         btn.disabled = false; btn.textContent = "Send to Calculator";
       }
@@ -5049,7 +5043,6 @@
       } catch (err) {
         setLivePhase("PAUSED", "ERROR");
         document.getElementById("liveAiCaption").textContent = err.message || "Error connecting to AI.";
-        if (err?.code === "WEB_AI_NEEDS_SETUP") openWebAiSetupModal();
       }
     }
 
@@ -5113,10 +5106,6 @@
           <input type="checkbox" ${state.isDark ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--primary);" onchange="toggleDarkModeApp()" />
         </div>
 
-        <button type="button" class="btn btn-subtle" style="width:100%;justify-content:space-between;margin-bottom:8px;" onclick="openWebAiSetupModal()">
-          <span><strong>WEB AI CONNECTION</strong> &mdash; Browser AI &amp; App Check</span><span>&rsaquo;</span>
-        </button>
-
         <button type="button" class="btn btn-subtle" style="width:100%;justify-content:space-between;margin-bottom:8px;" onclick="openCivilHandbookModal()">
           <span><strong>CIVIL HANDBOOK</strong> &mdash; Masonry specs</span><span>&rsaquo;</span>
         </button>
@@ -5175,98 +5164,6 @@
       await signOut(auth);
     };
 
-    window.openWebAiSetupModal = function () {
-      const adm = isAdminUser(state.user);
-      const savedKey = localStorage.getItem("bm_user_gemini_key") || "";
-      const recKey = state.webAiConfig?.recaptchaSiteKey || localStorage.getItem("bm_web_recaptcha_key") || "";
-      const recMode = state.webAiConfig?.recaptchaMode || localStorage.getItem("bm_web_recaptcha_mode") || "v3";
-      const webAppId = state.webAiConfig?.webAppId || localStorage.getItem("bm_web_app_id") || "";
-      openAppModal("WEB AI CONNECTION", `
-        <div class="card" style="background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.3);font-size:12px;line-height:1.55;">
-          Firebase AI Logic requires an authenticated server proxy (<code>/api/ai</code>) or Firebase Web App Check in browsers. Configure any option below once:
-        </div>
-
-        <div class="section-kicker">Option A: On-Device Gemini API Key (Instant on Any Browser)</div>
-        <div class="card">
-          <div class="field">
-            <label>Personal Gemini API Key (stored only on this browser)</label>
-            <input id="localGeminiKeyInput" class="input" type="password" value="${escapeHtml(savedKey)}" placeholder="AIza..." />
-          </div>
-          <div class="grid-2">
-            <button type="button" class="btn btn-primary" onclick="saveLocalGeminiKey()">Save Key</button>
-            <button type="button" class="btn btn-subtle" onclick="clearLocalGeminiKey()">Clear Key</button>
-          </div>
-        </div>
-
-        ${adm ? `
-          <div class="section-kicker">Option B (Admin): Firebase Web App Check for All Users</div>
-          <div class="card">
-            <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;line-height:1.5;">
-              Either set <code>FIREBASE_APPCHECK_DEBUG_TOKEN</code> or <code>GEMINI_API_KEY</code> in Vercel / hosting environment variables for zero-setup <code>/api/ai</code>, OR paste your public Firebase Web App Check reCAPTCHA site key below:
-            </div>
-            <div class="field">
-              <label>Public reCAPTCHA Site Key</label>
-              <input id="admRecaptchaKey" class="input" type="text" value="${escapeHtml(recKey)}" placeholder="6Lc..." />
-            </div>
-            <div class="grid-2" style="margin-bottom:8px;">
-              <div class="field" style="margin:0;">
-                <label>reCAPTCHA Mode</label>
-                <select id="admRecaptchaMode" class="input">
-                  <option value="v3" ${recMode === "v3" ? "selected" : ""}>reCAPTCHA v3</option>
-                  <option value="enterprise" ${recMode === "enterprise" ? "selected" : ""}>reCAPTCHA Enterprise</option>
-                </select>
-              </div>
-              <div class="field" style="margin:0;">
-                <label>Firebase Web App ID (optional)</label>
-                <input id="admWebAppId" class="input" type="text" value="${escapeHtml(webAppId)}" placeholder="1:751288838716:web:..." />
-              </div>
-            </div>
-            <button type="button" class="btn btn-green" style="width:100%;" onclick="saveAdminWebAiConfig()">Save Public Web AI Config</button>
-          </div>
-        ` : ""}
-      `);
-    };
-
-    window.saveLocalGeminiKey = function () {
-      const v = (document.getElementById("localGeminiKeyInput")?.value || "").trim();
-      if (!v) { showToast("Paste a Gemini API key or tap Clear Key."); return; }
-      localStorage.setItem("bm_user_gemini_key", v);
-      closeAppModal();
-      showToast("Gemini API key saved on this device! Try BlockMaster AI now.");
-    };
-
-    window.clearLocalGeminiKey = function () {
-      localStorage.removeItem("bm_user_gemini_key");
-      const inp = document.getElementById("localGeminiKeyInput");
-      if (inp) inp.value = "";
-      showToast("Saved device Gemini key cleared.");
-    };
-
-    window.saveAdminWebAiConfig = async function () {
-      const recaptchaSiteKey = (document.getElementById("admRecaptchaKey")?.value || "").trim();
-      const recaptchaMode = (document.getElementById("admRecaptchaMode")?.value || "v3") === "enterprise" ? "enterprise" : "v3";
-      const webAppId = (document.getElementById("admWebAppId")?.value || "").trim();
-      if (!recaptchaSiteKey) { showToast("Enter your public reCAPTCHA Site Key."); return; }
-      localStorage.setItem("bm_web_recaptcha_key", recaptchaSiteKey);
-      localStorage.setItem("bm_web_recaptcha_mode", recaptchaMode);
-      localStorage.setItem("bm_web_app_id", webAppId);
-      state.webAiConfig = { recaptchaSiteKey, recaptchaMode, webAppId };
-      initBrowserAppCheckIfConfigured();
-      try {
-        await setDoc(doc(firestore, "app_config", "web_ai"), {
-          recaptchaSiteKey,
-          recaptchaMode,
-          webAppId,
-          updatedAt: serverTimestamp()
-        });
-        closeAppModal();
-        showToast("Public Web App Check config saved for all PWA users!");
-      } catch (err) {
-        closeAppModal();
-        showToast("Saved locally (deploy Firestore rules to share globally).");
-      }
-    };
-
     window.openCivilHandbookModal = function () {
       openAppModal("CIVIL HANDBOOK", `
         <ul style="padding-left:18px;font-size:12.5px;color:var(--text-muted);line-height:1.65;display:flex;flex-direction:column;gap:8px;">
@@ -5279,6 +5176,8 @@
       `);
     };
 
+    state.notificationsItems = [];
+
     window.openNotificationsModal = async function () {
       openAppModal("NOTIFICATIONS & UPDATES", `<div id="notifModalInner" style="font-size:12.5px;color:var(--text-muted);">Loading updates...</div>`);
       let version = APP_VERSION;
@@ -5287,23 +5186,69 @@
         const vs = await rtdbGet(rtdbRef(rtdb, "app_meta/latest_version"));
         if (vs.exists()) version = vs.val();
         const ns = await rtdbGet(rtdbRef(rtdb, "notifications"));
-        if (ns.exists() && typeof ns.val() === "object") items = Object.values(ns.val()).reverse();
+        if (ns.exists() && typeof ns.val() === "object" && ns.val() !== null) {
+          items = Object.entries(ns.val())
+            .map(([id, val], idx) => ({ id, _idx: idx, ...(val && typeof val === "object" ? val : {}) }))
+            .filter((n) => n.title || n.content)
+            .sort((a, b) => ((Number(b.timestamp) || 0) - (Number(a.timestamp) || 0)) || (b._idx - a._idx));
+        }
       } catch (_) {}
 
+      state.notificationsItems = items;
+      const adm = isAdminUser();
+      const defaultDate = new Date().toLocaleDateString("en-GB", { month: "short", year: "numeric" });
       const inner = document.getElementById("notifModalInner");
       if (!inner) return;
       inner.innerHTML = `
         <div style="margin-bottom:10px;">Current Version: <strong>${APP_VERSION}</strong> (Server: ${escapeHtml(version)})</div>
-        ${items.length ? items.map((n) => `
+        ${items.length ? items.map((n, idx) => `
           <div class="card" style="padding:10px;margin-bottom:8px;">
-            <div class="row-between"><strong style="font-size:12px;color:var(--primary);">${escapeHtml(n.title || "")}</strong><span style="font-size:10.5px;">${escapeHtml(n.date || "")}</span></div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${escapeHtml(n.content || "")}</div>
+            <div id="notifViewBox_${idx}">
+              <div class="row-between" style="align-items:flex-start;gap:8px;">
+                <strong style="font-size:12px;color:var(--primary);flex:1;">${escapeHtml(n.title || "")}</strong>
+                <span style="font-size:10.5px;white-space:nowrap;">${escapeHtml(n.date || "")}</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:4px;white-space:pre-wrap;">${escapeHtml(n.content || "")}</div>
+              ${adm ? `
+                <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px;">
+                  <button type="button" class="btn btn-subtle" style="min-height:38px;padding:6px 12px;font-size:11.5px;" onclick="startEditAdminBroadcast(${idx})">Edit</button>
+                  <button type="button" class="btn btn-red" style="min-height:38px;padding:6px 12px;font-size:11.5px;" onclick="promptDeleteAdminBroadcast(${idx})">Delete</button>
+                </div>
+                <div id="notifDelConfirm_${idx}" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+                  <div style="font-size:11.5px;color:#EF4444;font-weight:700;margin-bottom:6px;">Delete this broadcast for all users?</div>
+                  <div class="grid-2">
+                    <button type="button" class="btn btn-subtle" style="min-height:38px;font-size:11.5px;" onclick="cancelDeleteAdminBroadcast(${idx})">Cancel</button>
+                    <button type="button" class="btn btn-red" style="min-height:38px;font-size:11.5px;" onclick="confirmDeleteAdminBroadcast(${idx})">Confirm Delete</button>
+                  </div>
+                </div>
+              ` : ""}
+            </div>
+            ${adm ? `
+              <div id="notifEditBox_${idx}" style="display:none;">
+                <div style="font-size:11px;font-weight:800;color:var(--primary);margin-bottom:6px;">Edit Broadcast Message</div>
+                <div class="field" style="margin-bottom:6px;"><label>Bulletin Title</label><input id="editNotifTitle_${idx}" class="input" type="text" /></div>
+                <div class="field" style="margin-bottom:6px;"><label>Display Date</label><input id="editNotifDate_${idx}" class="input" type="text" /></div>
+                <div class="field" style="margin-bottom:8px;"><label>Description</label><textarea id="editNotifBody_${idx}" class="input" rows="3"></textarea></div>
+                <div class="grid-2">
+                  <button type="button" class="btn btn-subtle" style="min-height:40px;font-size:12px;" onclick="cancelEditAdminBroadcast(${idx})">Cancel</button>
+                  <button type="button" class="btn btn-primary" style="min-height:40px;font-size:12px;" onclick="saveEditAdminBroadcast(${idx})">Save Changes</button>
+                </div>
+              </div>
+            ` : ""}
           </div>
         `).join("") : `<div class="card">Welcome to Block Master Web App! All calculations sync cleanly with your Android cloud account.</div>`}
-        ${isAdminUser() ? `
-          <div class="card" style="border-color:var(--warning);">
+        ${adm ? `
+          <div class="card" style="border-color:var(--warning);margin-top:10px;">
             <strong style="font-size:12px;color:var(--warning);">Developer Broadcast Studio</strong>
-            <div class="field" style="margin-top:8px;"><label>Bulletin Title</label><input id="devBullTitle" class="input" type="text" placeholder="e.g. New Naira Template" /></div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;margin-bottom:8px;">Signed in as ${escapeHtml(state.user?.email || ADMIN_EMAIL)}</div>
+            <div class="field"><label>Latest App Version</label>
+              <div style="display:flex;gap:6px;">
+                <input id="devVersionInput" class="input" type="text" value="${escapeHtml(version)}" style="flex:1;" />
+                <button type="button" class="btn btn-subtle" style="min-height:44px;padding:0 12px;font-size:11.5px;" onclick="saveAdminLatestVersion()">Set</button>
+              </div>
+            </div>
+            <div class="field"><label>Bulletin Title</label><input id="devBullTitle" class="input" type="text" placeholder="e.g. New Naira Template" /></div>
+            <div class="field"><label>Display Date</label><input id="devBullDate" class="input" type="text" value="${escapeHtml(defaultDate)}" /></div>
             <div class="field"><label>Description</label><textarea id="devBullBody" class="input" rows="2"></textarea></div>
             <button type="button" class="btn btn-primary" style="width:100%;" onclick="publishAdminBroadcast()">Publish Bulletin</button>
           </div>
@@ -5312,14 +5257,101 @@
     };
 
     window.publishAdminBroadcast = async function () {
+      if (!isAdminUser()) { showToast("Developer access required."); return; }
       const title = (document.getElementById("devBullTitle")?.value || "").trim();
+      const date = (document.getElementById("devBullDate")?.value || "").trim() || new Date().toLocaleDateString("en-GB", { month: "short", year: "numeric" });
       const content = (document.getElementById("devBullBody")?.value || "").trim();
-      if (!title || !content) return;
+      if (!title || !content) { showToast("Enter both title and description."); return; }
       try {
-        await rtdbSet(rtdbPush(rtdbRef(rtdb, "notifications")), { title, content, date: new Date().toLocaleDateString("en-GB", { month: "short", year: "numeric" }) });
-        showToast("Broadcast published!");
+        await rtdbSet(rtdbPush(rtdbRef(rtdb, "notifications")), {
+          title,
+          content,
+          date,
+          timestamp: Date.now()
+        });
+        showToast("Broadcast published for all users!");
         openNotificationsModal();
       } catch (_) { showToast("Could not write broadcast (check RTDB rules)."); }
+    };
+
+    window.saveAdminLatestVersion = async function () {
+      if (!isAdminUser()) { showToast("Developer access required."); return; }
+      const v = (document.getElementById("devVersionInput")?.value || "").trim();
+      if (!v) return;
+      try {
+        await rtdbSet(rtdbRef(rtdb, "app_meta/latest_version"), v);
+        showToast(`App version updated to ${v}!`);
+        openNotificationsModal();
+      } catch (_) { showToast("Could not update version (check RTDB rules)."); }
+    };
+
+    window.startEditAdminBroadcast = function (idx) {
+      const item = state.notificationsItems?.[idx];
+      if (!item) return;
+      const viewBox = document.getElementById(`notifViewBox_${idx}`);
+      const editBox = document.getElementById(`notifEditBox_${idx}`);
+      const delBox = document.getElementById(`notifDelConfirm_${idx}`);
+      if (delBox) delBox.style.display = "none";
+      if (viewBox) viewBox.style.display = "none";
+      if (editBox) editBox.style.display = "block";
+      const tEl = document.getElementById(`editNotifTitle_${idx}`);
+      const dEl = document.getElementById(`editNotifDate_${idx}`);
+      const bEl = document.getElementById(`editNotifBody_${idx}`);
+      if (tEl) tEl.value = item.title || "";
+      if (dEl) dEl.value = item.date || "";
+      if (bEl) bEl.value = item.content || "";
+    };
+
+    window.cancelEditAdminBroadcast = function (idx) {
+      const viewBox = document.getElementById(`notifViewBox_${idx}`);
+      const editBox = document.getElementById(`notifEditBox_${idx}`);
+      if (editBox) editBox.style.display = "none";
+      if (viewBox) viewBox.style.display = "block";
+    };
+
+    window.saveEditAdminBroadcast = async function (idx) {
+      if (!isAdminUser()) { showToast("Developer access required."); return; }
+      const item = state.notificationsItems?.[idx];
+      if (!item || !item.id) return;
+      const title = (document.getElementById(`editNotifTitle_${idx}`)?.value || "").trim();
+      const date = (document.getElementById(`editNotifDate_${idx}`)?.value || "").trim();
+      const content = (document.getElementById(`editNotifBody_${idx}`)?.value || "").trim();
+      if (!title || !content) { showToast("Title and description cannot be empty."); return; }
+      try {
+        await rtdbUpdate(rtdbRef(rtdb, `notifications/${item.id}`), {
+          title,
+          content,
+          date,
+          updatedAt: Date.now()
+        });
+        showToast("Broadcast updated for all users!");
+        openNotificationsModal();
+      } catch (_) {
+        showToast("Could not update broadcast (check RTDB rules).");
+      }
+    };
+
+    window.promptDeleteAdminBroadcast = function (idx) {
+      const delBox = document.getElementById(`notifDelConfirm_${idx}`);
+      if (delBox) delBox.style.display = delBox.style.display === "none" ? "block" : "none";
+    };
+
+    window.cancelDeleteAdminBroadcast = function (idx) {
+      const delBox = document.getElementById(`notifDelConfirm_${idx}`);
+      if (delBox) delBox.style.display = "none";
+    };
+
+    window.confirmDeleteAdminBroadcast = async function (idx) {
+      if (!isAdminUser()) { showToast("Developer access required."); return; }
+      const item = state.notificationsItems?.[idx];
+      if (!item || !item.id) return;
+      try {
+        await rtdbRemove(rtdbRef(rtdb, `notifications/${item.id}`));
+        showToast("Broadcast deleted for all users!");
+        openNotificationsModal();
+      } catch (_) {
+        showToast("Could not delete broadcast (check RTDB rules).");
+      }
     };
 
     /* OPay Transfer Pro Paywall & Admin Portal */

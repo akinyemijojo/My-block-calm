@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -2393,9 +2395,11 @@ fun ShareScreen(
     val totalSandTons = reportEntries.sumOf { it.metrics.sandTonnes }
     val totalTransportCost = selectedProjects.sumOf { it.transportationCostNaira }
 
+    val clipboardManager = LocalClipboardManager.current
     var isExportingPdf by remember { mutableStateOf(false) }
     var isExportingWord by remember { mutableStateOf(false) }
     var lastExportedDoc by remember(selectedIds) { mutableStateOf<ExportedDocumentResult?>(null) }
+    var showNeatReportPreview by remember(selectedIds) { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -2833,10 +2837,20 @@ fun ShareScreen(
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(onClick = { openFileUri(context, exported.shareUri, exported.mimeType) }) {
+                            TextButton(
+                                onClick = { openFileUri(context, exported.shareUri, exported.mimeType) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("open_exported_doc_button")
+                            ) {
                                 Text("Open", fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
                             }
-                            TextButton(onClick = { shareToEmailReport(context, emailSubject, reportText, exported.shareUri, exported.mimeType) }) {
+                            TextButton(
+                                onClick = { shareToEmailReport(context, emailSubject, reportText, exported.shareUri, exported.mimeType) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("email_exported_doc_button")
+                            ) {
                                 Text("Email File", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             }
                         }
@@ -2877,6 +2891,93 @@ fun ShareScreen(
                     Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("More Channels", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+
+            FilledTonalButton(
+                onClick = { showNeatReportPreview = !showNeatReportPreview },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("preview_neat_report_button"),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Icon(
+                    imageVector = if (showNeatReportPreview) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (showNeatReportPreview) "Hide Formatted Preview" else "Preview Neat Text Report",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+
+            if (showNeatReportPreview) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("neat_report_preview_card"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "NEAT TEXT REPORT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Long-press text to select or tap Copy",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(reportText))
+                                    Toast.makeText(context, "Neat report copied to clipboard!", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("copy_neat_report_button"),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = "Copy neat text report",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Copy Report", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        SelectionContainer {
+                            Text(
+                                text = reportText,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.5.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))

@@ -1123,6 +1123,7 @@
     let recordTimerId = 0;
     let recordSeconds = 0;
     let latestReportPreviewOpen = false;
+    let lastExportedPwaDoc = null;
     let pendingVerifyCreds = null;
 
     function clearSubscriptions() {
@@ -3401,12 +3402,35 @@
             <button type="button" class="btn btn-red" onclick="downloadReportPdf()">Save PDF (.pdf)</button>
             <button type="button" class="btn btn-word" onclick="downloadReportWord()">Save Word (.docx)</button>
           </div>
+          ${lastExportedPwaDoc ? `
+            <div class="card" style="margin-bottom:12px;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.10);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div style="flex:1;min-width:170px;">
+                <div style="font-weight:800;font-size:12.5px;color:#10B981;">${escapeHtml(lastExportedPwaDoc.label)}</div>
+                <div style="font-size:11px;color:var(--text-muted);word-break:break-all;">${escapeHtml(lastExportedPwaDoc.filename)}</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-green" style="padding:8px 12px;font-size:12px;min-height:40px;" onclick="shareLastExportedDoc()">Open / Share</button>
+                <button type="button" class="btn btn-subtle" style="padding:8px 12px;font-size:12px;min-height:40px;" onclick="resaveLastExportedDoc()">Save Again</button>
+              </div>
+            </div>
+          ` : ""}
           <div class="grid-2" style="margin-bottom:14px;">
             <button type="button" class="btn btn-ig" onclick="shareReportChannel('instagram')">Instagram</button>
             <button type="button" class="btn btn-outline" onclick="shareReportChannel('native')">More Channels</button>
           </div>
-          <button type="button" class="btn btn-subtle" style="width:100%;" onclick="toggleReportPreview()">${latestReportPreviewOpen ? "Hide Formatted Preview" : "Preview Neat Text Report"}</button>
-          ${latestReportPreviewOpen ? `<pre class="card" style="margin-top:10px;font-family:monospace;font-size:11.5px;overflow-x:auto;white-space:pre-wrap;">${escapeHtml(buildNeatShareableReport(entries))}</pre>` : ""}
+          <button type="button" class="btn btn-subtle" style="width:100%;min-height:44px;" onclick="toggleReportPreview()">${latestReportPreviewOpen ? "Hide Formatted Preview" : "Preview Neat Text Report"}</button>
+          ${latestReportPreviewOpen ? `
+            <div class="card" style="margin-top:10px;">
+              <div class="row-between" style="gap:10px;margin-bottom:10px;">
+                <div>
+                  <div class="section-kicker" style="margin-bottom:2px;">Neat Text Report</div>
+                  <div style="font-size:11px;color:var(--text-muted);">Tap Copy or press and select text below</div>
+                </div>
+                <button type="button" class="btn btn-primary" style="padding:8px 14px;font-size:12px;min-height:44px;" onclick="copyNeatReportText()">Copy Report</button>
+              </div>
+              <pre style="margin:0;padding:12px;border-radius:10px;border:1px solid var(--border);background:rgba(148,163,184,0.08);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11.5px;line-height:1.45;overflow-x:auto;white-space:pre-wrap;word-break:break-word;-webkit-user-select:text;user-select:text;cursor:text;">${escapeHtml(buildNeatShareableReport(entries))}</pre>
+            </div>
+          ` : ""}
         ` : ""}
       `;
     }
@@ -3415,16 +3439,23 @@
       const n = Number(id);
       if (state.selectedShareIds.has(n)) state.selectedShareIds.delete(n);
       else state.selectedShareIds.add(n);
+      lastExportedPwaDoc = null;
       renderActiveTab();
     };
     window.toggleSelectAllShares = function () {
       if (state.selectedShareIds.size === state.projects.length) state.selectedShareIds.clear();
       else state.projects.forEach((p) => state.selectedShareIds.add(Number(p.id)));
+      lastExportedPwaDoc = null;
       renderActiveTab();
     };
     window.toggleReportPreview = function () {
       latestReportPreviewOpen = !latestReportPreviewOpen;
       renderActiveTab();
+    };
+    window.copyNeatReportText = function () {
+      const entries = getSelectedReportEntries();
+      if (!entries.length) return;
+      copyText(buildNeatShareableReport(entries), "Neat report copied to clipboard!");
     };
     window.shareReportChannel = function (channel) {
       const entries = getSelectedReportEntries();
@@ -3511,11 +3542,15 @@
       for (let i = 1; i < offsets.length; i++) pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
       pdf += `trailer\n<< /Size ${objs.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
 
-      triggerBlobDownload(new Blob([pdf], { type: "application/pdf" }), `BlockMaster_Report_${stampName()}.pdf`);
+      const pdfBlob = new Blob([pdf], { type: "application/pdf" });
+      const pdfName = `BlockMaster_Report_${stampName()}.pdf`;
+      lastExportedPwaDoc = { filename: pdfName, mime: "application/pdf", blob: pdfBlob, label: "PDF report ready" };
+      triggerBlobDownload(pdfBlob, pdfName);
       showToast("Saved formatted PDF report!");
+      renderActiveTab();
     };
 
-    /* Pure-JS Downloadable Word (.docx) OOXML ZIP Builder (Exact structure of ReportExportUtils.kt) */
+    /* Pure-JS Downloadable Word (.docx) OOXML ZIP Builder (Matches ECMA-376 schema of ReportExportUtils.kt) */
     function crc32(bytes) {
       let c = 0xFFFFFFFF;
       for (let i = 0; i < bytes.length; i++) {
@@ -3529,23 +3564,42 @@
       const te = new TextEncoder();
       const localParts = [], centralParts = [];
       let offset = 0;
+      const dosTime = 0x0000;
+      const dosDate = 0x5821; // 2024-01-01
       files.forEach(({ name, content }) => {
         const nameB = te.encode(name);
         const dataB = te.encode(content);
         const crc = crc32(dataB);
         const lh = new ArrayBuffer(30 + nameB.length);
         const dv = new DataView(lh);
-        dv.setUint32(0, 0x04034B50, true); dv.setUint16(4, 20, true); dv.setUint16(8, 0, true);
-        dv.setUint32(14, crc, true); dv.setUint32(18, dataB.length, true); dv.setUint32(22, dataB.length, true);
+        dv.setUint32(0, 0x04034B50, true);
+        dv.setUint16(4, 20, true);
+        dv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+        dv.setUint16(8, 0, true); // Store (uncompressed)
+        dv.setUint16(10, dosTime, true);
+        dv.setUint16(12, dosDate, true);
+        dv.setUint32(14, crc, true);
+        dv.setUint32(18, dataB.length, true);
+        dv.setUint32(22, dataB.length, true);
         dv.setUint16(26, nameB.length, true);
+        dv.setUint16(28, 0, true);
         new Uint8Array(lh, 30).set(nameB);
         localParts.push(new Uint8Array(lh), dataB);
 
         const ch = new ArrayBuffer(46 + nameB.length);
         const cdv = new DataView(ch);
-        cdv.setUint32(0, 0x02014B50, true); cdv.setUint16(4, 20, true); cdv.setUint16(6, 20, true);
-        cdv.setUint32(16, crc, true); cdv.setUint32(20, dataB.length, true); cdv.setUint32(24, dataB.length, true);
-        cdv.setUint16(28, nameB.length, true); cdv.setUint32(42, offset, true);
+        cdv.setUint32(0, 0x02014B50, true);
+        cdv.setUint16(4, 20, true);
+        cdv.setUint16(6, 20, true);
+        cdv.setUint16(8, 0x0800, true); // UTF-8 filename flag
+        cdv.setUint16(10, 0, true);
+        cdv.setUint16(12, dosTime, true);
+        cdv.setUint16(14, dosDate, true);
+        cdv.setUint32(16, crc, true);
+        cdv.setUint32(20, dataB.length, true);
+        cdv.setUint32(24, dataB.length, true);
+        cdv.setUint16(28, nameB.length, true);
+        cdv.setUint32(42, offset, true);
         new Uint8Array(ch, 46).set(nameB);
         centralParts.push(new Uint8Array(ch));
         offset += lh.byteLength + dataB.length;
@@ -3554,32 +3608,147 @@
       const eocd = new ArrayBuffer(22);
       const edv = new DataView(eocd);
       edv.setUint32(0, 0x06054B50, true);
-      edv.setUint16(8, files.length, true); edv.setUint16(10, files.length, true);
-      edv.setUint32(12, centralSize, true); edv.setUint32(16, offset, true);
+      edv.setUint16(8, files.length, true);
+      edv.setUint16(10, files.length, true);
+      edv.setUint32(12, centralSize, true);
+      edv.setUint32(16, offset, true);
       return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], {
         type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
       });
     }
 
+    function escXmlText(input) {
+      return String(input == null ? "" : input)
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+    }
+
+    function docxPara(text, bold = false, sizeHalfPt = 22, colorHex = "1E293B") {
+      const bTag = bold ? "<w:b/>" : "";
+      return `<w:p><w:pPr><w:spacing w:before="60" w:after="60"/></w:pPr><w:r><w:rPr>${bTag}<w:color w:val="${colorHex}"/><w:sz w:val="${sizeHalfPt}"/><w:szCs w:val="${sizeHalfPt}"/></w:rPr><w:t xml:space="preserve">${escXmlText(text)}</w:t></w:r></w:p>`;
+    }
+
+    function docxKvRow(label, value, boldVal = false) {
+      const bTag = boldVal ? "<w:b/>" : "";
+      return `<w:tr><w:tc><w:tcPr><w:tcW w:w="4200" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/></w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr><w:r><w:rPr><w:color w:val="334155"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t xml:space="preserve">${escXmlText(label)}</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w="5100" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="FFFFFF"/></w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr><w:r><w:rPr>${bTag}<w:color w:val="0F172A"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t xml:space="preserve">${escXmlText(value)}</w:t></w:r></w:p></w:tc></w:tr>`;
+    }
+
+    function docxTbl(rowsMarkup) {
+      return `<w:tbl><w:tblPr><w:tblStyle w:val="TableNormal"/><w:tblW w:w="9300" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/><w:left w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/><w:right w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="4200"/><w:gridCol w:w="5100"/></w:tblGrid>${rowsMarkup}</w:tbl>`;
+    }
+
+    function buildDocxBlob(entries) {
+      const dateLabel = new Date().toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      let totGross = 0, totOpen = 0, totNet = 0, totBlocks = 0, totCement = 0, totSand = 0, totBlockCost = 0, totLog = 0, grandTotal = 0;
+      entries.forEach(({ project: p, metrics: m }) => {
+        totGross += m.grossWallAreaM2; totOpen += m.openingsAreaM2; totNet += m.netWallAreaM2;
+        totBlocks += m.finalBlockCount; totCement += m.cementBagsCount; totSand += m.sandTonnes;
+        totBlockCost += m.blockCost; totLog += (p.transportationCostNaira || 0); grandTotal += m.totalBoqCost;
+      });
+
+      const bodyParts = [
+        docxPara("BLOCK MASTER — MASONRY & COST REPORT", true, 32, "1D4ED8"),
+        docxPara(`Generated: ${dateLabel}   |   Projects Included: ${entries.length}`, false, 20, "475569"),
+        docxPara("OVERALL COMBINED SUMMARY", true, 24, "0F172A"),
+        docxTbl([
+          docxKvRow("Gross Wall Surface Area", `${formatNum(totGross)} m²`),
+          docxKvRow("Openings Deducted (Doors & Windows)", `${formatNum(totOpen)} m²`),
+          docxKvRow("Net Wall Surface Area", `${formatNum(totNet)} m²`, true),
+          docxKvRow("Total Sandcrete Hollow Blocks (incl. Wastage)", `${totBlocks} pcs`, true),
+          docxKvRow("Estimated Cement (Block Mix)", `${totCement} bag(s)`),
+          docxKvRow("Estimated Sharp Sand", `${formatNum(totSand)} tonnes`),
+          docxKvRow("Total Blocks Cost", formatCurrency(totBlockCost)),
+          docxKvRow("Total Logistics & Delivery", formatCurrency(totLog)),
+          docxKvRow("GRAND TOTAL ESTIMATE", formatCurrency(grandTotal), true)
+        ].join("")),
+        docxPara("PROJECT-BY-PROJECT DETAILS", true, 24, "0F172A")
+      ];
+
+      entries.forEach(({ project: p, metrics: m }, idx) => {
+        const walls = getParsedWalls(p);
+        const doors = walls.reduce((a, w) => a + (w.doorCount || 0), 0);
+        const wins = walls.reduce((a, w) => a + (w.windowCount || 0), 0);
+        const totLen = walls.reduce((a, w) => a + (w.length || 0), 0);
+        const avgH = walls.reduce((a, w) => a + (w.height || 3), 0) / (walls.length || 1);
+        const baseRounded = m.rawBlockCount <= 0 ? 0 : Math.ceil(m.rawBlockCount - 1e-9);
+        const extra = Math.max(0, m.finalBlockCount - baseRounded);
+
+        bodyParts.push(docxPara(`${idx + 1}. ${(p.name || "Project").trim()}`, true, 24, "1D4ED8"));
+        const rows = [
+          docxKvRow("Block Specification", `${formatNum(p.blockWidthInches, 1)}" (${Math.round(p.blockWidthMm)}mm) Sandcrete Hollow Block`),
+          docxKvRow("Storey & Wall Configuration", `${m.storeyCount} storey(s) • ${walls.length} wall(s) • Total Length ${formatNum(totLen, 1)}m × Avg Height ${formatNum(avgH, 1)}m`)
+        ];
+        if (m.storeyBreakdown && m.storeyBreakdown.length > 1) {
+          const floorStr = m.storeyBreakdown.map((sb) => `${sb.floorName}: ${sb.wallCount} walls, ${formatNum(sb.netAreaM2)} m², ${sb.standaloneBlockCount} blocks`).join("; ");
+          rows.push(docxKvRow("Storey Breakdown", floorStr));
+        }
+        rows.push(
+          docxKvRow("Openings Deducted", `${doors} Door(s), ${wins} Window(s) (${formatNum(m.openingsAreaM2)} m²)`),
+          docxKvRow("Net Wall Area", `${formatNum(m.netWallAreaM2)} m²`),
+          docxKvRow("Blocks Required", `${m.finalBlockCount} pcs (incl. ${Math.round(p.wastageFactorPercent)}% wastage = +${extra} pcs)`, true),
+          docxKvRow("Block Mix Materials Estimate", `${m.cementBagsCount} cement bag(s) & ${formatNum(m.sandTonnes)} tonnes sharp sand`),
+          docxKvRow("Unit Rate & Logistics", `${formatCurrency(p.pricePerBlockNaira)} / block • Logistics ${formatCurrency(p.transportationCostNaira)}`),
+          docxKvRow("Project Subtotal", formatCurrency(m.totalBoqCost), true)
+        );
+        bodyParts.push(docxTbl(rows.join("")));
+      });
+
+      bodyParts.push(
+        docxPara("Calculation Formula: Grand Total = (Total Blocks incl. Wastage × Price per Block) + Logistics.", false, 18, "64748B"),
+        docxPara("Prepared with Block Master by AJO.", false, 18, "64748B")
+      );
+
+      const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
+      const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+      const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+      const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="260" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
+      const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${bodyParts.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080"/></w:sectPr></w:body></w:document>`;
+
+      return buildStoreZip([
+        { name: "[Content_Types].xml", content: contentTypes },
+        { name: "_rels/.rels", content: rels },
+        { name: "word/_rels/document.xml.rels", content: docRels },
+        { name: "word/styles.xml", content: stylesXml },
+        { name: "word/document.xml", content: docXml }
+      ]);
+    }
+
     window.downloadReportWord = function () {
       const entries = getSelectedReportEntries();
       if (!entries.length) return;
-      const escXml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      const lines = buildNeatShareableReport(entries).split("\n");
-      const paras = lines.map((l) => {
-        const bold = l.startsWith("BLOCK MASTER") || l.startsWith("GRAND TOTAL") || l.startsWith("COMBINED") || /^\d+\./.test(l);
-        return `<w:p><w:r>${bold ? "<w:rPr><w:b/></w:rPr>" : ""}<w:t xml:space="preserve">${escXml(l)}</w:t></w:r></w:p>`;
-      }).join("");
-      const contentTypes = `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
-      const rels = `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
-      const docXml = `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paras}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`;
-      const blob = buildStoreZip([
-        { name: "[Content_Types].xml", content: contentTypes },
-        { name: "_rels/.rels", content: rels },
-        { name: "word/document.xml", content: docXml }
-      ]);
-      triggerBlobDownload(blob, `BlockMaster_Report_${stampName()}.docx`);
+      const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+      const fileName = `BlockMaster_Report_${stampName()}.docx`;
+      const blob = buildDocxBlob(entries);
+      lastExportedPwaDoc = { filename: fileName, mime, blob, label: "Word (.docx) report ready" };
+      triggerBlobDownload(blob, fileName);
       showToast("Saved Word (.docx) report!");
+      renderActiveTab();
+    };
+
+    window.resaveLastExportedDoc = function () {
+      if (!lastExportedPwaDoc) return;
+      triggerBlobDownload(lastExportedPwaDoc.blob, lastExportedPwaDoc.filename);
+      showToast(`Saved ${lastExportedPwaDoc.filename}`);
+    };
+
+    window.shareLastExportedDoc = async function () {
+      if (!lastExportedPwaDoc) return;
+      const { filename, mime, blob } = lastExportedPwaDoc;
+      try {
+        const file = new File([blob], filename, { type: mime });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: filename, files: [file] });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+      triggerBlobDownload(blob, filename);
+      showToast("Saved file—open it from your browser Downloads or Files app.");
     };
 
     function stampName() {
@@ -3590,7 +3759,7 @@
     function triggerBlobDownload(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url; a.download = filename;
+      a.href = url; a.download = filename; a.rel = "noopener";
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 40000);
     }

@@ -463,12 +463,20 @@ private fun renderPdfBytes(
 }
 
 private fun escapeXml(input: String): String {
-    return input
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&apos;")
+    val sb = StringBuilder(input.length)
+    for (ch in input) {
+        val code = ch.code
+        if (code < 0x20 && code != 0x09 && code != 0x0A && code != 0x0D) continue
+        when (ch) {
+            '&' -> sb.append("&amp;")
+            '<' -> sb.append("&lt;")
+            '>' -> sb.append("&gt;")
+            '"' -> sb.append("&quot;")
+            '\'' -> sb.append("&apos;")
+            else -> sb.append(ch)
+        }
+    }
+    return sb.toString()
 }
 
 private fun docxParagraph(text: String, bold: Boolean = false, sizeHalfPt: Int = 22, colorHex: String = "1E293B"): String {
@@ -477,7 +485,7 @@ private fun docxParagraph(text: String, bold: Boolean = false, sizeHalfPt: Int =
         <w:p>
           <w:pPr><w:spacing w:before="60" w:after="60"/></w:pPr>
           <w:r>
-            <w:rPr>$bTag<w:color w:val="$colorHex"/><w:sz w:val="$sizeHalfPt"/></w:rPr>
+            <w:rPr>$bTag<w:color w:val="$colorHex"/><w:sz w:val="$sizeHalfPt"/><w:szCs w:val="$sizeHalfPt"/></w:rPr>
             <w:t xml:space="preserve">${escapeXml(text)}</w:t>
           </w:r>
         </w:p>
@@ -490,11 +498,11 @@ private fun docxKeyValueRow(label: String, value: String, boldValue: Boolean = f
         <w:tr>
           <w:tc>
             <w:tcPr><w:tcW w:w="4200" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/></w:tcPr>
-            <w:p><w:r><w:rPr><w:sz w:val="20"/><w:color w:val="334155"/></w:rPr><w:t xml:space="preserve">${escapeXml(label)}</w:t></w:r></w:p>
+            <w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr><w:r><w:rPr><w:color w:val="334155"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t xml:space="preserve">${escapeXml(label)}</w:t></w:r></w:p>
           </w:tc>
           <w:tc>
             <w:tcPr><w:tcW w:w="5100" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="FFFFFF"/></w:tcPr>
-            <w:p><w:r><w:rPr>$valBold<w:sz w:val="20"/><w:color w:val="0F172A"/></w:rPr><w:t xml:space="preserve">${escapeXml(value)}</w:t></w:r></w:p>
+            <w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr><w:r><w:rPr>$valBold<w:color w:val="0F172A"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t xml:space="preserve">${escapeXml(value)}</w:t></w:r></w:p>
           </w:tc>
         </w:tr>
     """.trimIndent()
@@ -504,6 +512,7 @@ private fun docxTable(rowsMarkup: String): String {
     return """
         <w:tbl>
           <w:tblPr>
+            <w:tblStyle w:val="TableNormal"/>
             <w:tblW w:w="9300" w:type="dxa"/>
             <w:tblBorders>
               <w:top w:val="single" w:sz="6" w:space="0" w:color="CBD5E1"/>
@@ -513,13 +522,18 @@ private fun docxTable(rowsMarkup: String): String {
               <w:insideH w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
               <w:insideV w:val="single" w:sz="4" w:space="0" w:color="E2E8F0"/>
             </w:tblBorders>
+            <w:tblLayout w:type="fixed"/>
           </w:tblPr>
+          <w:tblGrid>
+            <w:gridCol w:w="4200"/>
+            <w:gridCol w:w="5100"/>
+          </w:tblGrid>
           $rowsMarkup
         </w:tbl>
     """.trimIndent()
 }
 
-private fun renderDocxBytes(
+internal fun renderDocxBytes(
     entries: List<ReportProjectEntry>,
     currencySymbol: String
 ): ByteArray {
@@ -598,6 +612,7 @@ private fun renderDocxBytes(
           <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
           <Default Extension="xml" ContentType="application/xml"/>
           <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+          <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
         </Types>
     """.trimIndent()
 
@@ -608,28 +623,69 @@ private fun renderDocxBytes(
         </Relationships>
     """.trimIndent()
 
-    val documentXml = """
+    val docRelsXml = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-        <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-          <w:body>
-            ${bodyXml}
-            <w:sectPr>
-              <w:pgSz w:w="11906" w:h="16838"/>
-              <w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080"/>
-            </w:sectPr>
-          </w:body>
-        </w:document>
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+        </Relationships>
     """.trimIndent()
+
+    val stylesXml = """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:docDefaults>
+            <w:rPrDefault>
+              <w:rPr>
+                <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>
+                <w:sz w:val="22"/>
+                <w:szCs w:val="22"/>
+              </w:rPr>
+            </w:rPrDefault>
+            <w:pPrDefault>
+              <w:pPr><w:spacing w:after="80" w:line="260" w:lineRule="auto"/></w:pPr>
+            </w:pPrDefault>
+          </w:docDefaults>
+          <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+            <w:name w:val="Normal"/>
+          </w:style>
+          <w:style w:type="table" w:default="1" w:styleId="TableNormal">
+            <w:name w:val="Normal Table"/>
+            <w:tblPr>
+              <w:tblCellMar>
+                <w:top w:w="80" w:type="dxa"/>
+                <w:left w:w="120" w:type="dxa"/>
+                <w:bottom w:w="80" w:type="dxa"/>
+                <w:right w:w="120" w:type="dxa"/>
+              </w:tblCellMar>
+            </w:tblPr>
+          </w:style>
+        </w:styles>
+    """.trimIndent()
+
+    val documentXml = buildString {
+        append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n")
+        append("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">\n")
+        append("  <w:body>\n")
+        append(bodyXml)
+        append("\n    <w:sectPr>\n")
+        append("      <w:pgSz w:w=\"11906\" w:h=\"16838\"/>\n")
+        append("      <w:pgMar w:top=\"1080\" w:right=\"1080\" w:bottom=\"1080\" w:left=\"1080\"/>\n")
+        append("    </w:sectPr>\n")
+        append("  </w:body>\n")
+        append("</w:document>")
+    }
 
     val baos = ByteArrayOutputStream()
     ZipOutputStream(baos).use { zip ->
         fun writeEntry(path: String, xml: String) {
             zip.putNextEntry(ZipEntry(path))
-            zip.write(xml.toByteArray(Charsets.UTF_8))
+            zip.write(xml.trimStart().toByteArray(Charsets.UTF_8))
             zip.closeEntry()
         }
         writeEntry("[Content_Types].xml", contentTypesXml)
         writeEntry("_rels/.rels", relsXml)
+        writeEntry("word/_rels/document.xml.rels", docRelsXml)
+        writeEntry("word/styles.xml", stylesXml)
         writeEntry("word/document.xml", documentXml)
     }
     return baos.toByteArray()
@@ -641,10 +697,12 @@ fun shareFileUri(context: Context, uri: Uri, mimeType: String, title: String) {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, title)
+            clipData = ClipData.newRawUri(title, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         val chooser = Intent.createChooser(sendIntent, title).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
@@ -654,14 +712,32 @@ fun shareFileUri(context: Context, uri: Uri, mimeType: String, title: String) {
 }
 
 fun openFileUri(context: Context, uri: Uri, mimeType: String) {
+    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, mimeType)
+        clipData = ClipData.newRawUri("Document", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
     try {
-        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mimeType)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val handlers = context.packageManager.queryIntentActivities(viewIntent, 0)
+        if (handlers.isNotEmpty()) {
+            val chooser = Intent.createChooser(viewIntent, "Open Document").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            return
         }
+    } catch (_: Exception) {
+    }
+    try {
         context.startActivity(viewIntent)
     } catch (_: Exception) {
+        Toast.makeText(
+            context,
+            "No viewer app found for this file type. Opening Share menu instead.",
+            Toast.LENGTH_SHORT
+        ).show()
         shareFileUri(context, uri, mimeType, "Open or Save Report")
     }
 }
@@ -680,10 +756,12 @@ fun shareToEmailReport(
                 putExtra(Intent.EXTRA_SUBJECT, subject)
                 putExtra(Intent.EXTRA_TEXT, bodyText)
                 putExtra(Intent.EXTRA_STREAM, attachmentUri)
+                clipData = ClipData.newRawUri(subject, attachmentUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             val chooser = Intent.createChooser(intent, "Send Report via Email").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(chooser)

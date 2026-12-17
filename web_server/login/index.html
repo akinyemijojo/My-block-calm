@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Log In — Block Master by AJO</title>
+  <meta name="description" content="Sign in to Block Master by AJO to access your 3D sandcrete block calculator, Naira BOQs, PDF/Word reports, and BlockMaster AI." />
+  <meta name="theme-color" content="#090D16" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/webapp/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/webapp/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #0F172A;
+      --ink-soft: #334155;
+      --muted: #64748B;
+      --line: #E2E8F0;
+      --line-strong: #CBD5E1;
+      --surface: #FFFFFF;
+      --canvas: #F8FAFC;
+      --panel-dark: #090D16;
+      --panel-card: rgba(255, 255, 255, 0.05);
+      --blue: #2563EB;
+      --blue-hover: #1D4ED8;
+      --blue-soft: rgba(37, 99, 235, 0.12);
+      --danger-bg: #FEF2F2;
+      --danger-border: #FECACA;
+      --danger-text: #B91C1C;
+      --success-bg: #ECFDF5;
+      --success-border: #A7F3D0;
+      --success-text: #065F46;
+      --radius-lg: 22px;
+      --radius-md: 12px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--canvas);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    .auth-layout {
+      min-height: 100dvh;
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    /* Calm Dark Brand Panel (Desktop) */
+    .brand-aside {
+      display: none;
+      position: relative;
+      background-color: var(--panel-dark);
+      background-image:
+        radial-gradient(circle at 18% 18%, rgba(37, 99, 235, 0.28), transparent 48%),
+        radial-gradient(circle at 84% 85%, rgba(59, 130, 246, 0.16), transparent 45%),
+        linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+      color: #F8FAFC;
+      padding: 40px 44px;
+      flex-direction: column;
+      justify-content: space-between;
+      border-right: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .aside-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      width: fit-content;
+    }
+
+    .aside-brand img {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .aside-brand-name {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #FFFFFF;
+      display: block;
+    }
+
+    .aside-brand-sub {
+      font-size: 12px;
+      color: #94A3B8;
+      font-weight: 500;
+      display: block;
+    }
+
+    .aside-main {
+      max-width: 440px;
+      margin: 40px 0;
+    }
+
+    .aside-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.32);
+      color: #BFDBFE;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+
+    .aside-pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #60A5FA;
+    }
+
+    .aside-main h1 {
+      font-size: 34px;
+      line-height: 1.16;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+      color: #FFFFFF;
+    }
+
+    .aside-main p {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #94A3B8;
+      margin-bottom: 28px;
+    }
+
+    .aside-highlights {
+      display: grid;
+      gap: 12px;
+    }
+
+    .highlight-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: var(--panel-card);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .highlight-icon {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      border-radius: 9px;
+      background: rgba(37, 99, 235, 0.2);
+      color: #93C5FD;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    .highlight-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #F8FAFC;
+      margin-bottom: 2px;
+    }
+
+    .highlight-desc {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #94A3B8;
+    }
+
+    .aside-footer {
+      font-size: 12.5px;
+      color: #64748B;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .aside-footer a {
+      color: #94A3B8;
+      font-weight: 600;
+    }
+    .aside-footer a:hover { color: #FFFFFF; }
+
+    /* Auth Workspace Panel */
+    .auth-workspace {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      padding: 20px 18px 28px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.06), transparent 52%),
+        var(--canvas);
+    }
+
+    .top-nav {
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .nav-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-soft);
+      padding: 8px 12px;
+      border-radius: 10px;
+      transition: background 0.16s ease, color 0.16s ease;
+      min-height: 40px;
+    }
+
+    .nav-back:hover {
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--ink);
+    }
+
+    .nav-apk-link {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--blue);
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(37, 99, 235, 0.08);
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .nav-apk-link:hover {
+      background: rgba(37, 99, 235, 0.14);
+    }
+
+    .card-center {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 430px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 30px 26px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.07);
+    }
+
+    .mobile-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin-bottom: 20px;
+    }
+
+    .mobile-brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+    }
+
+    .mobile-brand-name {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: var(--ink);
+      display: block;
+    }
+
+    .mobile-brand-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 500;
+      display: block;
+    }
+
+    .card-heading {
+      margin-bottom: 20px;
+    }
+
+    .card-heading h2 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    .card-heading p {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      background: #F1F5F9;
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+
+    .seg-btn {
+      min-height: 40px;
+      border: none;
+      background: transparent;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .btn-google {
+      width: 100%;
+      min-height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-google:hover:not(:disabled) {
+      background: #F8FAFC;
+      border-color: #94A3B8;
+    }
+
+    .btn-google:active:not(:disabled) { transform: scale(0.99); }
+    .btn-google:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .divider-line {
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    .divider-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #94A3B8;
+      text-transform: uppercase;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-soft);
+      margin-bottom: 6px;
+    }
+
+    .field-header label {
+      margin-bottom: 0;
+    }
+
+    .text-link-btn {
+      background: none;
+      border: none;
+      color: var(--blue);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+
+    .text-link-btn:hover { text-decoration: underline; }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 14.5px;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .input.has-toggle {
+      padding-right: 48px;
+    }
+
+    .input::placeholder {
+      color: #94A3B8;
+    }
+
+    .input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px var(--blue-soft);
+    }
+
+    .eye-btn {
+      position: absolute;
+      right: 2px;
+      width: 44px;
+      height: 44px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .eye-btn:hover {
+      color: var(--ink);
+      background: rgba(15, 23, 42, 0.04);
+    }
+
+    .alert-box {
+      display: none;
+      padding: 11px 13px;
+      border-radius: 11px;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    .alert-box.show { display: block; }
+
+    .alert-box.error {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .alert-box.success {
+      background: var(--success-bg);
+      border: 1px solid var(--success-border);
+      color: var(--success-text);
+    }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 48px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--blue);
+      color: #FFFFFF;
+      font-size: 14.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.24);
+      transition: background 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--blue-hover); }
+    .btn-primary:active:not(:disabled) { transform: scale(0.99); }
+    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .btn-secondary {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) { background: #F8FAFC; }
+
+    .status-circle {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, 0.1);
+      color: var(--blue);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .account-chip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: #F8FAFC;
+      border: 1px solid var(--line);
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .account-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--blue);
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .account-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .account-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .account-email {
+      font-size: 12.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-footer-note {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .workspace-footer {
+      text-align: center;
+      margin-top: 18px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .spinner {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 2.2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #FFFFFF;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (min-width: 940px) {
+      .auth-layout {
+        grid-template-columns: 1.02fr 1fr;
+      }
+      .brand-aside {
+        display: flex;
+      }
+      .mobile-brand {
+        display: none;
+      }
+      .auth-workspace {
+        padding: 28px 40px;
+      }
+      .top-nav {
+        max-width: 430px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="auth-layout">
+    <!-- Left Architectural Brand Aside (Desktop) -->
+    <aside class="brand-aside">
+      <a href="/" class="aside-brand">
+        <img src="/webapp/icon-192.png" alt="Block Master logo" />
+        <span>
+          <span class="aside-brand-name">BLOCK MASTER</span>
+          <span class="aside-brand-sub">from AJO</span>
+        </span>
+      </a>
+
+      <div class="aside-main">
+        <div class="aside-pill">
+          <span class="aside-pill-dot" aria-hidden="true"></span>
+          Android App &bull; Web Workspace
+        </div>
+        <h1>Calm, accurate block takeoffs &amp; 3D site plans.</h1>
+        <p>Sign in once to sync your masonry projects, live 3D wall visualizations, Naira BOQ reports, and BlockMaster AI across your phone and browser.</p>
+
+        <div class="aside-highlights">
+          <div class="highlight-row">
+            <span class="highlight-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 20 6.5v11L12 22 4 17.5v-11z"/><path d="M12 22V12"/><path d="m20 6.5-8 5.5-8-5.5"/></svg>
+            </span>
+            <div>
+              <div class="highlight-title">9&quot;, 6&quot; &amp; 4&quot; Block &amp; Mortar Takeoffs</div>
+              <div class="highlight-desc">Auto-deduct doors and windows with cement bag and sharp sand mix breakdowns.</div>
+            </div>
+          </div>
+
+          <div class="highlight-row">
+            <span class="highlight-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/><path d="M12 18v2"/></svg>
+            </span>
+            <div>
+              <div class="highlight-title">Instant Cross-Device Sync</div>
+              <div class="highlight-desc">Start on site in the Android APK and review or export PDF/Word BOQs from your laptop.</div>
+            </div>
+          </div>
+
+          <div class="highlight-row">
+            <span class="highlight-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            <div>
+              <div class="highlight-title">Free Forever + Flexible Pro</div>
+              <div class="highlight-desc">Unlock BlockMaster AI and unlimited 3D projects anytime with Paystack (USD) or OPay (&#8358;).</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="aside-footer">
+        <span>&copy; 2026 Block Master from AJO</span>
+        <a href="/#pricing">View Plans &rarr;</a>
+      </div>
+    </aside>
+
+    <!-- Right Distraction-Free Auth Workspace -->
+    <main class="auth-workspace">
+      <div class="top-nav">
+        <a href="/" class="nav-back">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Back to Home
+        </a>
+        <a href="/BlockMaster.apk" class="nav-apk-link" download="BlockMaster.apk">Download Android APK</a>
+      </div>
+
+      <div class="card-center">
+        <section class="auth-card" id="authCard" aria-live="polite">
+          <div style="text-align:center;padding:32px 12px;color:var(--muted);font-size:14px;">
+            Loading sign-in...
+          </div>
+        </section>
+      </div>
+
+      <div class="workspace-footer">
+        Secured by Firebase Authentication &bull; <a href="/#contact" style="color:var(--blue);font-weight:600;">Need help?</a>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      sendEmailVerification,
+      sendPasswordResetEmail,
+      updateProfile,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+    const fbApp = initializeApp({
+      apiKey: "AIzaSyBxH-y_Qaqfy8GLB9AW72ObsHFr6cj1EcY",
+      authDomain: "block-60f36.firebaseapp.com",
+      databaseURL: "https://block-60f36-default-rtdb.firebaseio.com",
+      projectId: "block-60f36",
+      storageBucket: "block-60f36.firebasestorage.app",
+      messagingSenderId: "751288838716",
+      appId: "1:751288838716:android:c35766a68663b978383139"
+    });
+    const auth = getAuth(fbApp);
+
+    const params = new URLSearchParams(window.location.search);
+    const initialMode = (params.get("mode") || "").toLowerCase() === "signup" ? "signup" : "login";
+
+    function resolveSafeNextUrl() {
+      const rawNext = (params.get("next") || "").trim();
+      let dest = "/webapp/";
+      if (rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.includes("\\")) {
+        dest = rawNext;
+      }
+      const payRef = (params.get("payment_ref") || params.get("reference") || params.get("trxref") || "").trim();
+      if (payRef) {
+        const sep = dest.includes("?") ? "&" : "?";
+        if (!dest.includes("payment_ref=") && !dest.includes("reference=")) {
+          dest += `${sep}payment_ref=${encodeURIComponent(payRef)}`;
+        }
+      }
+      return dest;
+    }
+
+    const SAFE_NEXT_URL = resolveSafeNextUrl();
+
+    const uiState = {
+      mode: initialMode, // login | signup | forgot | verify | signedin
+      busy: false,
+      googleBusy: false,
+      showPass: false,
+      showPass2: false,
+      feedbackType: "", // error | success
+      feedbackMsg: "",
+      verifyEmail: "",
+      activeUser: null,
+      redirectingAfterSubmit: false
+    };
+
+    let pendingVerifyCreds = null;
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function friendlyAuthError(err) {
+      const code = err?.code || "";
+      if (code === "auth/unauthorized-domain") {
+        return `Domain "${window.location.hostname}" is not authorized in Firebase Auth settings yet. Email and password sign-in still works.`;
+      }
+      if (code === "auth/popup-closed-by-user") return "Google Sign-In window was closed before completing.";
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+        return "Invalid email or password. Please check your details and try again.";
+      }
+      if (code === "auth/email-already-in-use") return "An account with this email already exists. Switch to Log In instead.";
+      if (code === "auth/weak-password") return "Password must be at least 6 characters long.";
+      if (code === "auth/too-many-requests") return "Too many attempts. Please wait a moment and try again.";
+      if (code === "auth/invalid-email") return "Please enter a valid email address.";
+      return err?.message || "Authentication failed. Please try again.";
+    }
+
+    function setFeedback(type, msg) {
+      uiState.feedbackType = type;
+      uiState.feedbackMsg = msg;
+      const box = document.getElementById("feedbackBox");
+      if (box) {
+        box.className = `alert-box ${msg ? "show " + type : ""}`;
+        box.textContent = msg;
+      }
+    }
+
+    function eyeSvg(visible) {
+      if (visible) {
+        return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+      }
+      return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    }
+
+    function googleLogoSvg() {
+      return `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.47H12v4.68h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.58-5.13 3.58-8.77z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.85-2.98c-1.07.72-2.44 1.15-4.1 1.15-3.15 0-5.82-2.13-6.77-4.99H1.25v3.08C3.23 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.23 14.28A7.2 7.2 0 0 1 4.85 12c0-.79.14-1.56.38-2.28V6.64H1.25A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.25 5.36l3.98-3.08z"/><path fill="#EA4335" d="M12 4.73c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.3 0 3.23 2.7 1.25 6.64l3.98 3.08c.95-2.86 3.62-4.99 6.77-4.99z"/></svg>`;
+    }
+
+    function mobileBrandHtml() {
+      return `
+        <div class="mobile-brand">
+          <img src="/webapp/icon-192.png" alt="Block Master logo" />
+          <span>
+            <span class="mobile-brand-name">BLOCK MASTER</span>
+            <span class="mobile-brand-sub">from AJO</span>
+          </span>
+        </div>
+      `;
+    }
+
+    function render() {
+      const card = document.getElementById("authCard");
+      const feedbackHtml = `
+        <div id="feedbackBox" class="alert-box ${uiState.feedbackMsg ? "show " + uiState.feedbackType : ""}" role="alert">${escapeHtml(uiState.feedbackMsg)}</div>
+      `;
+
+      if (uiState.mode === "signedin" && uiState.activeUser) {
+        const displayName = uiState.activeUser.displayName || "Block Master User";
+        const email = uiState.activeUser.email || "";
+        const initial = (displayName.trim()[0] || email.trim()[0] || "B").toUpperCase();
+        card.innerHTML = `
+          ${mobileBrandHtml()}
+          <div style="text-align:center;">
+            <div class="status-circle">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <div class="card-heading" style="margin-bottom:18px;">
+              <h2>You are signed in</h2>
+              <p>Continue directly into your Block Master workspace or switch to a different account.</p>
+            </div>
+          </div>
+
+          <div class="account-chip">
+            <span class="account-avatar">${escapeHtml(initial)}</span>
+            <div class="account-meta">
+              <div class="account-name">${escapeHtml(displayName)}</div>
+              <div class="account-email">${escapeHtml(email)}</div>
+            </div>
+          </div>
+
+          ${feedbackHtml}
+
+          <a href="${escapeHtml(SAFE_NEXT_URL)}" class="btn-primary" style="margin-bottom:10px;">
+            Continue to Block Master
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
+          <button type="button" class="btn-secondary" onclick="handleSwitchAccount()">
+            Use a different account
+          </button>
+        `;
+        return;
+      }
+
+      if (uiState.mode === "verify") {
+        card.innerHTML = `
+          ${mobileBrandHtml()}
+          <div style="text-align:center;">
+            <div class="status-circle">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            </div>
+            <div class="card-heading">
+              <h2>Verify your email</h2>
+              <p>We sent a verification link to <strong style="color:var(--ink);">${escapeHtml(uiState.verifyEmail)}</strong>. Open your inbox or spam folder, confirm your email, then sign in.</p>
+            </div>
+          </div>
+
+          ${feedbackHtml}
+
+          <button type="button" class="btn-primary" style="margin-bottom:10px;" onclick="switchMode('login')">Back to Log In</button>
+          <button type="button" class="btn-secondary" onclick="handleResendVerification()">Resend Verification Email</button>
+        `;
+        return;
+      }
+
+      if (uiState.mode === "forgot") {
+        card.innerHTML = `
+          ${mobileBrandHtml()}
+          <div class="card-heading">
+            <h2>Reset your password</h2>
+            <p>Enter the email linked to your Block Master account and we will send you a password reset link.</p>
+          </div>
+
+          <form onsubmit="handleForgotSubmit(event)">
+            <div class="field">
+              <label for="resetEmailInput">Email address</label>
+              <input id="resetEmailInput" class="input" type="email" autocomplete="email" placeholder="you@example.com" required />
+            </div>
+
+            ${feedbackHtml}
+
+            <button type="submit" class="btn-primary" ${uiState.busy ? "disabled" : ""} style="margin-bottom:10px;">
+              ${uiState.busy ? '<span class="spinner" aria-hidden="true"></span> Sending link...' : "Send Reset Link"}
+            </button>
+            <button type="button" class="btn-secondary" onclick="switchMode('login')">Back to Log In</button>
+          </form>
+        `;
+        return;
+      }
+
+      const isLogin = uiState.mode === "login";
+      card.innerHTML = `
+        ${mobileBrandHtml()}
+        <div class="card-heading">
+          <h2>${isLogin ? "Welcome back" : "Create your account"}</h2>
+          <p>${isLogin ? "Sign in to open your Block Master projects and BOQs." : "Start calculating blocks and 3D plans for free."}</p>
+        </div>
+
+        <div class="segmented" role="tablist" aria-label="Authentication mode">
+          <button type="button" role="tab" aria-selected="${isLogin}" class="seg-btn ${isLogin ? "active" : ""}" onclick="switchMode('login')">Log In</button>
+          <button type="button" role="tab" aria-selected="${!isLogin}" class="seg-btn ${!isLogin ? "active" : ""}" onclick="switchMode('signup')">Sign Up</button>
+        </div>
+
+        <button type="button" class="btn-google" onclick="handleGoogleSignIn()" ${uiState.googleBusy || uiState.busy ? "disabled" : ""}>
+          ${googleLogoSvg()}
+          <span>${uiState.googleBusy ? "Connecting to Google..." : "Continue with Google"}</span>
+        </button>
+
+        <div class="divider">
+          <span class="divider-line"></span>
+          <span class="divider-label">or continue with email</span>
+          <span class="divider-line"></span>
+        </div>
+
+        <form onsubmit="handleEmailSubmit(event)">
+          ${!isLogin ? `
+            <div class="field">
+              <label for="authNameInput">Full name</label>
+              <input id="authNameInput" class="input" type="text" autocomplete="name" placeholder="e.g. Engr. Joseph Akinyemi" required minlength="2" />
+            </div>
+          ` : ""}
+
+          <div class="field">
+            <label for="authEmailInput">Email address</label>
+            <input id="authEmailInput" class="input" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="authPassInput">Password</label>
+              ${isLogin ? `<button type="button" class="text-link-btn" onclick="switchMode('forgot')">Forgot password?</button>` : ""}
+            </div>
+            <div class="input-wrap">
+              <input id="authPassInput" class="input has-toggle" type="${uiState.showPass ? "text" : "password"}" autocomplete="${isLogin ? "current-password" : "new-password"}" placeholder="Minimum 6 characters" required minlength="6" />
+              <button type="button" class="eye-btn" aria-label="${uiState.showPass ? "Hide password" : "Show password"}" onclick="togglePassVisibility(1)">
+                ${eyeSvg(uiState.showPass)}
+              </button>
+            </div>
+          </div>
+
+          ${!isLogin ? `
+            <div class="field">
+              <label for="authPass2Input">Confirm password</label>
+              <div class="input-wrap">
+                <input id="authPass2Input" class="input has-toggle" type="${uiState.showPass2 ? "text" : "password"}" autocomplete="new-password" placeholder="Re-enter password" required minlength="6" />
+                <button type="button" class="eye-btn" aria-label="${uiState.showPass2 ? "Hide confirm password" : "Show confirm password"}" onclick="togglePassVisibility(2)">
+                  ${eyeSvg(uiState.showPass2)}
+                </button>
+              </div>
+            </div>
+          ` : ""}
+
+          ${feedbackHtml}
+
+          <button type="submit" class="btn-primary" ${uiState.busy || uiState.googleBusy ? "disabled" : ""}>
+            ${uiState.busy ? `<span class="spinner" aria-hidden="true"></span> ${isLogin ? "Signing in..." : "Creating account..."}` : (isLogin ? "Log In" : "Create Free Account")}
+          </button>
+        </form>
+
+        <div class="card-footer-note">
+          ${isLogin
+            ? `New to Block Master? <button type="button" class="text-link-btn" onclick="switchMode('signup')">Create a free account</button>`
+            : `Already have an account? <button type="button" class="text-link-btn" onclick="switchMode('login')">Log in</button>`
+          }
+        </div>
+      `;
+    }
+
+    window.switchMode = function (mode) {
+      uiState.mode = mode;
+      uiState.feedbackType = "";
+      uiState.feedbackMsg = "";
+      uiState.busy = false;
+      render();
+    };
+
+    window.togglePassVisibility = function (which) {
+      const inputId = which === 2 ? "authPass2Input" : "authPassInput";
+      const input = document.getElementById(inputId);
+      const currentVal = input ? input.value : "";
+      if (which === 2) uiState.showPass2 = !uiState.showPass2;
+      else uiState.showPass = !uiState.showPass;
+
+      const emailEl = document.getElementById("authEmailInput");
+      const nameEl = document.getElementById("authNameInput");
+      const otherId = which === 2 ? "authPassInput" : "authPass2Input";
+      const otherEl = document.getElementById(otherId);
+      const saved = {
+        email: emailEl ? emailEl.value : "",
+        name: nameEl ? nameEl.value : "",
+        other: otherEl ? otherEl.value : ""
+      };
+      render();
+      if (document.getElementById("authEmailInput")) document.getElementById("authEmailInput").value = saved.email;
+      if (document.getElementById("authNameInput")) document.getElementById("authNameInput").value = saved.name;
+      if (document.getElementById(otherId)) document.getElementById(otherId).value = saved.other;
+      if (document.getElementById(inputId)) {
+        document.getElementById(inputId).value = currentVal;
+        document.getElementById(inputId).focus();
+      }
+    };
+
+    window.handleGoogleSignIn = async function () {
+      uiState.googleBusy = true;
+      uiState.redirectingAfterSubmit = true;
+      setFeedback("", "");
+      render();
+
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      try {
+        await signInWithPopup(auth, provider);
+        window.location.replace(SAFE_NEXT_URL);
+      } catch (err) {
+        const code = err?.code || "";
+        if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (redirectErr) {
+            uiState.redirectingAfterSubmit = false;
+            uiState.googleBusy = false;
+            setFeedback("error", friendlyAuthError(redirectErr));
+            render();
+            return;
+          }
+        }
+        uiState.redirectingAfterSubmit = false;
+        uiState.googleBusy = false;
+        setFeedback("error", friendlyAuthError(err));
+        render();
+      }
+    };
+
+    window.handleEmailSubmit = async function (e) {
+      e.preventDefault();
+      const email = (document.getElementById("authEmailInput")?.value || "").trim();
+      const pass = document.getElementById("authPassInput")?.value || "";
+      const name = (document.getElementById("authNameInput")?.value || "").trim();
+      const pass2 = document.getElementById("authPass2Input")?.value || "";
+
+      if (uiState.mode === "signup" && pass !== pass2) {
+        setFeedback("error", "Passwords do not match.");
+        return;
+      }
+
+      uiState.busy = true;
+      setFeedback("", "");
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span> ${uiState.mode === "login" ? "Signing in..." : "Creating account..."}`;
+      }
+
+      try {
+        if (uiState.mode === "signup") {
+          const cred = await createUserWithEmailAndPassword(auth, email, pass);
+          if (name) await updateProfile(cred.user, { displayName: name });
+          await sendEmailVerification(cred.user);
+          await signOut(auth);
+          pendingVerifyCreds = { email, pass };
+          uiState.verifyEmail = email;
+          uiState.mode = "verify";
+          uiState.busy = false;
+          render();
+        } else {
+          uiState.redirectingAfterSubmit = true;
+          const cred = await signInWithEmailAndPassword(auth, email, pass);
+          if (!cred.user.emailVerified) {
+            uiState.redirectingAfterSubmit = false;
+            pendingVerifyCreds = { email, pass };
+            uiState.verifyEmail = email;
+            uiState.mode = "verify";
+            await signOut(auth);
+            uiState.busy = false;
+            render();
+          } else {
+            pendingVerifyCreds = null;
+            window.location.replace(SAFE_NEXT_URL);
+          }
+        }
+      } catch (err) {
+        uiState.redirectingAfterSubmit = false;
+        uiState.busy = false;
+        setFeedback("error", friendlyAuthError(err));
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = uiState.mode === "login" ? "Log In" : "Create Free Account";
+        }
+      }
+    };
+
+    window.handleForgotSubmit = async function (e) {
+      e.preventDefault();
+      const email = (document.getElementById("resetEmailInput")?.value || "").trim();
+      if (!email) return;
+
+      uiState.busy = true;
+      setFeedback("", "");
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span> Sending link...`;
+      }
+
+      try {
+        await sendPasswordResetEmail(auth, email);
+        uiState.busy = false;
+        setFeedback("success", `Password reset email sent to ${email}. Check your inbox (and spam folder).`);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Resend Reset Link";
+        }
+      } catch (err) {
+        uiState.busy = false;
+        setFeedback("error", friendlyAuthError(err));
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Send Reset Link";
+        }
+      }
+    };
+
+    window.handleResendVerification = async function () {
+      if (!pendingVerifyCreds) {
+        setFeedback("error", "Please switch back to Log In and sign in with your email and password to resend.");
+        return;
+      }
+      try {
+        const cred = await signInWithEmailAndPassword(auth, pendingVerifyCreds.email, pendingVerifyCreds.pass);
+        if (cred.user.emailVerified) {
+          pendingVerifyCreds = null;
+          window.location.replace(SAFE_NEXT_URL);
+          return;
+        }
+        await sendEmailVerification(cred.user);
+        await signOut(auth);
+        setFeedback("success", `Fresh verification email sent to ${pendingVerifyCreds.email}.`);
+      } catch (err) {
+        setFeedback("error", friendlyAuthError(err));
+      }
+    };
+
+    window.handleSwitchAccount = async function () {
+      try {
+        await signOut(auth);
+      } finally {
+        uiState.activeUser = null;
+        uiState.mode = "login";
+        uiState.feedbackType = "";
+        uiState.feedbackMsg = "";
+        render();
+      }
+    };
+
+    getRedirectResult(auth)
+      .then((res) => {
+        if (res && res.user && res.user.emailVerified) {
+          window.location.replace(SAFE_NEXT_URL);
+        }
+      })
+      .catch((err) => {
+        if (err) {
+          uiState.feedbackType = "error";
+          uiState.feedbackMsg = friendlyAuthError(err);
+          render();
+        }
+      });
+
+    onAuthStateChanged(auth, (user) => {
+      if (user && !user.emailVerified) {
+        uiState.activeUser = null;
+        uiState.verifyEmail = user.email || "";
+        uiState.mode = "verify";
+        render();
+        return;
+      }
+      if (user && user.emailVerified) {
+        if (uiState.redirectingAfterSubmit) {
+          window.location.replace(SAFE_NEXT_URL);
+          return;
+        }
+        uiState.activeUser = user;
+        uiState.mode = "signedin";
+        render();
+        return;
+      }
+      uiState.activeUser = null;
+      if (uiState.mode === "signedin") uiState.mode = initialMode;
+      render();
+    });
+  </script>
+</body>
+</html>

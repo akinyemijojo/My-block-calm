@@ -58,12 +58,30 @@
       "source": "/app/",
       "destination": "/webapp/",
       "permanent": false
+    },
+    {
+      "source": "/signup",
+      "destination": "/login?mode=signup",
+      "permanent": false
+    },
+    {
+      "source": "/signup/",
+      "destination": "/login?mode=signup",
+      "permanent": false
     }
   ],
   "rewrites": [
     {
       "source": "/BlockMaster.apk",
       "destination": "/app-debug.apk"
+    },
+    {
+      "source": "/login",
+      "destination": "/login/index.html"
+    },
+    {
+      "source": "/login/",
+      "destination": "/login/index.html"
     }
   ]
 }

@@ -10,6 +10,7 @@ import urllib.request
 PORT = int(os.environ.get('PORT', 3000))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INDEX_FILE = os.path.join(BASE_DIR, 'index.html')
+LOGIN_FILE = os.path.join(BASE_DIR, 'login', 'index.html')
 LOCAL_APK_FILE = os.path.join(BASE_DIR, 'app-debug.apk')
 APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', 'APK_DOWNLOAD', 'app-debug.apk'))
 FALLBACK_APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', '.build-outputs', 'app-debug.apk'))
@@ -335,6 +336,15 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self._send_html_headers(os.path.getsize(INDEX_FILE))
                 else:
                     self.send_error(404, 'Landing Page Not Found')
+            elif req_path in ('/login', '/login/', '/login/index.html'):
+                if os.path.exists(LOGIN_FILE):
+                    self._send_html_headers(os.path.getsize(LOGIN_FILE))
+                else:
+                    self.send_error(404, 'Login Page Not Found')
+            elif req_path in ('/signup', '/signup/'):
+                self.send_response(302)
+                self.send_header('Location', '/login?mode=signup')
+                self.end_headers()
             elif req_path in ('/download', '/download.html'):
                 apk_path = resolve_apk_path()
                 if apk_path:
@@ -365,6 +375,18 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self.wfile.write(content)
                 else:
                     self.send_error(404, 'Landing Page Not Found')
+            elif req_path in ('/login', '/login/', '/login/index.html'):
+                if os.path.exists(LOGIN_FILE):
+                    with open(LOGIN_FILE, 'rb') as f:
+                        content = f.read()
+                    self._send_html_headers(len(content))
+                    self.wfile.write(content)
+                else:
+                    self.send_error(404, 'Login Page Not Found')
+            elif req_path in ('/signup', '/signup/'):
+                self.send_response(302)
+                self.send_header('Location', '/login?mode=signup')
+                self.end_headers()
             elif req_path in ('/download', '/download.html'):
                 apk_path = resolve_apk_path()
                 if apk_path:

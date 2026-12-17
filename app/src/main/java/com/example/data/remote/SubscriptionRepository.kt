@@ -9,6 +9,10 @@ import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -18,24 +22,37 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.net.URI
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 enum class SubscriptionPlan(
     val id: String,
     val label: String,
     val priceNaira: Int,
+    val priceUsdCents: Int,
+    val priceUsdLabel: String,
     val durationDays: Int,
     val badgeText: String
 ) {
-    WEEKLY("weekly", "Weekly Pro", 500, 7, "7 Days"),
-    MONTHLY("monthly", "Monthly Pro", 1500, 30, "Popular"),
-    YEARLY("yearly", "Yearly Pro", 15000, 365, "Best Value");
+    WEEKLY("weekly", "Weekly Pro", 500, 100, "$1.00", 7, "7 Days"),
+    MONTHLY("monthly", "Monthly Pro", 1500, 200, "$2.00", 30, "Popular"),
+    YEARLY("yearly", "Yearly Pro", 15000, 1500, "$15.00", 365, "Best Value");
 
     companion object {
         fun fromId(id: String): SubscriptionPlan {
@@ -43,6 +60,20 @@ enum class SubscriptionPlan(
         }
     }
 }
+
+data class PaystackCheckoutInitResult(
+    val authorizationUrl: String,
+    val reference: String,
+    val amountDisplay: String,
+    val fallbackNote: String = ""
+)
+
+data class PaystackVerifyResult(
+    val verified: Boolean,
+    val status: String,
+    val message: String,
+    val planId: String = ""
+)
 
 @Keep
 @IgnoreExtraProperties
@@ -124,6 +155,50 @@ class SubscriptionRepository(
         const val SUPPORT_EMAIL = "blockmaster3dbyajo@gmail.com"
         const val ADMIN_NOTIFY_EMAIL = "akinyemijoseph2947080@gmail.com"
         private const val DAY_MILLIS = 86_400_000L
+        private const val PAYSTACK_PREFS = "bm_paystack_prefs"
+        private const val KEY_BACKEND_URL = "paystack_backend_url"
+        private const val KEY_PENDING_REF = "pending_paystack_ref"
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        private val PRIVATE_HOST_REGEX = Regex(
+            "^(127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.|172\\.(1[6-9]|2\\d|3[0-1])\\.)"
+        )
+
+        private val sharedHttpClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(25, TimeUnit.SECONDS)
+                .writeTimeout(20, TimeUnit.SECONDS)
+                .build()
+        }
+
+        fun normalizeBackendUrl(rawUrl: String): String {
+            return rawUrl.trim().trimEnd('/')
+        }
+
+        fun isValidHttpsBackendUrl(rawUrl: String): Boolean {
+            val clean = normalizeBackendUrl(rawUrl)
+            if (clean.isBlank() || clean == "configure_in_secrets" || clean.length > 300) return false
+            return try {
+                val uri = URI(clean)
+                if (!uri.scheme.equals("https", ignoreCase = true)) return false
+                val host = uri.host?.lowercase(Locale.US)?.trim().orEmpty()
+                if (host.isBlank() || host == "localhost" || host.endsWith(".local")) return false
+                if (host == "::1" || host == "[::1]") return false
+                if (PRIVATE_HOST_REGEX.containsMatchIn(host)) return false
+                host.contains('.')
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        fun isValidPaystackReference(reference: String): Boolean {
+            return reference.trim().matches(Regex("^[a-zA-Z0-9._-]{6,100}$"))
+        }
+
+        fun buildDefaultPaystackBackendFromBuildConfig(): String {
+            val raw = normalizeBackendUrl(BuildConfig.PAYSTACK_BACKEND_URL)
+            return if (isValidHttpsBackendUrl(raw)) raw else ""
+        }
 
         fun buildDefaultBillingFromBuildConfig(): OPayBillingInfo {
             val accNum = BuildConfig.OPAY_ACCOUNT_NUMBER.trim()
@@ -141,6 +216,214 @@ class SubscriptionRepository(
         fun buildTransferCode(userId: String): String {
             val clean = userId.filter { it.isLetterOrDigit() }.uppercase(Locale.US)
             return if (clean.length >= 6) "BM-${clean.take(6)}" else "BM-PRO"
+        }
+    }
+
+    private fun getRealtimeDatabase(): FirebaseDatabase {
+        return try {
+            FirebaseDatabase.getInstance()
+        } catch (_: Exception) {
+            try {
+                FirebaseDatabase.getInstance("https://block-60f36-default-rtdb.firebaseio.com")
+            } catch (_: Exception) {
+                FirebaseDatabase.getInstance("https://block-60f36.firebaseio.com")
+            }
+        }
+    }
+
+    fun loadPendingPaystackRef(userId: String): String {
+        val prefs = db.app.applicationContext.getSharedPreferences(PAYSTACK_PREFS, Context.MODE_PRIVATE)
+        return prefs.getString("${KEY_PENDING_REF}_$userId", "").orEmpty().trim()
+    }
+
+    fun savePendingPaystackRef(userId: String, reference: String) {
+        val prefs = db.app.applicationContext.getSharedPreferences(PAYSTACK_PREFS, Context.MODE_PRIVATE)
+        val clean = reference.trim()
+        if (clean.isBlank()) {
+            prefs.edit().remove("${KEY_PENDING_REF}_$userId").apply()
+        } else {
+            prefs.edit().putString("${KEY_PENDING_REF}_$userId", clean).apply()
+        }
+    }
+
+    fun observePaystackBackendUrl(): Flow<String> = callbackFlow {
+        val appContext = db.app.applicationContext
+        val prefs = appContext.getSharedPreferences(PAYSTACK_PREFS, Context.MODE_PRIVATE)
+        val cached = normalizeBackendUrl(prefs.getString(KEY_BACKEND_URL, "").orEmpty())
+        val initial = when {
+            isValidHttpsBackendUrl(cached) -> cached
+            else -> buildDefaultPaystackBackendFromBuildConfig()
+        }
+        trySend(initial)
+
+        val ref = getRealtimeDatabase().getReference("app_meta").child("paystack_api_base")
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val remote = normalizeBackendUrl(snapshot.getValue(String::class.java).orEmpty())
+                if (isValidHttpsBackendUrl(remote)) {
+                    prefs.edit().putString(KEY_BACKEND_URL, remote).apply()
+                    trySend(remote)
+                }
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                // Keep cached or BuildConfig fallback URL when RTDB is offline
+            }
+        }
+        ref.addValueEventListener(listener)
+        awaitClose { ref.removeEventListener(listener) }
+    }
+
+    suspend fun savePaystackBackendUrl(rawUrl: String): Result<String> {
+        return try {
+            check(isCurrentUserVerifiedAdmin()) { "Only the verified admin can configure Paystack backend URL." }
+            val clean = normalizeBackendUrl(rawUrl)
+            require(isValidHttpsBackendUrl(clean)) {
+                "Enter a valid public https:// Vercel backend URL (e.g. https://your-project.vercel.app)."
+            }
+            getRealtimeDatabase().getReference("app_meta").child("paystack_api_base")
+                .setValue(clean)
+                .await()
+            val prefs = db.app.applicationContext.getSharedPreferences(PAYSTACK_PREFS, Context.MODE_PRIVATE)
+            prefs.edit().putString(KEY_BACKEND_URL, clean).apply()
+            Result.success(clean)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun initializePaystackUsd(
+        plan: SubscriptionPlan,
+        backendBaseUrl: String
+    ): Result<PaystackCheckoutInitResult> {
+        return try {
+            val user = auth.currentUser
+                ?: return Result.failure(IllegalStateException("Please sign in first."))
+            val cleanBase = normalizeBackendUrl(backendBaseUrl)
+            require(isValidHttpsBackendUrl(cleanBase)) {
+                "Paystack USD backend URL is not configured yet. Open the Vercel Web App once as Admin or save it in Admin Manager."
+            }
+            val idToken = user.getIdToken(false).await()?.token.orEmpty()
+            require(idToken.length >= 20) { "Could not verify Firebase session token." }
+
+            val reqJson = JSONObject().apply {
+                put("planId", plan.id)
+                put("source", "android")
+            }
+            withContext(Dispatchers.IO) {
+                val request = Request.Builder()
+                    .url("$cleanBase/api/paystack?action=initialize")
+                    .addHeader("Authorization", "Bearer $idToken")
+                    .post(reqJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+                sharedHttpClient.newCall(request).execute().use { response ->
+                    val rawBody = response.body?.string().orEmpty()
+                    val json = runCatching { JSONObject(rawBody) }.getOrNull() ?: JSONObject()
+                    if (!response.isSuccessful) {
+                        val errMsg = json.optString("message")
+                            .ifBlank { json.optString("error") }
+                            .ifBlank { "Paystack checkout could not start (${response.code})." }
+                        return@withContext Result.failure(IllegalStateException(errMsg))
+                    }
+                    val authUrl = json.optString("authorizationUrl").trim()
+                    val ref = json.optString("reference").trim()
+                    if (!authUrl.startsWith("https://") || !isValidPaystackReference(ref)) {
+                        return@withContext Result.failure(IllegalStateException("Invalid Paystack response received from server."))
+                    }
+                    savePendingPaystackRef(user.uid, ref)
+                    Result.success(
+                        PaystackCheckoutInitResult(
+                            authorizationUrl = authUrl,
+                            reference = ref,
+                            amountDisplay = json.optString("amountDisplay").ifBlank { "${plan.priceUsdLabel} USD" },
+                            fallbackNote = json.optString("fallbackNote").trim()
+                        )
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun verifyPaystackUsd(
+        reference: String,
+        backendBaseUrl: String
+    ): Result<PaystackVerifyResult> {
+        return try {
+            val user = auth.currentUser
+                ?: return Result.failure(IllegalStateException("Please sign in first."))
+            val cleanRef = reference.trim()
+            require(isValidPaystackReference(cleanRef)) { "Enter a valid Paystack transaction reference." }
+            val cleanBase = normalizeBackendUrl(backendBaseUrl)
+            require(isValidHttpsBackendUrl(cleanBase)) { "Paystack backend URL is not configured yet." }
+            val idToken = user.getIdToken(false).await()?.token.orEmpty()
+            require(idToken.length >= 20) { "Could not verify Firebase session token." }
+
+            val reqJson = JSONObject().apply { put("reference", cleanRef) }
+            withContext(Dispatchers.IO) {
+                val request = Request.Builder()
+                    .url("$cleanBase/api/paystack?action=verify")
+                    .addHeader("Authorization", "Bearer $idToken")
+                    .post(reqJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+                sharedHttpClient.newCall(request).execute().use { response ->
+                    val rawBody = response.body?.string().orEmpty()
+                    val json = runCatching { JSONObject(rawBody) }.getOrNull() ?: JSONObject()
+                    if (!response.isSuccessful) {
+                        val errMsg = json.optString("message")
+                            .ifBlank { json.optString("error") }
+                            .ifBlank { "Payment verification failed (${response.code})." }
+                        return@withContext Result.failure(IllegalStateException(errMsg))
+                    }
+                    val verified = json.optBoolean("verified", false)
+                    val status = json.optString("status", if (verified) "success" else "pending")
+                    val message = json.optString("message")
+                        .ifBlank { if (verified) "Payment verified! Block Master Pro is now active." else "Payment status is $status." }
+                    val planId = json.optString("planId", "")
+                    if (verified) {
+                        savePendingPaystackRef(user.uid, "")
+                    }
+                    Result.success(PaystackVerifyResult(verified = verified, status = status, message = message, planId = planId))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun claimPendingPaystackPayments(backendBaseUrl: String): Result<Int> {
+        return try {
+            val user = auth.currentUser ?: return Result.success(0)
+            if (!user.isEmailVerified) return Result.success(0)
+            val cleanBase = normalizeBackendUrl(backendBaseUrl)
+            if (!isValidHttpsBackendUrl(cleanBase)) return Result.success(0)
+            val idToken = user.getIdToken(false).await()?.token.orEmpty()
+            if (idToken.length < 20) return Result.success(0)
+
+            withContext(Dispatchers.IO) {
+                val request = Request.Builder()
+                    .url("$cleanBase/api/paystack?action=claim")
+                    .addHeader("Authorization", "Bearer $idToken")
+                    .post("{}".toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+                sharedHttpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext Result.success(0)
+                    val rawBody = response.body?.string().orEmpty()
+                    val json = runCatching { JSONObject(rawBody) }.getOrNull() ?: JSONObject()
+                    Result.success(json.optInt("claimedCount", 0))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Result.success(0)
         }
     }
 

@@ -97,10 +97,37 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 class MainActivity : ComponentActivity() {
+    private val deepLinkPaystackRef = mutableStateOf<String?>(null)
+    private val paystackResumeTick = mutableIntStateOf(0)
+
+    private fun extractPaystackRefFromIntent(intent: Intent?): String? {
+        val data = intent?.data ?: return null
+        if (data.scheme.equals("blockmaster", ignoreCase = true) &&
+            data.host.equals("payment-return", ignoreCase = true)
+        ) {
+            val ref = (data.getQueryParameter("reference") ?: data.getQueryParameter("trxref")).orEmpty().trim()
+            if (SubscriptionRepository.isValidPaystackReference(ref)) return ref
+        }
+        return null
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        configureAppCheck(this, intent)
+        extractPaystackRefFromIntent(intent)?.let { deepLinkPaystackRef.value = it }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        paystackResumeTick.intValue += 1
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(R.color.splash_background)
         configureAppCheck(this, intent)
+        extractPaystackRefFromIntent(intent)?.let { deepLinkPaystackRef.value = it }
         enableEdgeToEdge()
         setContent {
             val viewModel: BlockViewModel = viewModel()
@@ -178,7 +205,10 @@ class MainActivity : ComponentActivity() {
                                         aiViewModel = aiViewModel,
                                         subscriptionViewModel = subscriptionViewModel,
                                         userId = user.uid,
-                                        userEmail = user.email
+                                        userEmail = user.email,
+                                        deepLinkPaystackRef = deepLinkPaystackRef.value,
+                                        paystackResumeTick = paystackResumeTick.intValue,
+                                        onConsumeDeepLinkPaystackRef = { deepLinkPaystackRef.value = null }
                                     )
                                 }
                             }
@@ -198,7 +228,10 @@ fun MainAppLayout(
     aiViewModel: AiChatViewModel,
     subscriptionViewModel: SubscriptionViewModel,
     userId: String,
-    userEmail: String?
+    userEmail: String?,
+    deepLinkPaystackRef: String? = null,
+    paystackResumeTick: Int = 0,
+    onConsumeDeepLinkPaystackRef: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -210,6 +243,9 @@ fun MainAppLayout(
     val currency by viewModel.currencySymbol.collectAsStateWithLifecycle()
     val entitlement by subscriptionViewModel.entitlementStatus.collectAsStateWithLifecycle()
     val pendingAdminCount by subscriptionViewModel.pendingAdminRequestCount.collectAsStateWithLifecycle()
+    val paystackBackendUrl by subscriptionViewModel.paystackBackendUrl.collectAsStateWithLifecycle()
+    val pendingPaystackRef by subscriptionViewModel.pendingPaystackRef.collectAsStateWithLifecycle()
+    val subFeedback by subscriptionViewModel.feedbackMessage.collectAsStateWithLifecycle()
     
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showNotificationsDialog by remember { mutableStateOf(false) }
@@ -231,6 +267,35 @@ fun MainAppLayout(
     LaunchedEffect(isAdminUser, entitlement.isProActive) {
         if (isAdminUser || entitlement.isProActive) {
             showWelcomePlansDialog = false
+        }
+    }
+
+    LaunchedEffect(subFeedback) {
+        if (!subFeedback.isNullOrBlank() && upgradeDialogReason == null && !showAdminSubscriptionsDialog) {
+            Toast.makeText(context, subFeedback, Toast.LENGTH_LONG).show()
+            subscriptionViewModel.clearFeedback()
+        }
+    }
+
+    LaunchedEffect(userId, paystackBackendUrl) {
+        subscriptionViewModel.claimPendingPaystackPaymentsIfReady()
+    }
+
+    LaunchedEffect(deepLinkPaystackRef, paystackBackendUrl) {
+        val ref = deepLinkPaystackRef
+        if (!ref.isNullOrBlank() && SubscriptionRepository.isValidHttpsBackendUrl(paystackBackendUrl)) {
+            subscriptionViewModel.verifyPaystackPayment(referenceOverride = ref, silentIfPending = false)
+            onConsumeDeepLinkPaystackRef()
+        }
+    }
+
+    LaunchedEffect(paystackResumeTick, paystackBackendUrl, pendingPaystackRef) {
+        if (paystackResumeTick > 0 &&
+            pendingPaystackRef.isNotBlank() &&
+            !entitlement.isProActive &&
+            SubscriptionRepository.isValidHttpsBackendUrl(paystackBackendUrl)
+        ) {
+            subscriptionViewModel.verifyPaystackPayment(silentIfPending = true)
         }
     }
 
@@ -3183,9 +3248,9 @@ fun PremiumSettingsDialog(
                                     text = when {
                                         isSettingsAdmin && pendingAdminCount > 0 ->
                                             "Verify $pendingAdminCount pending OPay payment(s)"
-                                        isSettingsAdmin -> "Tap to configure OPay & verify Pro users"
+                                        isSettingsAdmin -> "Tap to configure OPay, Paystack & verify Pro users"
                                         entitlement.isProActive -> "Unlimited 3D Plan Sync, Live AI & Projects"
-                                        else -> "₦500/wk • ₦1,500/mo • ₦15,000/yr via Bank Transfer"
+                                        else -> "$1/$2/$15 USD (Paystack) • ₦500/₦1,500/₦15,000 (OPay)"
                                     },
                                     fontSize = 10.5.sp,
                                     color = if (isSettingsAdmin && pendingAdminCount > 0) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant

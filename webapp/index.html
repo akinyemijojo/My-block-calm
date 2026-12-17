@@ -1053,9 +1053,9 @@
     const rtdb = getDatabase(fbApp);
 
     const PRO_PLANS = {
-      weekly: { id: "weekly", label: "Weekly Pro", badge: "7 Days", priceNaira: 500, days: 7 },
-      monthly: { id: "monthly", label: "Monthly Pro", badge: "Popular", priceNaira: 1500, days: 30 },
-      yearly: { id: "yearly", label: "Yearly Pro", badge: "Best Value", priceNaira: 15000, days: 365 }
+      weekly: { id: "weekly", label: "Weekly Pro", badge: "7 Days", priceNaira: 500, usdCents: 100, priceUsd: "$1.00", days: 7 },
+      monthly: { id: "monthly", label: "Monthly Pro", badge: "Popular", priceNaira: 1500, usdCents: 200, priceUsd: "$2.00", days: 30 },
+      yearly: { id: "yearly", label: "Yearly Pro", badge: "Best Value", priceNaira: 15000, usdCents: 1500, priceUsd: "$15.00", days: 365 }
     };
 
     const state = {
@@ -1070,6 +1070,11 @@
       activeProject: createDefaultProject(""),
       entitlement: { isAdmin: false, isProActive: false, activePlanId: "", expiresAtMs: 0 },
       billingInfo: { bankName: "OPay (OPay Digital Services Ltd / Paycom)", accountNumber: "", accountName: "Akinyemi Joseph Olusegun", whatsappNumber: "" },
+      payMethodTab: "usd", // usd | opay
+      pendingPaystackRef: (localStorage.getItem("bm_pending_paystack_ref") || "").trim(),
+      paystackBackendUrl: (localStorage.getItem("bm_paystack_api_base") || "").trim(),
+      paystackBusy: false,
+      paystackStatusMsg: "",
       myRequests: [],
       pendingAdminRequests: [],
       welcomeShownThisSession: false,
@@ -2041,6 +2046,19 @@
         unsubs.push(unsubAdm);
       }
 
+      const apiBaseRef = rtdbRef(rtdb, "app_meta/paystack_api_base");
+      const unsubApiBase = rtdbOnValue(apiBaseRef, (snap) => {
+        const val = typeof snap.val() === "string" ? snap.val().trim() : "";
+        if (isValidHttpsBackendUrl(val)) {
+          state.paystackBackendUrl = val.replace(/\/$/, "");
+          localStorage.setItem("bm_paystack_api_base", state.paystackBackendUrl);
+        }
+      });
+      unsubs.push(() => unsubApiBase());
+
+      autoPublishVercelBackendUrlIfAdmin(user);
+      handlePwaPaymentBootChecks(user);
+
       if (!state.welcomeShownThisSession && !hasFullAccess()) {
         state.welcomeShownThisSession = true;
         setTimeout(() => {
@@ -2049,6 +2067,96 @@
           }
         }, 700);
       }
+    }
+
+    function isValidHttpsBackendUrl(raw) {
+      try {
+        const u = new URL(String(raw || "").trim());
+        if (u.protocol !== "https:") return false;
+        const h = (u.hostname || "").toLowerCase();
+        if (!h || h === "localhost" || h.endsWith(".local")) return false;
+        if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h)) return false;
+        if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(h)) return false;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function resolvePwaPaystackApiBase() {
+      const origin = (window.location.origin || "").replace(/\/$/, "");
+      const host = (window.location.hostname || "").toLowerCase();
+      if (origin.startsWith("https://") && !host.endsWith(".github.io") && host !== "localhost") {
+        return origin;
+      }
+      if (isValidHttpsBackendUrl(state.paystackBackendUrl)) {
+        return state.paystackBackendUrl.replace(/\/$/, "");
+      }
+      try {
+        const snap = await rtdbGet(rtdbRef(rtdb, "app_meta/paystack_api_base"));
+        const val = typeof snap.val() === "string" ? snap.val().trim() : "";
+        if (isValidHttpsBackendUrl(val)) {
+          state.paystackBackendUrl = val.replace(/\/$/, "");
+          localStorage.setItem("bm_paystack_api_base", state.paystackBackendUrl);
+          return state.paystackBackendUrl;
+        }
+      } catch (_) {}
+      return origin;
+    }
+
+    async function autoPublishVercelBackendUrlIfAdmin(user) {
+      if (!isAdminUser(user)) return;
+      const origin = (window.location.origin || "").replace(/\/$/, "");
+      if (!isValidHttpsBackendUrl(origin)) return;
+      const host = (window.location.hostname || "").toLowerCase();
+      if (host.endsWith(".github.io")) return;
+      try {
+        const snap = await rtdbGet(rtdbRef(rtdb, "app_meta/paystack_api_base"));
+        const current = typeof snap.val() === "string" ? snap.val().trim().replace(/\/$/, "") : "";
+        if (current !== origin) {
+          await rtdbSet(rtdbRef(rtdb, "app_meta/paystack_api_base"), origin);
+        }
+      } catch (_) {}
+    }
+
+    async function handlePwaPaymentBootChecks(user) {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const returnedRef = (params.get("payment_ref") || "").trim();
+        if (returnedRef && /^[a-zA-Z0-9._-]{6,100}$/.test(returnedRef)) {
+          state.pendingPaystackRef = returnedRef;
+          localStorage.setItem("bm_pending_paystack_ref", returnedRef);
+          params.delete("payment_ref");
+          const cleanQs = params.toString();
+          const cleanUrl = window.location.pathname + (cleanQs ? "?" + cleanQs : "") + window.location.hash;
+          window.history.replaceState({}, document.title, cleanUrl);
+          await verifyPwaPaystackUsd(returnedRef, true);
+        } else {
+          await claimPendingPwaPaystackCredits(user);
+        }
+      } catch (_) {}
+    }
+
+    async function claimPendingPwaPaystackCredits(user) {
+      if (!user || !user.emailVerified) return;
+      try {
+        const apiBase = await resolvePwaPaystackApiBase();
+        if (!apiBase) return;
+        const idToken = await user.getIdToken();
+        const resp = await fetch(`${apiBase}/api/paystack?action=claim`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`
+          },
+          body: JSON.stringify({})
+        });
+        if (!resp.ok) return;
+        const data = await resp.json().catch(() => ({}));
+        if (data && data.claimedCount > 0) {
+          showToast("Your USD Pro payment has been unlocked on your account!");
+        }
+      } catch (_) {}
     }
 
     function isStandaloneInstallModalOpen() {
@@ -5232,8 +5340,11 @@
         </p>
         ${Object.values(PRO_PLANS).map((pl) => `
           <div class="card" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin-bottom:8px;" onclick="closeAppModal(); openPaywallModal('Upgrade to ${pl.label}', '${pl.id}');">
-            <div><strong style="font-size:13.5px;">${pl.label}</strong><div style="font-size:11px;color:var(--text-muted);">${pl.days} days full access &bull; Easy bank transfer</div></div>
-            <strong style="color:var(--primary);font-size:15px;">&#8358;${pl.priceNaira.toLocaleString()}</strong>
+            <div><strong style="font-size:13.5px;">${pl.label}</strong><div style="font-size:11px;color:var(--text-muted);">${pl.days} days &bull; Card/USD or OPay transfer</div></div>
+            <div style="text-align:right;">
+              <strong style="color:var(--primary);font-size:14.5px;display:block;">${pl.priceUsd} USD</strong>
+              <span style="font-size:11px;color:var(--text-muted);">or &#8358;${pl.priceNaira.toLocaleString()}</span>
+            </div>
           </div>
         `).join("")}
         <button type="button" class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="closeAppModal()">Continue with Free Plan</button>
@@ -5258,7 +5369,7 @@
           <div class="row-between">
             <div>
               <strong style="font-size:13px;">${adm ? "Admin &bull; Full Feature Access" : (state.entitlement.isProActive ? `Pro Active (${state.entitlement.activePlanId.toUpperCase()})` : "Free Plan &bull; Upgrade to Pro")}</strong>
-              <div style="font-size:11px;color:var(--text-muted);">${adm ? `Pending requests: ${state.pendingAdminRequests.length}` : "&#8358;500/wk &bull; &#8358;1,500/mo &bull; &#8358;15,000/yr via Bank Transfer"}</div>
+              <div style="font-size:11px;color:var(--text-muted);">${adm ? `Pending OPay: ${state.pendingAdminRequests.length} &bull; Paystack USD settings` : "$1/$2/$15 USD (Card/Apple Pay) &bull; &#8358;500/&#8358;1,500/&#8358;15,000 OPay"}</div>
             </div>
             <span>&rsaquo;</span>
           </div>
@@ -5523,39 +5634,182 @@
       }
     };
 
-    /* OPay Transfer Pro Paywall & Admin Portal */
+    /* Paystack USD + OPay Naira Pro Paywall & Admin Portal */
+    window.selectPwaPayPlan = function (planId) {
+      window.__selectedPayPlan = planId;
+      const plan = PRO_PLANS[planId] || PRO_PLANS.monthly;
+      const usdBtn = document.getElementById("pwaPaystackBtn");
+      if (usdBtn) usdBtn.textContent = `Pay ${plan.priceUsd} USD Now (Instant Unlock)`;
+      const opayAmount = document.getElementById("pwaOpayAmountLine");
+      if (opayAmount) {
+        const code = `BM-${(state.user?.uid || "USER").slice(0, 6).toUpperCase()}`;
+        opayAmount.innerHTML = `Amount: <strong>&#8358;${plan.priceNaira.toLocaleString()}</strong> &bull; Include transfer code: ${code}`;
+      }
+    };
+
+    window.setPwaPayMethodTab = function (method) {
+      state.payMethodTab = method === "opay" ? "opay" : "usd";
+      openPaywallModal(window.__lastPaywallReason || "", window.__selectedPayPlan || "monthly");
+    };
+
+    window.startPwaPaystackUsd = async function () {
+      if (!state.user) { showToast("Please sign in first."); return; }
+      const plan = PRO_PLANS[window.__selectedPayPlan || "monthly"] || PRO_PLANS.monthly;
+      const btn = document.getElementById("pwaPaystackBtn");
+      const statusBox = document.getElementById("pwaPaystackStatus");
+      if (btn) { btn.disabled = true; btn.textContent = "Preparing USD Checkout..."; }
+      if (statusBox) { statusBox.style.color = "var(--primary)"; statusBox.textContent = "Connecting to Paystack..."; }
+      try {
+        const apiBase = await resolvePwaPaystackApiBase();
+        if (!apiBase) throw new Error("Paystack web backend URL is not configured yet.");
+        const idToken = await state.user.getIdToken();
+        const resp = await fetch(`${apiBase}/api/paystack?action=initialize`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`
+          },
+          body: JSON.stringify({ planId: plan.id, source: "pwa" })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.authorizationUrl) {
+          throw new Error(data.message || data.error || "Could not start Paystack USD checkout.");
+        }
+        state.pendingPaystackRef = data.reference || "";
+        if (state.pendingPaystackRef) {
+          localStorage.setItem("bm_pending_paystack_ref", state.pendingPaystackRef);
+        }
+        const refInput = document.getElementById("pwaPaystackRefInput");
+        if (refInput && state.pendingPaystackRef) refInput.value = state.pendingPaystackRef;
+        const verifyWrap = document.getElementById("pwaVerifyWrap");
+        if (verifyWrap) verifyWrap.style.display = "block";
+        const note = data.fallbackNote
+          ? `${data.fallbackNote} Complete payment in Paystack, then tap Verify below.`
+          : `Paystack ${data.amountDisplay || plan.priceUsd} checkout opened! Complete payment, then tap Verify below.`;
+        state.paystackStatusMsg = note;
+        if (statusBox) { statusBox.style.color = "var(--success)"; statusBox.textContent = note; }
+        const pop = window.open(data.authorizationUrl, "_blank", "noopener,noreferrer");
+        if (!pop) window.location.href = data.authorizationUrl;
+      } catch (err) {
+        const msg = err.message || "Could not start Paystack checkout.";
+        state.paystackStatusMsg = msg;
+        if (statusBox) { statusBox.style.color = "var(--danger)"; statusBox.textContent = msg; }
+        showToast(msg);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = `Pay ${plan.priceUsd} USD Now (Instant Unlock)`; }
+      }
+    };
+
+    window.verifyPwaPaystackUsd = async function (overrideRef = "", silentPending = false) {
+      if (!state.user) return;
+      const refEl = document.getElementById("pwaPaystackRefInput");
+      const statusBox = document.getElementById("pwaPaystackStatus");
+      const ref = (overrideRef || (refEl ? refEl.value : state.pendingPaystackRef) || "").trim();
+      if (!ref || ref.length < 6) {
+        if (!silentPending) showToast("Enter your Paystack transaction reference first.");
+        return;
+      }
+      if (statusBox) { statusBox.style.color = "var(--primary)"; statusBox.textContent = "Verifying USD payment..."; }
+      try {
+        const apiBase = await resolvePwaPaystackApiBase();
+        if (!apiBase) throw new Error("Paystack backend URL is missing.");
+        const idToken = await state.user.getIdToken();
+        const resp = await fetch(`${apiBase}/api/paystack?action=verify`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`
+          },
+          body: JSON.stringify({ reference: ref })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.verified) {
+          throw new Error(data.message || data.error || "Payment not yet completed.");
+        }
+        state.pendingPaystackRef = "";
+        localStorage.removeItem("bm_pending_paystack_ref");
+        state.paystackStatusMsg = data.message || "Payment verified! Block Master Pro is now active.";
+        if (statusBox) { statusBox.style.color = "var(--success)"; statusBox.textContent = state.paystackStatusMsg; }
+        showToast("Payment verified! Pro plan unlocked.");
+        if (document.getElementById("appModal")?.classList.contains("open")) {
+          closeAppModal();
+        }
+      } catch (err) {
+        const msg = err.message || "Verification failed.";
+        if (statusBox) { statusBox.style.color = "var(--danger)"; statusBox.textContent = msg; }
+        if (!silentPending) showToast(msg);
+      }
+    };
+
     window.openPaywallModal = function (reason, defaultPlan = "monthly") {
+      window.__lastPaywallReason = reason || "Upgrade to unlock unlimited AI, 2D-to-3D sync & Live Voice.";
       window.__selectedPayPlan = defaultPlan;
+      const plan = PRO_PLANS[defaultPlan] || PRO_PLANS.monthly;
       const code = `BM-${(state.user?.uid || "USER").slice(0, 6).toUpperCase()}`;
       const b = state.billingInfo;
-      openAppModal("Block Master Pro (OPay Pay)", `
-        <div class="card" style="background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.35);font-size:12px;">${escapeHtml(reason)}</div>
-        <div class="section-kicker">Step 1: Choose Plan (Naira)</div>
+      const isUsd = state.payMethodTab !== "opay";
+      openAppModal("Block Master Pro", `
+        <div class="card" style="background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.35);font-size:12px;">${escapeHtml(window.__lastPaywallReason)}</div>
+        <div class="section-kicker">Step 1: Choose Plan ($ USD or &#8358; NGN)</div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
           ${Object.values(PRO_PLANS).map((pl) => `
             <label class="card row-between" style="margin:0;cursor:pointer;padding:10px 12px;">
-              <span><input type="radio" name="proPlanPick" value="${pl.id}" ${pl.id === defaultPlan ? "checked" : ""} onchange="window.__selectedPayPlan='${pl.id}'" /> <strong>${pl.label}</strong> (${pl.days}d)</span>
-              <strong style="color:var(--primary);">&#8358;${pl.priceNaira.toLocaleString()}</strong>
+              <span><input type="radio" name="proPlanPick" value="${pl.id}" ${pl.id === defaultPlan ? "checked" : ""} onchange="selectPwaPayPlan('${pl.id}')" /> <strong>${pl.label}</strong> (${pl.days}d)</span>
+              <span style="text-align:right;">
+                <strong style="color:var(--primary);display:block;font-size:13.5px;">${pl.priceUsd} USD</strong>
+                <span style="font-size:11px;color:var(--text-muted);">&#8358;${pl.priceNaira.toLocaleString()} OPay</span>
+              </span>
             </label>
           `).join("")}
         </div>
-        <div class="section-kicker">Step 2: Easy Bank Transfer Details</div>
-        <div class="card" style="background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.4);">
-          <div style="font-size:12px;margin-bottom:4px;">Bank: <strong>${escapeHtml(b.bankName)}</strong></div>
-          <div style="font-size:12px;margin-bottom:4px;">Account Name: <strong>${escapeHtml(b.accountName)}</strong></div>
-          ${b.accountNumber ? `
-            <div class="row-between" style="margin-top:6px;">
-              <div><div style="font-size:10.5px;color:var(--text-muted);">OPay Account No.</div><strong style="font-size:18px;color:var(--success);">${b.accountNumber}</strong></div>
-              <button type="button" class="btn btn-subtle" style="min-height:36px;" onclick="copyText('${b.accountNumber}', 'OPay account copied!')">Copy</button>
-            </div>
-            <div style="font-size:11px;color:var(--primary);margin-top:6px;font-weight:700;">Include transfer code: ${code}</div>
-          ` : `<div style="font-size:12px;color:var(--danger);">Admin has not published OPay details yet. Email ${SUPPORT_EMAIL}.</div>`}
+
+        <div class="section-kicker">Step 2: Choose Payment Method</div>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <button type="button" class="btn ${isUsd ? "btn-primary" : "btn-subtle"}" style="min-height:44px;font-size:12px;" onclick="setPwaPayMethodTab('usd')">
+            Pay in Dollars ($ USD)
+          </button>
+          <button type="button" class="btn ${!isUsd ? "btn-primary" : "btn-subtle"}" style="min-height:44px;font-size:12px;" onclick="setPwaPayMethodTab('opay')">
+            OPay Transfer (&#8358;)
+          </button>
         </div>
-        <div class="section-kicker">Step 3: Submit Transfer Verification</div>
-        <div class="field"><label>Your Bank App</label><input id="paySenderBank" class="input" value="OPay" /></div>
-        <div class="field"><label>Sender Account Name</label><input id="paySenderName" class="input" placeholder="Name on your bank transfer" /></div>
-        <div class="field"><label>Transaction Reference / Session ID</label><input id="payRefInput" class="input" placeholder="e.g. 24121300894123" /></div>
-        <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitTransferVerification()">Submit Transfer for Verification</button>
+
+        ${isUsd ? `
+          <div class="card" style="background:rgba(59,130,246,0.08);border-color:rgba(59,130,246,0.35);">
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Instant USD Payment (Paystack)</div>
+            <div style="font-size:11.5px;color:var(--text-muted);line-height:1.5;">
+              Pay securely in <strong>US Dollars ($)</strong> with Visa, Mastercard, American Express, or Apple Pay. Unlocks Pro immediately on <strong>${escapeHtml(state.user?.email || "")}</strong>.
+            </div>
+          </div>
+          <button type="button" id="pwaPaystackBtn" class="btn btn-primary" style="width:100%;margin-bottom:10px;" onclick="startPwaPaystackUsd()">
+            Pay ${plan.priceUsd} USD Now (Instant Unlock)
+          </button>
+          <div id="pwaVerifyWrap" class="card" style="${state.pendingPaystackRef ? "" : "display:none;"}">
+            <div class="field" style="margin-bottom:8px;">
+              <label for="pwaPaystackRefInput">Completed Payment? Verify Reference</label>
+              <input id="pwaPaystackRefInput" class="input" value="${escapeHtml(state.pendingPaystackRef)}" placeholder="Transaction reference" />
+            </div>
+            <button type="button" class="btn btn-green" style="width:100%;" onclick="verifyPwaPaystackUsd()">Verify Completed USD Payment</button>
+          </div>
+          <div id="pwaPaystackStatus" style="font-size:12px;font-weight:600;color:var(--text-muted);">${escapeHtml(state.paystackStatusMsg)}</div>
+        ` : `
+          <div class="section-kicker">OPay Easy Bank Transfer Details (Naira)</div>
+          <div class="card" style="background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.4);">
+            <div style="font-size:12px;margin-bottom:4px;">Bank: <strong>${escapeHtml(b.bankName)}</strong></div>
+            <div style="font-size:12px;margin-bottom:4px;">Account Name: <strong>${escapeHtml(b.accountName)}</strong></div>
+            ${b.accountNumber ? `
+              <div class="row-between" style="margin-top:6px;">
+                <div><div style="font-size:10.5px;color:var(--text-muted);">OPay Account No.</div><strong style="font-size:18px;color:var(--success);">${b.accountNumber}</strong></div>
+                <button type="button" class="btn btn-subtle" style="min-height:36px;" onclick="copyText('${b.accountNumber}', 'OPay account copied!')">Copy</button>
+              </div>
+              <div id="pwaOpayAmountLine" style="font-size:11px;color:var(--primary);margin-top:6px;font-weight:700;">Amount: <strong>&#8358;${plan.priceNaira.toLocaleString()}</strong> &bull; Include transfer code: ${code}</div>
+            ` : `<div style="font-size:12px;color:var(--danger);">Admin has not published OPay details yet. Email ${SUPPORT_EMAIL}.</div>`}
+          </div>
+          <div class="section-kicker">Step 3: Submit Transfer Verification</div>
+          <div class="field"><label>Your Bank App</label><input id="paySenderBank" class="input" value="OPay" /></div>
+          <div class="field"><label>Sender Account Name</label><input id="paySenderName" class="input" placeholder="Name on your bank transfer" /></div>
+          <div class="field"><label>Transaction Reference / Session ID</label><input id="payRefInput" class="input" placeholder="e.g. 24121300894123" /></div>
+          <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitTransferVerification()">Submit Transfer for Verification</button>
+        `}
       `);
     };
 
@@ -5586,16 +5840,38 @@
       }
     };
 
+    window.saveAdminPaystackBackendUrl = async function () {
+      if (!isAdminUser()) { showToast("Admin access required."); return; }
+      const raw = (document.getElementById("admPaystackUrl")?.value || "").trim().replace(/\/$/, "");
+      if (!isValidHttpsBackendUrl(raw)) {
+        showToast("Enter a valid public https:// Vercel URL (e.g. https://your-app.vercel.app).");
+        return;
+      }
+      try {
+        await rtdbSet(rtdbRef(rtdb, "app_meta/paystack_api_base"), raw);
+        state.paystackBackendUrl = raw;
+        localStorage.setItem("bm_paystack_api_base", raw);
+        showToast("Paystack Web Backend URL saved for all devices!");
+      } catch (err) {
+        showToast(err.message || "Failed to save Paystack backend URL.");
+      }
+    };
+
     window.openAdminSubscriptionModal = function () {
       const b = state.billingInfo;
-      openAppModal("Admin OPay & Pro Manager", `
-        <div class="section-kicker">Encrypted OPay Receiving Account</div>
+      const defaultApiBase = state.paystackBackendUrl || ((window.location.origin || "").startsWith("https://") && !window.location.hostname.endsWith(".github.io") ? window.location.origin.replace(/\/$/, "") : "");
+      openAppModal("Admin OPay & Paystack Manager", `
+        <div class="section-kicker">1. Paystack USD Web Backend (Auto-Synced to Android)</div>
+        <div class="field"><label>Vercel Backend Base URL</label><input id="admPaystackUrl" class="input" type="url" value="${escapeHtml(defaultApiBase)}" placeholder="https://your-project.vercel.app" /></div>
+        <button type="button" class="btn btn-subtle" style="width:100%;margin-bottom:14px;" onclick="saveAdminPaystackBackendUrl()">Save Paystack Backend URL</button>
+
+        <div class="section-kicker">2. Encrypted OPay Receiving Account</div>
         <div class="field"><label>Bank Name</label><input id="admBank" class="input" value="${escapeHtml(b.bankName)}" /></div>
         <div class="field"><label>Account Name</label><input id="admName" class="input" value="${escapeHtml(b.accountName)}" /></div>
         <div class="field"><label>10-Digit OPay Account No.</label><input id="admAcc" class="input" value="${escapeHtml(b.accountNumber)}" maxlength="10" /></div>
         <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:14px;" onclick="saveAdminBillingConfig()">Encrypt &amp; Save OPay Config</button>
 
-        <div class="section-kicker">Pending Verification Requests (${state.pendingAdminRequests.length})</div>
+        <div class="section-kicker">3. Pending OPay Requests (${state.pendingAdminRequests.length})</div>
         ${state.pendingAdminRequests.map((r) => `
           <div class="card" style="padding:10px;">
             <strong style="font-size:12.5px;">${escapeHtml(r.senderName)} (${escapeHtml(r.planId)} - &#8358;${r.amountNaira})</strong>

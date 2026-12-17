@@ -78,7 +78,7 @@ service cloud.firestore {
              data.expiresAtMs is int &&
              data.expiresAtMs > 0 &&
              data.paymentMethod is string &&
-             data.paymentMethod in ['opay_transfer', 'admin_grant'] &&
+             data.paymentMethod in ['opay_transfer', 'admin_grant', 'paystack_usd'] &&
              data.paymentRef is string &&
              data.paymentRef.size() >= 2 &&
              data.paymentRef.size() <= 120 &&

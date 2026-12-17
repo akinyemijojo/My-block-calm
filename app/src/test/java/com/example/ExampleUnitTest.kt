@@ -1,6 +1,8 @@
 package com.example
 
 import com.example.data.local.entity.BlockProject
+import com.example.data.remote.SubscriptionPlan
+import com.example.data.remote.SubscriptionRepository
 import com.example.ui.viewmodel.BlockViewModel
 import com.example.utils.ReportProjectEntry
 import com.example.utils.buildNeatShareableReport
@@ -15,6 +17,41 @@ class ExampleUnitTest {
   @Test
   fun addition_isCorrect() {
     assertEquals(4, 2 + 2)
+  }
+
+  @Test
+  fun subscriptionPlans_matchBackendUsdAndNairaPricing() {
+    assertEquals(500, SubscriptionPlan.WEEKLY.priceNaira)
+    assertEquals(100, SubscriptionPlan.WEEKLY.priceUsdCents)
+    assertEquals("$1.00", SubscriptionPlan.WEEKLY.priceUsdLabel)
+    assertEquals(7, SubscriptionPlan.WEEKLY.durationDays)
+
+    assertEquals(1500, SubscriptionPlan.MONTHLY.priceNaira)
+    assertEquals(200, SubscriptionPlan.MONTHLY.priceUsdCents)
+    assertEquals("$2.00", SubscriptionPlan.MONTHLY.priceUsdLabel)
+    assertEquals(30, SubscriptionPlan.MONTHLY.durationDays)
+
+    assertEquals(15000, SubscriptionPlan.YEARLY.priceNaira)
+    assertEquals(1500, SubscriptionPlan.YEARLY.priceUsdCents)
+    assertEquals("$15.00", SubscriptionPlan.YEARLY.priceUsdLabel)
+    assertEquals(365, SubscriptionPlan.YEARLY.durationDays)
+  }
+
+  @Test
+  fun paystackValidators_rejectUnsafeUrlsAndInvalidRefs() {
+    assertTrue(SubscriptionRepository.isValidHttpsBackendUrl("https://block-master.vercel.app/"))
+    assertEquals("https://block-master.vercel.app", SubscriptionRepository.normalizeBackendUrl("https://block-master.vercel.app/ "))
+
+    assertFalse(SubscriptionRepository.isValidHttpsBackendUrl("http://block-master.vercel.app"))
+    assertFalse(SubscriptionRepository.isValidHttpsBackendUrl("https://localhost:3000"))
+    assertFalse(SubscriptionRepository.isValidHttpsBackendUrl("https://127.0.0.1"))
+    assertFalse(SubscriptionRepository.isValidHttpsBackendUrl("https://192.168.1.15"))
+    assertFalse(SubscriptionRepository.isValidHttpsBackendUrl("https://10.0.0.2"))
+    assertFalse(SubscriptionRepository.isValidHttpsBackendUrl("configure_in_secrets"))
+
+    assertTrue(SubscriptionRepository.isValidPaystackReference("pay_ref_123456"))
+    assertFalse(SubscriptionRepository.isValidPaystackReference("abc"))
+    assertFalse(SubscriptionRepository.isValidPaystackReference("bad ref with spaces"))
   }
 
   @Test

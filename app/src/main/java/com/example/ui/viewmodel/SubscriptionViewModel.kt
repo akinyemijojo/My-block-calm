@@ -59,13 +59,107 @@ class SubscriptionViewModel(
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
 
+    private val _isPaystackBusy = MutableStateFlow(false)
+    val isPaystackBusy: StateFlow<Boolean> = _isPaystackBusy.asStateFlow()
+
     private val _feedbackMessage = MutableStateFlow<String?>(null)
     val feedbackMessage: StateFlow<String?> = _feedbackMessage.asStateFlow()
+
+    private val _pendingCheckoutUrl = MutableStateFlow<String?>(null)
+    val pendingCheckoutUrl: StateFlow<String?> = _pendingCheckoutUrl.asStateFlow()
+
+    private val _pendingPaystackRef = MutableStateFlow(repository.loadPendingPaystackRef(currentUserId))
+    val pendingPaystackRef: StateFlow<String> = _pendingPaystackRef.asStateFlow()
+
+    val paystackBackendUrl: StateFlow<String> = repository.observePaystackBackendUrl()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = SubscriptionRepository.buildDefaultPaystackBackendFromBuildConfig()
+        )
+
+    private var hasCheckedPendingClaims = false
 
     val userTransferCode: String = SubscriptionRepository.buildTransferCode(currentUserId)
 
     fun clearFeedback() {
         _feedbackMessage.value = null
+    }
+
+    fun clearPendingCheckoutUrl() {
+        _pendingCheckoutUrl.value = null
+    }
+
+    fun startPaystackUsdCheckout(plan: SubscriptionPlan) {
+        if (_isPaystackBusy.value) return
+        viewModelScope.launch {
+            _isPaystackBusy.value = true
+            val result = repository.initializePaystackUsd(plan, paystackBackendUrl.value)
+            _isPaystackBusy.value = false
+            result.onSuccess { init ->
+                _pendingPaystackRef.value = init.reference
+                _pendingCheckoutUrl.value = init.authorizationUrl
+                if (init.fallbackNote.isNotBlank()) {
+                    _feedbackMessage.value = init.fallbackNote
+                }
+            }.onFailure { err ->
+                _feedbackMessage.value = err.localizedMessage ?: "Could not start Paystack USD checkout."
+            }
+        }
+    }
+
+    fun verifyPaystackPayment(referenceOverride: String? = null, silentIfPending: Boolean = false) {
+        val targetRef = (referenceOverride ?: _pendingPaystackRef.value).trim()
+        if (targetRef.isBlank() || _isPaystackBusy.value) return
+        viewModelScope.launch {
+            _isPaystackBusy.value = true
+            if (!referenceOverride.isNullOrBlank()) {
+                repository.savePendingPaystackRef(currentUserId, targetRef)
+                _pendingPaystackRef.value = targetRef
+            }
+            val result = repository.verifyPaystackUsd(targetRef, paystackBackendUrl.value)
+            _isPaystackBusy.value = false
+            result.onSuccess { verify ->
+                if (verify.verified) {
+                    _pendingPaystackRef.value = ""
+                    _feedbackMessage.value = verify.message
+                } else if (!silentIfPending) {
+                    _feedbackMessage.value = verify.message
+                }
+            }.onFailure { err ->
+                if (!silentIfPending) {
+                    _feedbackMessage.value = err.localizedMessage ?: "Could not verify USD payment."
+                }
+            }
+        }
+    }
+
+    fun claimPendingPaystackPaymentsIfReady() {
+        if (hasCheckedPendingClaims) return
+        val backend = paystackBackendUrl.value
+        if (!SubscriptionRepository.isValidHttpsBackendUrl(backend)) return
+        hasCheckedPendingClaims = true
+        viewModelScope.launch {
+            val result = repository.claimPendingPaystackPayments(backend)
+            val count = result.getOrDefault(0)
+            if (count > 0) {
+                _feedbackMessage.value = "Your USD Paystack subscription has been unlocked automatically!"
+            }
+        }
+    }
+
+    fun savePaystackBackendUrl(url: String) {
+        if (_isSubmitting.value) return
+        viewModelScope.launch {
+            _isSubmitting.value = true
+            val result = repository.savePaystackBackendUrl(url)
+            _isSubmitting.value = false
+            _feedbackMessage.value = if (result.isSuccess) {
+                "Paystack backend URL saved and synced to all app users!"
+            } else {
+                result.exceptionOrNull()?.localizedMessage ?: "Could not save Paystack backend URL."
+            }
+        }
     }
 
     fun submitOpayPaymentProof(plan: SubscriptionPlan, senderName: String, opayRef: String) {

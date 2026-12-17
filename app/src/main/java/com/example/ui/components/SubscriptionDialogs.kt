@@ -50,9 +50,15 @@ fun SubscriptionPaywallDialog(
     val billingInfo by subscriptionViewModel.billingInfo.collectAsStateWithLifecycle()
     val myRequests by subscriptionViewModel.myRequests.collectAsStateWithLifecycle()
     val isSubmitting by subscriptionViewModel.isSubmitting.collectAsStateWithLifecycle()
+    val isPaystackBusy by subscriptionViewModel.isPaystackBusy.collectAsStateWithLifecycle()
     val feedback by subscriptionViewModel.feedbackMessage.collectAsStateWithLifecycle()
+    val pendingCheckoutUrl by subscriptionViewModel.pendingCheckoutUrl.collectAsStateWithLifecycle()
+    val pendingPaystackRef by subscriptionViewModel.pendingPaystackRef.collectAsStateWithLifecycle()
+    val paystackBackendUrl by subscriptionViewModel.paystackBackendUrl.collectAsStateWithLifecycle()
 
     var selectedPlan by remember(initialPlan) { mutableStateOf(initialPlan) }
+    var useUsdMethod by remember { mutableStateOf(true) }
+    var paystackRefInput by remember(pendingPaystackRef) { mutableStateOf(pendingPaystackRef) }
     var senderBankInput by remember { mutableStateOf("OPay") }
     var senderNameInput by remember { mutableStateOf("") }
     var opayRefInput by remember { mutableStateOf("") }
@@ -65,8 +71,21 @@ fun SubscriptionPaywallDialog(
         }
     }
 
+    LaunchedEffect(pendingCheckoutUrl) {
+        val url = pendingCheckoutUrl
+        if (!url.isNullOrBlank()) {
+            subscriptionViewModel.clearPendingCheckoutUrl()
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }.onFailure {
+                Toast.makeText(context, "Could not open browser for Paystack checkout.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     val formatter = remember { NumberFormat.getIntegerInstance(Locale.Builder().setLanguage("en").setRegion("NG").build()) }
     val transferNote = "${subscriptionViewModel.userTransferCode}-${selectedPlan.id.uppercase()}"
+    val hasBackendUrl = SubscriptionRepository.isValidHttpsBackendUrl(paystackBackendUrl)
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -100,7 +119,7 @@ fun SubscriptionPaywallDialog(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Block Master Pro (OPay Pay)",
+                            text = "Block Master Pro",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -162,7 +181,7 @@ fun SubscriptionPaywallDialog(
                 }
 
                 Text(
-                    text = "STEP 1: CHOOSE PLAN (NAIRA)",
+                    text = "STEP 1: CHOOSE PLAN ($ USD OR ₦ NAIRA)",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -206,30 +225,165 @@ fun SubscriptionPaywallDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Text(
-                                    text = "₦${formatter.format(plan.priceNaira)}",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = "${plan.priceUsdLabel} USD",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = "or ₦${formatter.format(plan.priceNaira)}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
                 Text(
-                    text = "STEP 2: SEND FROM ANY BANK TO ADMIN'S OPAY",
+                    text = "STEP 2: CHOOSE PAYMENT METHOD",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF065F46).copy(alpha = 0.10f),
-                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (useUsdMethod) {
+                        Button(
+                            onClick = { useUsdMethod = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("pay_method_usd_tab"),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Dollars ($ USD)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { useUsdMethod = false },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("pay_method_opay_tab"),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("OPay (₦ Naira)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { useUsdMethod = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("pay_method_usd_tab"),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Dollars ($ USD)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = { useUsdMethod = false },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("pay_method_opay_tab"),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("OPay (₦ Naira)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                if (useUsdMethod) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Instant USD Card / Apple Pay (Paystack)",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Pay ${selectedPlan.priceUsdLabel} USD globally with Visa, Mastercard, American Express, or Apple Pay. Unlocks Pro immediately on ${userEmail ?: "your Google account"}.",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (!hasBackendUrl) {
+                                Text(
+                                    text = "Note: Admin needs to open the Vercel Web App once (or save the Vercel URL in Admin Portal) to activate mobile USD checkout.",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = { subscriptionViewModel.startPaystackUsdCheckout(selectedPlan) },
+                        enabled = !isPaystackBusy && hasBackendUrl,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("paystack_usd_pay_button"),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Default.CreditCard, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (isPaystackBusy) "Connecting to Paystack..." else "Pay ${selectedPlan.priceUsdLabel} USD Now (Instant Unlock)",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = paystackRefInput,
+                        onValueChange = { paystackRefInput = it },
+                        label = { Text("Paystack Reference (Auto-filled after checkout)") },
+                        placeholder = { Text("Paste reference if returning from browser") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("paystack_reference_input")
+                    )
+
+                    OutlinedButton(
+                        onClick = { subscriptionViewModel.verifyPaystackPayment(paystackRefInput, silentIfPending = false) },
+                        enabled = !isPaystackBusy && paystackRefInput.trim().length >= 6 && hasBackendUrl,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("verify_paystack_usd_button"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Verify Completed USD Payment", fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    Text(
+                        text = "OPAY EASY BANK TRANSFER (NAIRA)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF065F46).copy(alpha = 0.10f),
+                        border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -412,14 +566,15 @@ fun SubscriptionPaywallDialog(
                     }
                 }
 
-                val latestReq = myRequests.firstOrNull()
-                if (latestReq != null) {
-                    Text(
-                        text = "Last request (${latestReq.planId.uppercase()} • ${latestReq.paymentRef}): ${latestReq.status.uppercase()}",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (latestReq.status == "approved") Color(0xFF10B981) else MaterialTheme.colorScheme.primary
-                    )
+                    val latestReq = myRequests.firstOrNull()
+                    if (latestReq != null) {
+                        Text(
+                            text = "Last request (${latestReq.planId.uppercase()} • ${latestReq.paymentRef}): ${latestReq.status.uppercase()}",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (latestReq.status == "approved") Color(0xFF10B981) else MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
@@ -453,10 +608,12 @@ fun AdminSubscriptionManagerDialog(
 ) {
     val context = LocalContext.current
     val billingInfo by subscriptionViewModel.billingInfo.collectAsStateWithLifecycle()
+    val paystackBackendUrl by subscriptionViewModel.paystackBackendUrl.collectAsStateWithLifecycle()
     val requests by subscriptionViewModel.adminRequests.collectAsStateWithLifecycle()
     val isSubmitting by subscriptionViewModel.isSubmitting.collectAsStateWithLifecycle()
     val feedback by subscriptionViewModel.feedbackMessage.collectAsStateWithLifecycle()
 
+    var paystackUrlInput by remember(paystackBackendUrl) { mutableStateOf(paystackBackendUrl) }
     var opayAccountInput by remember(billingInfo.accountNumber) { mutableStateOf(billingInfo.accountNumber) }
     var opayNameInput by remember(billingInfo.accountName) { mutableStateOf(billingInfo.accountName) }
     var opayWaInput by remember(billingInfo.whatsappNumber) { mutableStateOf(billingInfo.whatsappNumber) }
@@ -673,9 +830,45 @@ fun AdminSubscriptionManagerDialog(
                         manualUid = ""
                     },
                     enabled = !isSubmitting && manualUid.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                 ) {
                     Text("Activate ${manualPlan.label} (Non-Admin)")
+                }
+
+                HorizontalDivider()
+
+                Text(
+                    text = "4. PAYSTACK USD WEB BACKEND URL",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Auto-filled when you open the deployed Vercel web app as Admin, or paste your Vercel https:// URL below to sync USD checkout to Android.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = paystackUrlInput,
+                    onValueChange = { paystackUrlInput = it },
+                    label = { Text("Vercel Backend URL") },
+                    placeholder = { Text("https://your-project.vercel.app") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_paystack_url_input")
+                )
+                Button(
+                    onClick = { subscriptionViewModel.savePaystackBackendUrl(paystackUrlInput) },
+                    enabled = !isSubmitting && SubscriptionRepository.isValidHttpsBackendUrl(paystackUrlInput),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("save_paystack_url_button")
+                ) {
+                    Text("Save Paystack Backend URL")
                 }
             }
         }
@@ -861,17 +1054,24 @@ fun WelcomePlansDialog(
                                             fontSize = 13.sp
                                         )
                                         Text(
-                                            text = "${plan.durationDays} days full Pro access",
+                                            text = "${plan.durationDays} days • Card/USD or OPay",
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Text(
-                                        text = "₦${formatter.format(plan.priceNaira)}",
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = "${plan.priceUsdLabel} USD",
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 14.5.sp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(
+                                            text = "or ₦${formatter.format(plan.priceNaira)}",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -893,7 +1093,7 @@ fun WelcomePlansDialog(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Subscribe • ${selectedPlan.label} (₦${formatter.format(selectedPlan.priceNaira)})",
+                        text = "Subscribe • ${selectedPlan.priceUsdLabel} USD / ₦${formatter.format(selectedPlan.priceNaira)}",
                         fontWeight = FontWeight.Bold
                     )
                 }

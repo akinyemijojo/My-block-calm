@@ -1510,7 +1510,7 @@
 
           <div class="price-card featured" data-reveal="true">
             <div>
-              <span class="price-pill">Easy Transfer From Any Bank</span>
+              <span class="price-pill">OPay (&#8358; Naira) &bull; Paystack ($ USD)</span>
               <h3 style="font-size:23px;color:var(--white);">Block Master Pro</h3>
 
               <div class="billing-cycle-switch" role="group" aria-label="Select Pro billing cycle">
@@ -1521,7 +1521,7 @@
 
               <div class="price-amount" style="color:var(--white);">
                 <span id="proPriceDisplay">&#8358;1,500</span>
-                <span class="price-period" id="proPeriodDisplay">/ month</span>
+                <span class="price-period" id="proPeriodDisplay">/ month (30 days) &bull; $2.00 USD</span>
               </div>
               <p style="font-size:14px;color:var(--grey-300);" id="proTagline">Popular plan for active site engineers &amp; contractors.</p>
 
@@ -1533,13 +1533,13 @@
               </ul>
             </div>
             <button type="button" id="subscribeProBtn" class="btn btn-blue" style="width:100%;" onclick="openSubscriptionModal()">
-              Subscribe to Pro (&#8358;1,500)
+              Subscribe to Pro (&#8358;1,500 / $2.00 USD)
             </button>
           </div>
         </div>
 
         <p class="transfer-note">
-          Inside the Android app, open <strong>Settings &rarr; Upgrade to Block Master Pro</strong> to view encrypted receiving details (protected until sign-in), make an easy transfer from <strong>any Nigerian bank or mobile wallet</strong>, and submit your transfer reference so your Pro subscription activates smoothly.
+          Pay in <strong>Naira (&#8358;)</strong> via encrypted OPay transfer inside the signed-in app (<strong>Settings &rarr; Upgrade to Block Master Pro</strong>), or pay in <strong>US Dollars ($ USD)</strong> from anywhere worldwide via <strong>Paystack</strong> (Visa, Mastercard, Apple Pay) for instant automatic activation.
         </p>
       </div>
     </section>
@@ -1609,7 +1609,7 @@
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                All downloaded users get the full block &amp; Naira BOQ calculator for free, plus 3 AI chats/day and up to 2 saved projects. Upgrading to Pro (&#8358;500/wk, &#8358;1,500/mo, or &#8358;15,000/yr) unlocks unlimited AI chats, 2D Drawing-to-3D Sync, Live Voice AI, and unlimited saved projects.
+                All downloaded users get the full block &amp; Naira BOQ calculator for free, plus 3 AI chats/day and up to 2 saved projects. Upgrading to Pro (&#8358;500/$1.00 wk, &#8358;1,500/$2.00 mo, or &#8358;15,000/$15.00 yr) unlocks unlimited AI chats, 2D Drawing-to-3D Sync, Live Voice AI, and unlimited saved projects.
               </div>
             </div>
           </div>
@@ -1621,7 +1621,7 @@
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                Inside the app go to <strong>Settings &rarr; Upgrade to Block Master Pro</strong>, pick Weekly (&#8358;500), Monthly (&#8358;1,500), or Yearly (&#8358;15,000), make an easy transfer from any bank or mobile wallet using the encrypted account shown inside the signed-in app, then enter your bank name, sender name, and transaction reference. Once confirmed, your Pro plan activates automatically.
+                Choose either <strong>Pay in Dollars ($ USD via Paystack)</strong> for instant global card/Apple Pay activation, or <strong>Pay in Naira (&#8358; via OPay Transfer)</strong> inside <strong>Settings &rarr; Upgrade to Block Master Pro</strong> by sending Weekly (&#8358;500), Monthly (&#8358;1,500), or Yearly (&#8358;15,000) and submitting your bank reference.
               </div>
             </div>
           </div>
@@ -1754,12 +1754,14 @@
     const SUPPORT_WHATSAPP_INTL = "2349018028139";
 
     const PRO_PLANS = {
-      weekly: { label: "Weekly Pro", priceText: "₦500", period: "/ week (7 days)", tagline: "Great for quick 7-day site takeoff sprints." },
-      monthly: { label: "Monthly Pro", priceText: "₦1,500", period: "/ month (30 days)", tagline: "Popular plan for active site engineers & contractors." },
-      yearly: { label: "Yearly Pro", priceText: "₦15,000", period: "/ year (365 days)", tagline: "Save ₦3,000/year — uninterrupted Pro access all year." }
+      weekly: { id: "weekly", label: "Weekly Pro", priceText: "₦500", usdText: "$1.00", period: "/ week (7 days)", tagline: "Great for quick 7-day site takeoff sprints." },
+      monthly: { id: "monthly", label: "Monthly Pro", priceText: "₦1,500", usdText: "$2.00", period: "/ month (30 days)", tagline: "Popular plan for active site engineers & contractors." },
+      yearly: { id: "yearly", label: "Yearly Pro", priceText: "₦15,000", usdText: "$15.00", period: "/ year (365 days)", tagline: "Save more — uninterrupted Pro access all year." }
     };
 
     let selectedBillingPlan = "monthly";
+    let selectedModalMethod = "usd";
+    let lastLandingPaystackRef = "";
     let selectedContactType = "email";
     let activeDemoStep = 0;
     let demoWallLength = 10;
@@ -1959,16 +1961,16 @@
       document.getElementById("apkInstallModal").classList.remove("open");
     }
 
-    /* Subscription Plan Cycle Switcher & Easy Bank Transfer Modal */
+    /* Subscription Plan Cycle Switcher, Paystack USD & OPay Naira Modal */
     function selectBillingPlan(planKey, btn) {
       selectedBillingPlan = planKey;
       document.querySelectorAll(".cycle-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
+      if (btn) btn.classList.add("active");
       const plan = PRO_PLANS[planKey];
       document.getElementById("proPriceDisplay").textContent = plan.priceText;
-      document.getElementById("proPeriodDisplay").textContent = plan.period;
+      document.getElementById("proPeriodDisplay").textContent = `${plan.period} • ${plan.usdText} USD`;
       document.getElementById("proTagline").textContent = plan.tagline;
-      document.getElementById("subscribeProBtn").textContent = `Subscribe to Pro (${plan.priceText})`;
+      document.getElementById("subscribeProBtn").textContent = `Subscribe to Pro (${plan.priceText} / ${plan.usdText} USD)`;
     }
 
     function copyTextToClipboard(val, feedback) {
@@ -1978,23 +1980,167 @@
       showToast(feedback);
     }
 
+    async function resolveLandingPaystackApiBase() {
+      const origin = window.location.origin || "";
+      if (origin && !origin.includes("github.io")) {
+        return origin.replace(/\/$/, "");
+      }
+      try {
+        const res = await fetch(`https://${FIREBASE_PROJECT_ID}-default-rtdb.firebaseio.com/app_meta/paystack_api_base.json`);
+        if (res.ok) {
+          const val = await res.json();
+          if (typeof val === "string" && /^https:\/\/[a-zA-Z0-9.-]+/.test(val.trim())) {
+            return val.trim().replace(/\/$/, "");
+          }
+        }
+      } catch (_) {}
+      return origin.replace(/\/$/, "");
+    }
+
+    function setSubscriptionModalMethod(method) {
+      selectedModalMethod = method === "opay" ? "opay" : "usd";
+      openSubscriptionModal();
+    }
+
+    async function startLandingPaystackUsd() {
+      const plan = PRO_PLANS[selectedBillingPlan] || PRO_PLANS.monthly;
+      const emailEl = document.getElementById("landingPaystackEmail");
+      const statusEl = document.getElementById("landingPaystackStatus");
+      const btn = document.getElementById("landingPaystackBtn");
+      const email = (emailEl ? emailEl.value : "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        if (statusEl) {
+          statusEl.style.color = "#DC2626";
+          statusEl.textContent = "Please enter the email address you use in Block Master.";
+        }
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = "Preparing USD Checkout..."; }
+      if (statusEl) { statusEl.style.color = "#2563EB"; statusEl.textContent = "Connecting to Paystack..."; }
+      try {
+        const base = await resolveLandingPaystackApiBase();
+        const resp = await fetch(`${base}/api/paystack?action=initialize_guest`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ planId: plan.id, email, source: "landing" })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.authorizationUrl) {
+          throw new Error(data.message || data.error || "Could not start Paystack USD checkout.");
+        }
+        lastLandingPaystackRef = data.reference || "";
+        const verifyWrap = document.getElementById("landingVerifyWrap");
+        const refInput = document.getElementById("landingPaystackRefInput");
+        if (verifyWrap) verifyWrap.style.display = "block";
+        if (refInput && lastLandingPaystackRef) refInput.value = lastLandingPaystackRef;
+        if (statusEl) {
+          statusEl.style.color = "#059669";
+          statusEl.textContent = data.fallbackNote
+            ? `${data.fallbackNote} Opening checkout window...`
+            : `Paystack ${data.amountDisplay || plan.usdText} checkout opened! Complete payment in the Paystack tab, then tap Verify below.`;
+        }
+        const pop = window.open(data.authorizationUrl, "_blank", "noopener,noreferrer");
+        if (!pop) window.location.href = data.authorizationUrl;
+      } catch (err) {
+        if (statusEl) {
+          statusEl.style.color = "#DC2626";
+          statusEl.textContent = err.message || "Could not start Paystack checkout.";
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = `Pay ${plan.usdText} USD Now (Paystack)`; }
+      }
+    }
+
+    async function verifyLandingPaystackUsd() {
+      const refInput = document.getElementById("landingPaystackRefInput");
+      const statusEl = document.getElementById("landingPaystackStatus");
+      const ref = (refInput ? refInput.value : lastLandingPaystackRef).trim();
+      if (!ref || ref.length < 6) {
+        if (statusEl) {
+          statusEl.style.color = "#DC2626";
+          statusEl.textContent = "Enter your Paystack transaction reference first.";
+        }
+        return;
+      }
+      if (statusEl) { statusEl.style.color = "#2563EB"; statusEl.textContent = "Verifying payment with Paystack..."; }
+      try {
+        const base = await resolveLandingPaystackApiBase();
+        const resp = await fetch(`${base}/api/paystack?action=verify_guest`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reference: ref })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.verified) {
+          throw new Error(data.message || data.error || "Payment not yet completed.");
+        }
+        if (statusEl) {
+          statusEl.style.color = "#059669";
+          statusEl.textContent = data.message || "Payment verified! Your Pro access is active.";
+        }
+        showToast("USD Payment Verified!");
+      } catch (err) {
+        if (statusEl) {
+          statusEl.style.color = "#DC2626";
+          statusEl.textContent = err.message || "Could not verify payment.";
+        }
+      }
+    }
+
     function openSubscriptionModal() {
-      const plan = PRO_PLANS[selectedBillingPlan];
+      const plan = PRO_PLANS[selectedBillingPlan] || PRO_PLANS.monthly;
       const subject = encodeURIComponent(`Pro Subscription Proof — Block Master ${plan.label} (${plan.priceText})`);
       const body = encodeURIComponent(`Hello AJO,\n\nI just sent ${plan.priceText} for Block Master ${plan.label}.\nMy Google sign-in email is: \nBank / Wallet I sent from: \nSender Account Name: \nTransaction Reference / Session ID: `);
-      document.getElementById("legalModalTitle").textContent = `Subscribe to Pro — ${plan.label} (${plan.priceText})`;
-      document.getElementById("legalModalBody").innerHTML = `
-        <p><strong>Easy Transfer From Any Bank or Mobile Wallet:</strong></p>
-        <div class="transfer-box">
-          <div><strong>Encrypted Receiving Account:</strong> To protect privacy and prevent tampering, receiving bank details are <strong>AES-256 encrypted</strong> and revealed only after you sign in with Google inside the Android app under <strong>Settings &rarr; Upgrade to Block Master Pro</strong>.</div>
-          <div style="margin-top:6px;"><strong>Supported Senders:</strong> Transfer easily from any Nigerian bank or mobile wallet app once signed in.</div>
-        </div>
-        <p><strong>Verify &amp; Unlock Pro:</strong> Submit your Bank Used, Sender Name, and Transfer Reference / Session ID inside the app (or tap below). Verified subscribers unlock <strong>Pro features only</strong> (never admin access).</p>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
-          <a href="mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}" class="btn btn-blue" style="flex:1;">Email Proof (${SUPPORT_EMAIL})</a>
-          <a href="https://wa.me/${SUPPORT_WHATSAPP_INTL}?text=${body}" target="_blank" rel="noopener noreferrer" class="btn btn-white" style="flex:1;">Send on WhatsApp</a>
+      document.getElementById("legalModalTitle").textContent = `Subscribe to Pro — ${plan.label} (${plan.priceText} / ${plan.usdText} USD)`;
+
+      const switcherHtml = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+          <button type="button" onclick="setSubscriptionModalMethod('usd')" class="btn ${selectedModalMethod === "usd" ? "btn-blue" : "btn-white"}" style="padding:10px;font-size:13px;">
+            Pay in Dollars (${plan.usdText} USD)
+          </button>
+          <button type="button" onclick="setSubscriptionModalMethod('opay')" class="btn ${selectedModalMethod === "opay" ? "btn-blue" : "btn-white"}" style="padding:10px;font-size:13px;">
+            OPay Transfer (${plan.priceText})
+          </button>
         </div>
       `;
+
+      if (selectedModalMethod === "usd") {
+        document.getElementById("legalModalBody").innerHTML = `
+          ${switcherHtml}
+          <p><strong>International Payment in US Dollars ($ USD via Paystack):</strong></p>
+          <div class="transfer-box">
+            <div><strong>Selected Plan:</strong> ${plan.label} (${plan.usdText} USD &bull; ${plan.period.replace("/ ", "")})</div>
+            <div style="margin-top:4px;"><strong>Accepted Methods:</strong> Visa, Mastercard, American Express &amp; Apple Pay worldwide. Activates automatically in seconds once paid.</div>
+          </div>
+          <div style="margin-top:12px;">
+            <label for="landingPaystackEmail" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#0F172A;">Your Block Master Sign-In Email (where Pro unlocks)</label>
+            <input id="landingPaystackEmail" type="email" placeholder="e.g. yourname@gmail.com" style="width:100%;padding:12px;border-radius:10px;border:1px solid #CBD5E1;font-size:14px;margin-bottom:10px;" />
+            <button type="button" id="landingPaystackBtn" class="btn btn-blue" style="width:100%;" onclick="startLandingPaystackUsd()">Pay ${plan.usdText} USD Now (Paystack)</button>
+          </div>
+          <div id="landingVerifyWrap" style="margin-top:12px;padding:10px;border-radius:10px;border:1px solid #CBD5E1;background:#F8FAFC;${lastLandingPaystackRef ? "" : "display:none;"}">
+            <label for="landingPaystackRefInput" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:4px;color:#334155;">Paystack Reference</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="landingPaystackRefInput" type="text" value="${escapeHtml(lastLandingPaystackRef)}" placeholder="Transaction reference" style="flex:1;min-width:160px;padding:9px;border-radius:8px;border:1px solid #CBD5E1;font-size:13px;" />
+              <button type="button" class="btn btn-white" style="padding:9px 14px;font-size:12.5px;" onclick="verifyLandingPaystackUsd()">Verify Payment</button>
+            </div>
+          </div>
+          <div id="landingPaystackStatus" style="margin-top:10px;font-size:12.5px;font-weight:600;"></div>
+        `;
+      } else {
+        document.getElementById("legalModalBody").innerHTML = `
+          ${switcherHtml}
+          <p><strong>Easy Naira Transfer From Any Nigerian Bank or Mobile Wallet (OPay):</strong></p>
+          <div class="transfer-box">
+            <div><strong>Encrypted Receiving Account:</strong> To protect privacy and prevent tampering, receiving bank details are <strong>AES-256 encrypted</strong> and revealed only after you sign in with Google inside the Android app or Web App under <strong>Settings &rarr; Upgrade to Block Master Pro</strong>.</div>
+            <div style="margin-top:6px;"><strong>Supported Senders:</strong> Transfer ${plan.priceText} easily from any Nigerian bank or mobile wallet app once signed in.</div>
+          </div>
+          <p><strong>Verify &amp; Unlock Pro:</strong> Submit your Bank Used, Sender Name, and Transfer Reference / Session ID inside the app (or tap below). Verified subscribers unlock <strong>Pro features only</strong> (never admin access).</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+            <a href="mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}" class="btn btn-blue" style="flex:1;">Email Proof (${SUPPORT_EMAIL})</a>
+            <a href="https://wa.me/${SUPPORT_WHATSAPP_INTL}?text=${body}" target="_blank" rel="noopener noreferrer" class="btn btn-white" style="flex:1;">Send on WhatsApp</a>
+          </div>
+        `;
+      }
       document.getElementById("legalModal").classList.add("open");
     }
 

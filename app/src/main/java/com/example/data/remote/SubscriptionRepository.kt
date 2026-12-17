@@ -154,6 +154,7 @@ class SubscriptionRepository(
         const val FREE_MAX_SAVED_PROJECTS = 2
         const val SUPPORT_EMAIL = "blockmaster3dbyajo@gmail.com"
         const val ADMIN_NOTIFY_EMAIL = "akinyemijoseph2947080@gmail.com"
+        const val DEFAULT_PAYSTACK_BACKEND_URL = "https://my-block-calm.vercel.app"
         private const val DAY_MILLIS = 86_400_000L
         private const val PAYSTACK_PREFS = "bm_paystack_prefs"
         private const val KEY_BACKEND_URL = "paystack_backend_url"
@@ -197,7 +198,7 @@ class SubscriptionRepository(
 
         fun buildDefaultPaystackBackendFromBuildConfig(): String {
             val raw = normalizeBackendUrl(BuildConfig.PAYSTACK_BACKEND_URL)
-            return if (isValidHttpsBackendUrl(raw)) raw else ""
+            return if (isValidHttpsBackendUrl(raw)) raw else DEFAULT_PAYSTACK_BACKEND_URL
         }
 
         fun buildDefaultBillingFromBuildConfig(): OPayBillingInfo {

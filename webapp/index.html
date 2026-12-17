@@ -1072,7 +1072,7 @@
       billingInfo: { bankName: "OPay (OPay Digital Services Ltd / Paycom)", accountNumber: "", accountName: "Akinyemi Joseph Olusegun", whatsappNumber: "" },
       payMethodTab: "usd", // usd | opay
       pendingPaystackRef: (localStorage.getItem("bm_pending_paystack_ref") || "").trim(),
-      paystackBackendUrl: (localStorage.getItem("bm_paystack_api_base") || "").trim(),
+      paystackBackendUrl: (localStorage.getItem("bm_paystack_api_base") || "https://my-block-calm.vercel.app").trim(),
       paystackBusy: false,
       paystackStatusMsg: "",
       myRequests: [],
@@ -2083,10 +2083,12 @@
       }
     }
 
+    const DEFAULT_PAYSTACK_API_BASE = "https://my-block-calm.vercel.app";
+
     async function resolvePwaPaystackApiBase() {
       const origin = (window.location.origin || "").replace(/\/$/, "");
       const host = (window.location.hostname || "").toLowerCase();
-      if (origin.startsWith("https://") && !host.endsWith(".github.io") && host !== "localhost") {
+      if (origin.startsWith("https://") && host.endsWith(".vercel.app")) {
         return origin;
       }
       if (isValidHttpsBackendUrl(state.paystackBackendUrl)) {
@@ -2101,7 +2103,7 @@
           return state.paystackBackendUrl;
         }
       } catch (_) {}
-      return origin;
+      return DEFAULT_PAYSTACK_API_BASE;
     }
 
     async function autoPublishVercelBackendUrlIfAdmin(user) {
@@ -2109,7 +2111,7 @@
       const origin = (window.location.origin || "").replace(/\/$/, "");
       if (!isValidHttpsBackendUrl(origin)) return;
       const host = (window.location.hostname || "").toLowerCase();
-      if (host.endsWith(".github.io")) return;
+      if (!host.endsWith(".vercel.app")) return;
       try {
         const snap = await rtdbGet(rtdbRef(rtdb, "app_meta/paystack_api_base"));
         const current = typeof snap.val() === "string" ? snap.val().trim().replace(/\/$/, "") : "";

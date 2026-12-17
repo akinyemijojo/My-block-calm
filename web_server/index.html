@@ -1980,10 +1980,13 @@
       showToast(feedback);
     }
 
+    const DEFAULT_PAYSTACK_API_BASE = "https://my-block-calm.vercel.app";
+
     async function resolveLandingPaystackApiBase() {
-      const origin = window.location.origin || "";
-      if (origin && !origin.includes("github.io")) {
-        return origin.replace(/\/$/, "");
+      const host = (window.location.hostname || "").toLowerCase();
+      const origin = (window.location.origin || "").replace(/\/$/, "");
+      if (origin && host.endsWith(".vercel.app")) {
+        return origin;
       }
       try {
         const res = await fetch(`https://${FIREBASE_PROJECT_ID}-default-rtdb.firebaseio.com/app_meta/paystack_api_base.json`);
@@ -1994,7 +1997,7 @@
           }
         }
       } catch (_) {}
-      return origin.replace(/\/$/, "");
+      return DEFAULT_PAYSTACK_API_BASE;
     }
 
     function setSubscriptionModalMethod(method) {

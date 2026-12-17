@@ -49,6 +49,9 @@ class ExampleUnitTest {
     assertFalse(SubscriptionRepository.isValidHttpsBackendUrl("https://10.0.0.2"))
     assertFalse(SubscriptionRepository.isValidHttpsBackendUrl("configure_in_secrets"))
 
+    assertTrue(SubscriptionRepository.isValidHttpsBackendUrl(SubscriptionRepository.DEFAULT_PAYSTACK_BACKEND_URL))
+    assertEquals("https://my-block-calm.vercel.app", SubscriptionRepository.buildDefaultPaystackBackendFromBuildConfig())
+
     assertTrue(SubscriptionRepository.isValidPaystackReference("pay_ref_123456"))
     assertFalse(SubscriptionRepository.isValidPaystackReference("abc"))
     assertFalse(SubscriptionRepository.isValidPaystackReference("bad ref with spaces"))

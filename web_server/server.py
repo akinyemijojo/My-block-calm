@@ -259,10 +259,12 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         base_body = payload.get('body') or {}
 
         try:
-            def _write_upstream_response(resp_obj, is_stream):
+            def _write_upstream_response(resp_obj, is_stream, model_name=''):
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if is_stream else 'application/json; charset=utf-8')
                 self.send_header('Cache-Control', 'no-store')
+                if model_name:
+                    self.send_header('X-BM-Model', model_name)
                 if is_stream:
                     self.send_header('X-Accel-Buffering', 'no')
                     self.send_header('Connection', 'close')
@@ -294,17 +296,18 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     try:
                         req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
                         with urllib.request.urlopen(req, timeout=90) as resp:
-                            _write_upstream_response(resp, stream)
+                            _write_upstream_response(resp, stream, model)
                             return
                     except urllib.error.HTTPError as e:
                         last_code = e.code
                         last_msg = e.read().decode('utf-8', errors='ignore')[:240]
                         if last_code == 400 and (m_body.get('generationConfig') or {}).get('responseSchema'):
                             m_body['generationConfig'].pop('responseSchema', None)
+                            m_body['generationConfig'].setdefault('responseMimeType', 'application/json')
                             try:
                                 req2 = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
                                 with urllib.request.urlopen(req2, timeout=90) as resp2:
-                                    _write_upstream_response(resp2, stream)
+                                    _write_upstream_response(resp2, stream, model)
                                     return
                             except Exception:
                                 pass
@@ -323,7 +326,7 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     try:
                         req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers={'Content-Type': 'application/json'}, method='POST')
                         with urllib.request.urlopen(req, timeout=90) as resp:
-                            _write_upstream_response(resp, stream)
+                            _write_upstream_response(resp, stream, model)
                             return
                     except urllib.error.HTTPError as e:
                         last_code = e.code

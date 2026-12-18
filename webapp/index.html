@@ -4521,7 +4521,9 @@
       if (!a) return "";
       const hasFailedPanels = Number(a.panelTotal) > 0 && Number(a.panelCount) < Number(a.panelTotal);
       const lowRoomCov = Number(a.roomsTotal) > 0 && Number(a.roomsCovered) < Number(a.roomsTotal) * 0.85;
-      const hasWarn = hasFailedPanels || lowRoomCov || (Number(a.danglingEndpoints) || 0) > 4 || (Array.isArray(a.issues) && a.issues.length > 0 && a.isMatch === false);
+      const isLiteModel = String(a.modelUsed || "").includes("lite");
+      const hasDiag = Boolean(a.diagNote);
+      const hasWarn = hasFailedPanels || lowRoomCov || isLiteModel || hasDiag || a.mode === "full" || (Number(a.danglingEndpoints) || 0) > 4 || (Array.isArray(a.issues) && a.issues.length > 0 && a.isMatch === false);
       const bg = hasWarn ? "rgba(245,158,11,0.14)" : "rgba(16,185,129,0.14)";
       const bd = hasWarn ? "rgba(245,158,11,0.40)" : "rgba(16,185,129,0.38)";
       const col = hasWarn ? "#FCD34D" : "#6EE7B7";
@@ -4529,7 +4531,11 @@
       const parts = [];
       if (a.mode === "panels" && Number(a.panelCount) > 0) {
         parts.push(Number(a.panelTotal) > 0 ? `${a.panelCount}/${a.panelTotal} scans` : `${a.panelCount} scans`);
-      } else if (a.mode === "storeys" && Number(a.storeyCount) > 1) parts.push(`${a.storeyCount} storeys`);
+      } else if (a.mode === "storeys" && Number(a.storeyCount) > 1) {
+        parts.push(`${a.storeyCount} storeys`);
+      } else if (a.mode === "full") {
+        parts.push("single-pass");
+      }
       if (Number(a.roomsTotal) > 0) parts.push(`${a.roomsCovered}/${a.roomsTotal} rooms`);
       if (Number(a.confidence) > 0) parts.push(`${Math.round(Number(a.confidence))}% match`);
       if (Number(a.rescuedWalls) > 0) parts.push(`+${a.rescuedWalls} rescued`);
@@ -4540,7 +4546,9 @@
       if (Number(a.danglingEndpoints) > 0) parts.push(`${a.danglingEndpoints} open`);
       const summary = parts.length ? parts.join(" • ") : `${a.totalWalls || 0} walls verified`;
       const warnNotes = [];
-      if (hasFailedPanels) warnNotes.push(`${Number(a.panelTotal) - Number(a.panelCount)} tile scan(s) timed out — retry on stronger network for full accuracy.`);
+      if (hasDiag) warnNotes.push(String(a.diagNote).slice(0, 140));
+      if (isLiteModel) warnNotes.push(`Used ${a.modelUsed} (fallback model)`);
+      if (hasFailedPanels) warnNotes.push(`${Number(a.panelTotal) - Number(a.panelCount)} tile scan(s) failed`);
       if (Array.isArray(a.uncoveredRoomNames) && a.uncoveredRoomNames.length > 0) {
         warnNotes.push(`Check room(s): ${a.uncoveredRoomNames.slice(0, 4).join(", ")}${a.uncoveredRoomNames.length > 4 ? "…" : ""}`);
       } else if (Array.isArray(a.issues) && a.issues.length > 0 && !a.isMatch) {
@@ -6525,13 +6533,14 @@
             signal: ctrl.signal
           });
           if (proxyRes.ok) {
+            const usedModel = proxyRes.headers?.get?.("X-BM-Model") || "";
             if (useStream) {
               const sRes = await readSseResponseStream(proxyRes, onChunk);
-              if (sRes.text) return sRes;
+              if (sRes.text) return { ...sRes, modelUsed: usedModel };
             } else {
               const data = await proxyRes.json();
               const out = extractCandidateTextAndReason(data);
-              if (out.text) return { ...out, sawAnyChunk: true, streamError: null };
+              if (out.text) return { ...out, sawAnyChunk: true, streamError: null, modelUsed: usedModel };
             }
           } else if (![404, 405, 501, 503].includes(proxyRes.status)) {
             const errJson = await proxyRes.json().catch(() => ({}));
@@ -6575,11 +6584,11 @@
             }
             if (useStream) {
               const sRes = await readSseResponseStream(res, onChunk);
-              if (sRes.text) return sRes;
+              if (sRes.text) return { ...sRes, modelUsed: model };
             } else {
               const data = await res.json();
               const out = extractCandidateTextAndReason(data);
-              if (out.text) return { ...out, sawAnyChunk: true, streamError: null };
+              if (out.text) return { ...out, sawAnyChunk: true, streamError: null, modelUsed: model };
             }
           } catch (err) {
             lastErr = err?.name === "AbortError" ? new Error("AI request timed out.") : err;
@@ -6635,7 +6644,7 @@
       throw lastErr || new Error("Unable to reach BlockMaster AI right now. Check your network and retry.");
     }
 
-    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, includeHistory = true, onChunk, thinkingLevel, timeoutMs }) {
+    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, includeHistory = true, onChunk, thinkingLevel, timeoutMs, forceStream = false }) {
       const historyContents = includeHistory
         ? state.aiMessages.slice(-(isVoiceTurn ? 8 : 16)).map((m) => ({
             role: m.role === "user" ? "user" : "model",
@@ -6645,13 +6654,14 @@
       historyContents.push({ role: "user", parts });
 
       const resolvedMaxTokens = maxOutputTokens || (isVoiceTurn ? 640 : 16384);
-      const useStream = Boolean(onChunk);
+      const useStream = Boolean(onChunk) || Boolean(forceStream);
+      const safeOnChunk = onChunk || (forceStream ? () => {} : null);
       let firstRes;
       try {
         firstRes = await callGeminiOnce({
           historyContents, systemText, responseMimeType, responseSchema,
           maxOutputTokens: resolvedMaxTokens, thinkingLevel, timeoutMs,
-          useStream, onChunk
+          useStream, onChunk: safeOnChunk
         });
       } catch (err) {
         if (useStream) {
@@ -6667,6 +6677,7 @@
         }
       }
 
+      if (firstRes?.modelUsed) state.lastAiModelUsed = firstRes.modelUsed;
       let combinedText = firstRes.text || "";
       let finishReason = firstRes.finishReason || "";
       let lastStreamErr = firstRes.streamError;
@@ -7013,7 +7024,33 @@
       const stripped = String(raw || "").trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim();
       const s = stripped.indexOf("{");
       const e = stripped.lastIndexOf("}");
-      return (s >= 0 && e > s) ? stripped.slice(s, e + 1) : stripped;
+      return (s >= 0 && e > s) ? stripped.slice(s, e + 1) : (s >= 0 ? stripped.slice(s) : stripped);
+    }
+
+    function safeParseJsonObject(raw) {
+      const candidate = extractCleanJsonStr(raw);
+      try { return JSON.parse(candidate); } catch (_) {}
+      // Salvage trailing commas before } or ]
+      const cleaned = candidate.replace(/,\s*([}\]])/g, "$1");
+      try { return JSON.parse(cleaned); } catch (_) {}
+      // Salvage slightly clipped JSON by trimming back to last complete object/element & balancing brackets
+      let work = cleaned.trim();
+      const lastGood = Math.max(work.lastIndexOf("}"), work.lastIndexOf("]"));
+      if (lastGood > 0) work = work.slice(0, lastGood + 1).replace(/,\s*([}\]])/g, "$1");
+      const stack = [];
+      let inStr = false, esc = false;
+      for (let i = 0; i < work.length; i++) {
+        const ch = work[i];
+        if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+        if (ch === '"') { inStr = true; continue; }
+        if (ch === "{") stack.push("}");
+        else if (ch === "[") stack.push("]");
+        else if ((ch === "}" || ch === "]") && stack.length && stack[stack.length - 1] === ch) stack.pop();
+      }
+      if (stack.length > 0 && stack.length <= 8) {
+        try { return JSON.parse(work + stack.reverse().join("")); } catch (_) {}
+      }
+      throw new Error("Could not parse valid JSON from AI response.");
     }
 
     function sanitizeAndBuildExtractedProject(parsed, uid) {
@@ -7356,6 +7393,44 @@
                   properties: { u: { type: "NUMBER" }, v: { type: "NUMBER" } }
                 }
               }
+            }
+          }
+        }
+      }
+    };
+
+    const CALCULATOR_UV_CALIB_LIGHT_SCHEMA = {
+      type: "OBJECT",
+      required: ["projectName", "overallWidthM", "overallDepthM", "uMin", "vMin", "uMax", "vMax", "rooms"],
+      properties: {
+        projectName: { type: "STRING" },
+        footprintShape: { type: "STRING" },
+        storeyCount: { type: "INTEGER" },
+        overallWidthM: { type: "NUMBER" },
+        overallDepthM: { type: "NUMBER" },
+        printedTotalWidthM: { type: "NUMBER" },
+        printedTotalDepthM: { type: "NUMBER" },
+        widthChainM: { type: "ARRAY", items: { type: "NUMBER" } },
+        depthChainM: { type: "ARRAY", items: { type: "NUMBER" } },
+        uMin: { type: "NUMBER" },
+        vMin: { type: "NUMBER" },
+        uMax: { type: "NUMBER" },
+        vMax: { type: "NUMBER" },
+        defaultWallHeightM: { type: "NUMBER" },
+        blockWidthInches: { type: "NUMBER" },
+        rooms: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            required: ["name", "zone", "included", "uMin", "vMin", "uMax", "vMax"],
+            properties: {
+              name: { type: "STRING" },
+              zone: { type: "STRING" },
+              included: { type: "BOOLEAN" },
+              uMin: { type: "NUMBER" },
+              vMin: { type: "NUMBER" },
+              uMax: { type: "NUMBER" },
+              vMax: { type: "NUMBER" }
             }
           }
         }
@@ -8408,200 +8483,223 @@
         let enhancedCanvas = null;
         let ruledOverviewB64 = "";
         let calib = null;
+        let diagNote = "";
+        state.lastAiModelUsed = "";
 
         if (isImagePlan) {
-          // ===== IMAGE PRECISION PATH: Contrast-Enhanced + Dimension-Chain Calibration + Adaptive 4/6 Ruled Tiles w/ Retry + Missing-Room Rescue + Live Overlay QA =====
+          // ===== IMAGE PRECISION PATH: Streamed SSE everywhere (keeps Vercel alive!), Fast Pass 1 + Adaptive 4/6 Ruled Tiles + Missing-Room Rescue + Always-On Overlay QA =====
           rawImg = await loadImageFromBase64(mediaB64, mediaMime);
-          enhancedCanvas = buildEnhancedBlueprintCanvas(rawImg, 2400);
-          ruledOverviewB64 = renderGridRulerImageB64(enhancedCanvas, 1600);
+          enhancedCanvas = buildEnhancedBlueprintCanvas(rawImg, 2200);
+          ruledOverviewB64 = renderGridRulerImageB64(enhancedCanvas, 1500);
 
-          // PASS 1: Calibration, Dimension-Chain Summation & Room Bounding-Box Inventory (with 1 auto-retry!)
+          // PASS 1: Fast Calibration (1 crisp ruled image, SSE streamed, MEDIUM then LOW + light schema!)
+          let pass1Err = "";
           for (let attempt = 0; attempt < 2 && !survey; attempt++) {
             try {
+              const isRetry = attempt > 0;
+              setAiExtractProgress(true, isRetry ? "Pass 1/4: Retrying fast scale calibration..." : "Pass 1/4: Calibrating 0–1000 ruler, dimensions & rooms...", isRetry ? 16 : 10);
               const p1Raw = await callGeminiRest({
                 parts: [
-                  { text: "IMAGE 1 — CLEAN ORIGINAL PLAN (read EVERY printed dimension chain, room label, total area, and door/window schedule carefully!):" },
-                  { inlineData: { mimeType: mediaMime, data: mediaB64 } },
-                  { text: "IMAGE 2 — CONTRAST-ENHANCED PLAN WITH BLUE 0..1000 COORDINATE RULER (read exact uMin, vMin, uMax, vMax of the building footprint AND of every room box!):" },
                   { inlineData: { mimeType: "image/jpeg", data: ruledOverviewB64 } },
                   {
                     text: [
                       "PASS 1 — EXACT SCALE CALIBRATION & COMPLETE ROOM INVENTORY (Do NOT emit walls yet).",
-                      "CRITICAL SCALE ACCURACY RULES:",
-                      "1. `widthChainM[]`: list EVERY horizontal dimension segment along the top or bottom dimension chain in METERS (convert mm->m, e.g. 4800->4.8, 150->0.15). We sum this in code so NEVER skip a segment!",
-                      "2. `depthChainM[]`: list EVERY vertical dimension segment along the left or right dimension chain in METERS.",
+                      "This image has a blue 0..1000 coordinate ruler on all 4 edges.",
+                      "1. `widthChainM[]`: EVERY horizontal dimension segment along top or bottom chain in METERS (mm->m, e.g. 150->0.15, 2850->2.85).",
+                      "2. `depthChainM[]`: EVERY vertical dimension segment along left or right chain in METERS.",
                       "3. `printedTotalWidthM` / `printedTotalDepthM`: exact printed total dimension if shown (e.g. TOTAL = 12.00 m -> 12.0), else 0.",
-                      "4. `overallWidthM` / `overallDepthM`: true total building outer masonry span (width X, depth Y) in meters (MUST match the sum of the full outer dimension chain!).",
-                      "5. `uMin`, `vMin`, `uMax`, `vMax`: EXACT outer masonry/balcony footprint bounds on IMAGE 2's blue 0..1000 ruler (IGNORE title block, margin, dimension lines, north arrow, and scale bar!).",
-                      "6. `gridAxesX`, `gridAxesY`: sorted cumulative structural grid/wall positions in meters from 0 (left/bottom of footprint).",
-                      "7. `expectedWallCount`: realistic estimate of ALL distinct solid wall segments on the plan (complex 3-bed luxury flat = 35–55 walls!).",
-                      "8. `openingSchedule[]`: EVERY door/window type from legend/schedule/labels (`D1`, `D2`, `W1`, `W2`...) with widthM, heightM, sillM.",
-                      "9. `rooms[]`: EVERY SINGLE room & space on the plan — bedrooms, living, dining, kitchen, pantry, utility, WCs, powder room, en-suite baths, family bath, walk-in closets, linen closets, study/office, foyers, hallways, lobbies, stairwell, lift/elevator shaft, balconies, terraces, verandas, porches — EACH with its exact global blue-ruler bounding box `(uMin, vMin, uMax, vMax)`!",
-                      "10. `slabPolygonsUV[]`: true outer non-rectangular polygon vertices `(u,v)` off the blue ruler (never square off L/T/U/recesses/wings!).",
-                      "11. `footprintShape`, `storeyCount`, `defaultWallHeightM`, `blockWidthInches`, `blockLengthMm`, `blockHeightMm`, `mixCementParts`, `mixSandParts`, `wastageFactorPercent`.",
-                      "",
-                      "Conversation context (user height/zone clarifications):",
-                      conversationSummary
+                      "4. `overallWidthM` / `overallDepthM`: true outer building width X & depth Y in meters (MUST match full dimension chain!).",
+                      "5. `uMin`, `vMin`, `uMax`, `vMax`: outer building masonry/balcony bounds on the blue 0..1000 ruler (IGNORE margin, title block, dimension arrows).",
+                      isRetry ? "" : "6. `gridAxesX`, `gridAxesY`: sorted cumulative structural wall/grid positions in meters from 0.",
+                      isRetry ? "" : "7. `openingSchedule[]`: EVERY door/window type (`D1`, `D2`, `W1`, `W2`...) with widthM, heightM, sillM.",
+                      "8. `rooms[]`: EVERY SINGLE room & space on the plan (Living, Dining, Kitchen, Store, Pantry, Utility, Lobby, Hallway, Foyer, Bedroom 1/2/3, Master, En-Suite, Bath, WC, Powder Room, WIC, Closets, Study, Stairwell, Lift Shaft, Veranda, Porch, Balcony, Terrace) — EACH with exact global `(uMin, vMin, uMax, vMax)` off the blue ruler!",
+                      isRetry ? "" : "9. `slabPolygonsUV[]`: true outer polygon vertices `(u,v)` (never square off L/T/U/recesses!).",
+                      "Conversation context:",
+                      conversationSummary.slice(-1500)
+                    ].filter(Boolean).join("\n")
+                  }
+                ],
+                systemText: baseSystem,
+                responseMimeType: "application/json",
+                responseSchema: isRetry ? CALCULATOR_UV_CALIB_LIGHT_SCHEMA : CALCULATOR_UV_CALIB_SCHEMA,
+                maxOutputTokens: isRetry ? 6144 : 10240,
+                includeHistory: false,
+                thinkingLevel: isRetry ? "LOW" : "MEDIUM",
+                timeoutMs: 75000,
+                forceStream: true
+              });
+              survey = safeParseJsonObject(p1Raw);
+            } catch (e) {
+              pass1Err = String(e?.message || "timeout").slice(0, 72);
+              survey = null;
+            }
+          }
+
+          // NEVER abandon the ruled tile pipeline if Pass 1 hits a network hiccup! Build a safe fallback calibration so tiles + Overlay ALWAYS run!
+          if (!survey) {
+            diagNote = `Pass 1 fallback (${pass1Err || "network"}) — used full-frame ruler`;
+            const aspect = (rawImg.naturalWidth || 1000) / Math.max(1, rawImg.naturalHeight || 800);
+            survey = {
+              projectName: state.aiAttachName ? state.aiAttachName.replace(/\.[^.]+$/, "") : "Architectural Plan",
+              footprintShape: "see plan",
+              storeyCount: 1,
+              overallWidthM: aspect >= 1 ? 14 : 10,
+              overallDepthM: aspect >= 1 ? round2(14 / Math.max(0.7, aspect)) : 12,
+              defaultWallHeightM: 3.0,
+              blockWidthInches: 6,
+              uMin: 60, vMin: 60, uMax: 940, vMax: 940,
+              rooms: []
+            };
+          }
+
+          const recon = reconcileCalibratedDimensions(survey);
+          calib = {
+            uMin: Number.isFinite(Number(survey.uMin)) ? Number(survey.uMin) : 60,
+            vMin: Number.isFinite(Number(survey.vMin)) ? Number(survey.vMin) : 60,
+            uMax: Number.isFinite(Number(survey.uMax)) && Number(survey.uMax) > 120 ? Number(survey.uMax) : 940,
+            vMax: Number.isFinite(Number(survey.vMax)) && Number(survey.vMax) > 120 ? Number(survey.vMax) : 940,
+            overallWidthM: recon.overallWidthM,
+            overallDepthM: recon.overallDepthM,
+            chainSumW: recon.chainSumW,
+            chainSumD: recon.chainSumD,
+            openingSchedule: survey.openingSchedule || [],
+            gridAxesX: survey.gridAxesX || [],
+            gridAxesY: survey.gridAxesY || [],
+            rooms: survey.rooms || []
+          };
+          survey.overallWidthM = recon.overallWidthM;
+          survey.overallDepthM = recon.overallDepthM;
+          const surveyBrief = buildCompactSurveyBrief(survey);
+          const defaultWallH = Number(survey.defaultWallHeightM) > 0.5 ? Number(survey.defaultWallHeightM) : 3.0;
+
+          const panels = sliceImageIntoAdaptiveRuledPanels(enhancedCanvas, survey);
+          const totalTasks = 1 + panels.length;
+          panelTotalExpected = totalTasks;
+          let doneCount = 0;
+          setAiExtractProgress(true, `Pass 2/4: Tracing exterior + ${panels.length} zoomed tiles (${recon.overallWidthM}m × ${recon.overallDepthM}m)...`, 24);
+
+          // Controlled concurrency (2 at a time) + SSE streaming + 2 retries per tile (fast 6–12s per tile!)
+          const taskFactories = [
+            // Specialist 2A: Exterior Perimeter Loop
+            async (attempt) => {
+              const raw = await callGeminiRest({
+                parts: [
+                  { inlineData: { mimeType: "image/jpeg", data: ruledOverviewB64 } },
+                  {
+                    text: [
+                      "PASS 2A — EXTERIOR PERIMETER LOOP SPECIALIST.",
+                      "Walk CLOCKWISE around the ENTIRE outer masonry perimeter reading exact (u1,v1)->(u2,v2) off the blue 0..1000 ruler borders.",
+                      "Capture EVERY jog, stepped wing, recess, L/T/U cutout, balcony/terrace/veranda boundary, lift shaft wall, stairwell enclosure, and curved wall chord (`zone:\"curve\"`) — PLUS every exterior door & window with exact `offsetFrac`!",
+                      "Do NOT emit interior room partitions in this pass.",
+                      surveyBrief, "", buildUvRulesText(), "", conversationSummary.slice(-1400)
                     ].join("\n")
                   }
                 ],
                 systemText: baseSystem,
                 responseMimeType: "application/json",
-                responseSchema: CALCULATOR_UV_CALIB_SCHEMA,
+                responseSchema: CALCULATOR_UV_WALL_SCHEMA,
                 maxOutputTokens: 12288,
                 includeHistory: false,
-                thinkingLevel: "HIGH",
-                timeoutMs: 85000
+                thinkingLevel: attempt > 0 ? "LOW" : "MEDIUM",
+                timeoutMs: 75000,
+                forceStream: true
               });
-              survey = JSON.parse(extractCleanJsonStr(p1Raw));
-            } catch (_) { survey = null; }
+              const ws = safeParseJsonObject(raw)?.walls;
+              if (!Array.isArray(ws) || ws.length < 3) throw new Error("Exterior loop returned too few walls.");
+              return ws;
+            },
+            // Specialist 2B: Adaptive 4 or 6 Overlapping Zoomed Ruled Tiles
+            ...panels.map((panel) => async (attempt) => {
+              const raw = await callGeminiRest({
+                parts: [
+                  { inlineData: { mimeType: panel.mimeType, data: panel.base64 } },
+                  {
+                    text: [
+                      `PASS 2B — ZOOMED RULED TILE: ${panel.label} (${panel.id}).`,
+                      `The blue ruler on THIS cropped tile shows exact GLOBAL coordinates u=${panel.u0}..${panel.u1}, v=${panel.v0}..${panel.v1}.`,
+                      "Digitize EVERY masonry wall segment visible inside THIS tile — exterior walls AND ALL interior partition walls (bedrooms, en-suites, WCs, baths, kitchens, stores, pantries, utilities, closets/WIC, studies, lobbies, dining, foyers, corridors, stairwells, lift shafts, veranda/balcony edges) — plus ALL doors & windows!",
+                      "READ EVERY wall's exact (u1,v1)->(u2,v2) directly off the blue ruler ticks on the 4 borders! Do NOT rescale locally to 0..1000!",
+                      surveyBrief, "", buildUvRulesText()
+                    ].join("\n")
+                  }
+                ],
+                systemText: baseSystem,
+                responseMimeType: "application/json",
+                responseSchema: CALCULATOR_UV_WALL_SCHEMA,
+                maxOutputTokens: 12288,
+                includeHistory: false,
+                thinkingLevel: attempt > 0 ? "LOW" : "MEDIUM",
+                timeoutMs: 70000,
+                forceStream: true
+              });
+              const ws = safeParseJsonObject(raw)?.walls;
+              if (!Array.isArray(ws)) throw new Error(`Tile ${panel.id} invalid response.`);
+              return ws;
+            })
+          ];
+
+          const allResults = await runWithConcurrencyAndRetry(taskFactories, 2, 2, () => {
+            doneCount++;
+            setAiExtractProgress(true, `Pass 2/4: Completed ${doneCount}/${totalTasks} ruled scans...`, 24 + Math.round((doneCount / totalTasks) * 34));
+          });
+
+          const rawUvWalls = [];
+          let okCount = 0;
+          allResults.forEach((r) => {
+            if (r.status === "fulfilled" && Array.isArray(r.value) && r.value.length > 0) {
+              rawUvWalls.push(...r.value);
+              okCount++;
+            }
+          });
+          if (rawUvWalls.length >= 3) {
+            collectedWalls = projectUvWallsToMeters(rawUvWalls, calib, defaultWallH);
+            scanMode = "panels";
+            panelCountUsed = okCount;
           }
 
-          if (survey && (Number(survey.overallWidthM) > 1 || Number(survey.printedTotalWidthM) > 1 || (Array.isArray(survey.widthChainM) && survey.widthChainM.length > 0))) {
-            const recon = reconcileCalibratedDimensions(survey);
-            calib = {
-              uMin: Number(survey.uMin), vMin: Number(survey.vMin),
-              uMax: Number(survey.uMax), vMax: Number(survey.vMax),
-              overallWidthM: recon.overallWidthM,
-              overallDepthM: recon.overallDepthM,
-              chainSumW: recon.chainSumW,
-              chainSumD: recon.chainSumD,
-              openingSchedule: survey.openingSchedule || [],
-              gridAxesX: survey.gridAxesX || [],
-              gridAxesY: survey.gridAxesY || [],
-              rooms: survey.rooms || []
-            };
-            survey.overallWidthM = recon.overallWidthM;
-            survey.overallDepthM = recon.overallDepthM;
-            const surveyBrief = buildCompactSurveyBrief(survey);
-            const defaultWallH = Number(survey.defaultWallHeightM) > 0.5 ? Number(survey.defaultWallHeightM) : 3.0;
-
-            const panels = sliceImageIntoAdaptiveRuledPanels(enhancedCanvas, survey);
-            const totalTasks = 1 + panels.length;
-            panelTotalExpected = totalTasks;
-            let doneCount = 0;
-            setAiExtractProgress(true, `Pass 2/4: Tracing exterior + ${panels.length} zoomed tiles (${recon.overallWidthM}m × ${recon.overallDepthM}m)...`, 24);
-
-            // Controlled concurrency (2 at a time) with up to 2 automatic retries per tile so mobile LTE / Vercel NEVER drops half the plan!
-            const taskFactories = [
-              // Specialist 2A: Exterior Perimeter Loop
-              async () => {
-                const raw = await callGeminiRest({
-                  parts: [
-                    { inlineData: { mimeType: "image/jpeg", data: ruledOverviewB64 } },
-                    {
-                      text: [
-                        "PASS 2A — EXTERIOR PERIMETER LOOP SPECIALIST.",
-                        "Walk CLOCKWISE around the ENTIRE outer masonry perimeter of the building reading exact (u1,v1)->(u2,v2) off the blue 0..1000 ruler borders.",
-                        "Capture EVERY jog, stepped wing, recess, L/T/U cutout, balcony/terrace/veranda boundary, lift shaft wall, stairwell enclosure, and curved wall chord (`zone:\"curve\"`) — PLUS every exterior door & window with exact `offsetFrac`!",
-                        "Do NOT emit thin interior room partitions in this pass.",
-                        surveyBrief, "", buildUvRulesText(), "", conversationSummary.slice(-2000)
-                      ].join("\n")
-                    }
-                  ],
-                  systemText: baseSystem,
-                  responseMimeType: "application/json",
-                  responseSchema: CALCULATOR_UV_WALL_SCHEMA,
-                  maxOutputTokens: 16384,
-                  includeHistory: false,
-                  thinkingLevel: "HIGH",
-                  timeoutMs: 85000
-                });
-                const ws = JSON.parse(extractCleanJsonStr(raw))?.walls;
-                if (!Array.isArray(ws) || ws.length < 3) throw new Error("Exterior loop returned too few walls.");
-                return ws;
-              },
-              // Specialist 2B: Adaptive 4 or 6 Overlapping Zoomed Ruled Tiles
-              ...panels.map((panel) => async () => {
-                const raw = await callGeminiRest({
-                  parts: [
-                    { inlineData: { mimeType: panel.mimeType, data: panel.base64 } },
-                    {
-                      text: [
-                        `PASS 2B — ZOOMED RULED TILE: ${panel.label} (${panel.id}).`,
-                        `The blue ruler on THIS cropped tile shows exact GLOBAL coordinates u=${panel.u0}..${panel.u1}, v=${panel.v0}..${panel.v1}.`,
-                        "Digitize EVERY masonry wall segment visible inside THIS tile — exterior walls AND ALL interior partition walls (bedrooms, en-suites, WCs, baths, kitchens, pantries, utilities, closets/WIC, studies, foyers, corridors, stairwells, lift shafts, balcony edges) — plus ALL doors & windows!",
-                        "READ EVERY wall's exact (u1,v1)->(u2,v2) directly off the blue ruler ticks on the 4 borders! Do NOT rescale locally to 0..1000!",
-                        surveyBrief, "", buildUvRulesText(), "", conversationSummary.slice(-1500)
-                      ].join("\n")
-                    }
-                  ],
-                  systemText: baseSystem,
-                  responseMimeType: "application/json",
-                  responseSchema: CALCULATOR_UV_WALL_SCHEMA,
-                  maxOutputTokens: 16384,
-                  includeHistory: false,
-                  thinkingLevel: "MEDIUM",
-                  timeoutMs: 80000
-                });
-                const ws = JSON.parse(extractCleanJsonStr(raw))?.walls;
-                if (!Array.isArray(ws)) throw new Error(`Tile ${panel.id} invalid response.`);
-                return ws;
-              })
-            ];
-
-            const allResults = await runWithConcurrencyAndRetry(taskFactories, 2, 2, () => {
-              doneCount++;
-              setAiExtractProgress(true, `Pass 2/4: Completed ${doneCount}/${totalTasks} ruled scans...`, 24 + Math.round((doneCount / totalTasks) * 34));
-            });
-
-            const rawUvWalls = [];
-            let okCount = 0;
-            allResults.forEach((r) => {
-              if (r.status === "fulfilled" && Array.isArray(r.value) && r.value.length > 0) {
-                rawUvWalls.push(...r.value);
-                okCount++;
-              }
-            });
-            if (rawUvWalls.length >= 3) {
-              collectedWalls = projectUvWallsToMeters(rawUvWalls, calib, defaultWallH);
-              scanMode = "panels";
-              panelCountUsed = okCount;
-            }
-
-            // ===== PASS 2C: TARGETED MISSING-ROOM RESCUE SPECIALIST =====
-            if (collectedWalls.length >= 3 && Array.isArray(survey.rooms) && survey.rooms.length >= 3) {
-              const preCov = computeRoomCoverage(collectedWalls, survey.rooms, calib);
-              if (preCov.uncoveredRooms.length > 0) {
-                const clusters = clusterUncoveredRooms(preCov.uncoveredRooms, 3);
-                if (clusters.length > 0) {
-                  setAiExtractProgress(true, `Pass 2C: Rescuing ${preCov.uncoveredRooms.length} missed room(s) (${clusters.length} zoomed zone${clusters.length > 1 ? "s" : ""})...`, 62);
-                  const rescueTasks = clusters.map((cl) => async () => {
-                    const crop = renderCropRuledImageB64(enhancedCanvas, cl.u0, cl.v0, cl.u1, cl.v1, 1320, 0.86);
-                    const raw = await callGeminiRest({
-                      parts: [
-                        { inlineData: { mimeType: crop.mimeType, data: crop.base64 } },
-                        {
-                          text: [
-                            `PASS 2C — MISSING-ROOM WALL RESCUE (GLOBAL RULER u=${crop.u0}..${crop.u1}, v=${crop.v0}..${crop.v1}).`,
-                            `Our automated check found missing walls around: ${cl.names.join(", ")}.`,
-                            "Emit EVERY solid masonry wall forming those rooms and any adjacent partitions/balconies/WCs/closets/stairs/lift walls visible in this zoomed crop, PLUS every door & window on them!",
-                            "Read exact global (u1,v1)->(u2,v2) straight off the blue ruler borders.",
-                            buildUvRulesText()
-                          ].join("\n")
-                        }
-                      ],
-                      systemText: baseSystem,
-                      responseMimeType: "application/json",
-                      responseSchema: CALCULATOR_UV_WALL_SCHEMA,
-                      maxOutputTokens: 12288,
-                      includeHistory: false,
-                      thinkingLevel: "HIGH",
-                      timeoutMs: 80000
-                    });
-                    const ws = JSON.parse(extractCleanJsonStr(raw))?.walls;
-                    return Array.isArray(ws) ? ws : [];
+          // ===== PASS 2C: TARGETED MISSING-ROOM RESCUE SPECIALIST =====
+          if (collectedWalls.length >= 3 && Array.isArray(survey.rooms) && survey.rooms.length >= 3) {
+            const preCov = computeRoomCoverage(collectedWalls, survey.rooms, calib);
+            if (preCov.uncoveredRooms.length > 0) {
+              const clusters = clusterUncoveredRooms(preCov.uncoveredRooms, 3);
+              if (clusters.length > 0) {
+                setAiExtractProgress(true, `Pass 2C: Rescuing ${preCov.uncoveredRooms.length} missed room(s) (${clusters.length} zoomed zone${clusters.length > 1 ? "s" : ""})...`, 62);
+                const rescueTasks = clusters.map((cl) => async () => {
+                  const crop = renderCropRuledImageB64(enhancedCanvas, cl.u0, cl.v0, cl.u1, cl.v1, 1280, 0.84);
+                  const raw = await callGeminiRest({
+                    parts: [
+                      { inlineData: { mimeType: crop.mimeType, data: crop.base64 } },
+                      {
+                        text: [
+                          `PASS 2C — MISSING-ROOM WALL RESCUE (GLOBAL RULER u=${crop.u0}..${crop.u1}, v=${crop.v0}..${crop.v1}).`,
+                          `Our automated check found missing walls around: ${cl.names.join(", ")}.`,
+                          "Emit EVERY solid masonry wall forming those rooms and ALL adjacent interior partitions/WCs/baths/stores/closets/stairs/lift walls visible in this zoomed crop, PLUS every door & window on them!",
+                          "Read exact global (u1,v1)->(u2,v2) straight off the blue ruler borders.",
+                          buildUvRulesText()
+                        ].join("\n")
+                      }
+                    ],
+                    systemText: baseSystem,
+                    responseMimeType: "application/json",
+                    responseSchema: CALCULATOR_UV_WALL_SCHEMA,
+                    maxOutputTokens: 10240,
+                    includeHistory: false,
+                    thinkingLevel: "MEDIUM",
+                    timeoutMs: 70000,
+                    forceStream: true
                   });
-                  const rescueRes = await runWithConcurrencyAndRetry(rescueTasks, 2, 1);
-                  const rescuedUv = [];
-                  rescueRes.forEach((r) => {
-                    if (r.status === "fulfilled" && Array.isArray(r.value)) rescuedUv.push(...r.value);
-                  });
-                  if (rescuedUv.length > 0) {
-                    const rescuedM = projectUvWallsToMeters(rescuedUv, calib, defaultWallH);
-                    collectedWalls.push(...rescuedM);
-                    rescuedWallsCount = rescuedM.length;
-                  }
+                  const ws = safeParseJsonObject(raw)?.walls;
+                  return Array.isArray(ws) ? ws : [];
+                });
+                const rescueRes = await runWithConcurrencyAndRetry(rescueTasks, 2, 1);
+                const rescuedUv = [];
+                rescueRes.forEach((r) => {
+                  if (r.status === "fulfilled" && Array.isArray(r.value)) rescuedUv.push(...r.value);
+                });
+                if (rescuedUv.length > 0) {
+                  const rescuedM = projectUvWallsToMeters(rescuedUv, calib, defaultWallH);
+                  collectedWalls.push(...rescuedM);
+                  rescuedWallsCount = rescuedM.length;
                 }
               }
             }
@@ -8625,11 +8723,15 @@
               responseSchema: CALCULATOR_PLAN_SURVEY_SCHEMA,
               maxOutputTokens: 8192,
               includeHistory: false,
-              thinkingLevel: "HIGH",
-              timeoutMs: 75000
+              thinkingLevel: "MEDIUM",
+              timeoutMs: 75000,
+              forceStream: true
             });
-            survey = JSON.parse(extractCleanJsonStr(p1Raw));
-          } catch (_) { survey = null; }
+            survey = safeParseJsonObject(p1Raw);
+          } catch (e) {
+            diagNote = `CAD survey skipped (${String(e?.message || "timeout").slice(0, 50)})`;
+            survey = null;
+          }
 
           const storeyCount = Math.max(1, Math.min(20, Math.round(Number(survey?.storeyCount) || 1)));
           const surveyBrief = survey ? buildCompactSurveyBrief(survey) : "";
@@ -8654,10 +8756,11 @@
                   responseSchema: CALCULATOR_PANEL_WALLS_SCHEMA,
                   maxOutputTokens: 16384,
                   includeHistory: false,
-                  thinkingLevel: "HIGH",
-                  timeoutMs: 85000
+                  thinkingLevel: "MEDIUM",
+                  timeoutMs: 85000,
+                  forceStream: true
                 });
-                const pf = JSON.parse(extractCleanJsonStr(rawFl));
+                const pf = safeParseJsonObject(rawFl);
                 if (Array.isArray(pf?.walls)) pf.walls.forEach((w) => collectedWalls.push({ ...w, floorIndex: fl }));
               } catch (_) {}
             }
@@ -8667,12 +8770,13 @@
         // Guaranteed Full-Sheet Fallback if panel/storey extraction returned too few walls
         if (collectedWalls.length < 3) {
           setAiExtractProgress(true, "Pass 2/4: Deep full-sheet wall extraction...", 55);
+          if (!diagNote && isImagePlan) diagNote = "Ruled tiles returned <3 walls — used single-pass fallback";
           const fullParts = [];
-          if (mediaB64 && !docSummary) fullParts.push({ inlineData: { mimeType: mediaMime, data: mediaB64 } });
           if (ruledOverviewB64) fullParts.push({ inlineData: { mimeType: "image/jpeg", data: ruledOverviewB64 } });
+          else if (mediaB64 && !docSummary) fullParts.push({ inlineData: { mimeType: mediaMime, data: mediaB64 } });
           fullParts.push({
             text: [
-              "Digitize EVERY exterior & interior masonry wall and EVERY door/window from the plan below.",
+              "Digitize EVERY exterior AND EVERY interior masonry partition wall (bedrooms, en-suites, WCs, baths, stores, kitchens, dining, lobbies, stairs, balconies/verandas) and EVERY door/window from the plan below.",
               survey ? buildCompactSurveyBrief(survey) : "",
               "- Set storeyCount (1..20) and 0-based floorIndex per wall.",
               buildWallRulesText(),
@@ -8687,10 +8791,11 @@
             responseSchema: CALCULATOR_PLAN_RESPONSE_SCHEMA,
             maxOutputTokens: 16384,
             includeHistory: false,
-            thinkingLevel: "HIGH",
-            timeoutMs: 90000
+            thinkingLevel: "MEDIUM",
+            timeoutMs: 85000,
+            forceStream: true
           });
-          const fullParsed = JSON.parse(extractCleanJsonStr(fullJsonStr));
+          const fullParsed = safeParseJsonObject(fullJsonStr);
           if (!survey) survey = fullParsed;
           if (Array.isArray(fullParsed?.walls)) collectedWalls = fullParsed.walls;
           scanMode = "full";
@@ -8728,6 +8833,8 @@
           storeyCount: nextProject.storeyCount,
           roomsCovered: cov.coveredCount, roomsTotal: cov.totalCount,
           uncoveredRoomNames: cov.uncoveredRooms.map((r) => r.name),
+          diagNote,
+          modelUsed: state.lastAiModelUsed || "",
           ...healed.stats, isMatch: true, confidence: cov.totalCount ? cov.pct : 0, issues: [], repairedCount: 0
         };
 
@@ -8746,34 +8853,33 @@
                   .map((s, i) => `W${i + 1}:${s.label}`).slice(0, 100).join(", ");
                 const missingListTxt = cov.uncoveredRooms.length
                   ? `AUTOMATICALLY DETECTED MISSING/INCOMPLETE ROOMS (${cov.uncoveredRooms.length}/${cov.totalCount}): ${cov.uncoveredRooms.map((r) => `${r.name} [u=${Math.round(r.uMin)}..${Math.round(r.uMax)}, v=${Math.round(r.vMin)}..${Math.round(r.vMax)}]`).join("; ")}`
-                  : `All ${cov.totalCount} inventoried rooms currently have enclosing walls — verify accuracy wall by wall.`;
+                  : `Check EVERY room (bedrooms, en-suites, WCs, baths, stores, kitchen, dining, lobby, stairs, balconies) for uncovered black masonry wall lines.`;
                 const vRaw = await callGeminiRest({
                   parts: [
-                    { text: "IMAGE 1 — CLEAN ORIGINAL FLOOR PLAN:" },
-                    { inlineData: { mimeType: mediaMime, data: mediaB64 } },
-                    { text: "IMAGE 2 — LIVE OVERLAY (OUR EXTRACTED WALLS IN GLOWING CYAN + YELLOW WINDOWS + AMBER DOORS DIRECTLY ON TOP OF YOUR PLAN WITH BLUE 0..1000 RULER):" },
+                    { text: "IMAGE 1 — LIVE OVERLAY (EXTRACTED WALLS IN GLOWING CYAN + YELLOW WINDOWS + AMBER DOORS DIRECTLY ON TOP OF ORIGINAL PLAN WITH BLUE 0..1000 RULER):" },
                     { inlineData: { mimeType: "image/jpeg", data: overlayPngB64 } },
                     {
                       text: [
                         `PASS 4 (ROUND ${round}/${maxRounds}) — RUTHLESS VISUAL OVERLAY & ROOM-BY-ROOM QA.`,
                         missingListTxt,
-                        "Inspect IMAGE 2 room by room against IMAGE 1:",
+                        "Inspect EVERY black masonry wall line on this image:",
                         "1. ANY black masonry wall line visible with NO glowing cyan line covering it -> MUST be added in `wallsToAddUV[]` using the blue 0..1000 ruler ticks!",
                         "2. ANY glowing cyan line over empty floor, text, dimension line, or roof overhang -> list in `wallLabelsToRemove[]` (e.g. \"W7\").",
-                        "3. Do NOT return `isMatch: true` or high confidence if ANY room in the missing list still has uncovered walls!",
+                        "3. Do NOT return `isMatch: true` or high confidence if ANY room or thin partition is missing!",
                         `Existing wall tags on Ground Floor: ${floorLabels}`
                       ].join("\n")
                     }
                   ],
-                  systemText: "You are a ruthless Chartered QA Inspector inspecting a cyan CAD overlay on top of an architectural floor plan. NEVER give 90%+ confidence if ANY room or wing is missing cyan walls!",
+                  systemText: "You are a ruthless Chartered QA Inspector inspecting a cyan CAD overlay on top of an architectural floor plan. NEVER give 90%+ confidence if ANY room, en-suite, store, bath, WC, or wall is missing cyan lines!",
                   responseMimeType: "application/json",
                   responseSchema: CALCULATOR_OVERLAY_VERIFY_SCHEMA,
-                  maxOutputTokens: 16384,
+                  maxOutputTokens: 12288,
                   includeHistory: false,
-                  thinkingLevel: "HIGH",
-                  timeoutMs: 85000
+                  thinkingLevel: "MEDIUM",
+                  timeoutMs: 80000,
+                  forceStream: true
                 });
-                const repair = JSON.parse(extractCleanJsonStr(vRaw));
+                const repair = safeParseJsonObject(vRaw);
                 const aiConf = Math.max(0, Math.min(100, Math.round(Number(repair?.confidence) || 0)));
                 audit.issues = Array.isArray(repair?.issues) ? repair.issues.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 5) : [];
 
@@ -8805,7 +8911,6 @@
                     };
                   }
                 }
-                // Honest confidence cap — NEVER claim 95% match when rooms are still missing walls!
                 const cappedConf = cov.totalCount > 0 ? Math.min(aiConf || cov.pct, Math.max(15, cov.pct + 10)) : aiConf;
                 const missingAnyPanel = panelTotalExpected > 0 && panelCountUsed < panelTotalExpected;
                 audit.confidence = missingAnyPanel ? Math.min(cappedConf, 78) : cappedConf;
@@ -8831,10 +8936,11 @@
                   responseSchema: CALCULATOR_PLAN_VERIFY_SCHEMA,
                   maxOutputTokens: 8192,
                   includeHistory: false,
-                  thinkingLevel: "HIGH",
-                  timeoutMs: 70000
+                  thinkingLevel: "MEDIUM",
+                  timeoutMs: 70000,
+                  forceStream: true
                 });
-                const repair = JSON.parse(extractCleanJsonStr(vRaw));
+                const repair = safeParseJsonObject(vRaw);
                 audit.isMatch = Boolean(repair?.isMatch);
                 audit.confidence = Math.max(0, Math.min(100, Math.round(Number(repair?.confidence) || 0)));
                 audit.issues = Array.isArray(repair?.issues) ? repair.issues.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 5) : [];
@@ -8862,14 +8968,15 @@
           }));
         }
 
-        // Save in-memory overlay image & calibrated bounds so user can visually verify in Calculator "Overlay" tab!
-        if (isImagePlan && calib) {
+        // ALWAYS save in-memory overlay image & calibrated bounds whenever an image plan is loaded!
+        if (isImagePlan && mediaB64) {
           state.activePlanOverlayDataUrl = `data:${mediaMime};base64,${mediaB64}`;
-          state.activePlanOverlayMeta = { ...calib, shiftMinX, shiftMinY };
+          state.activePlanOverlayMeta = calib ? { ...calib, shiftMinX, shiftMinY } : { uMin: 60, vMin: 60, uMax: 940, vMax: 940, overallWidthM: 12, overallDepthM: 10, shiftMinX, shiftMinY };
         } else {
           state.activePlanOverlayDataUrl = "";
           state.activePlanOverlayMeta = null;
         }
+        audit.modelUsed = state.lastAiModelUsed || audit.modelUsed || "";
 
         nextProject.planAuditJson = JSON.stringify(audit);
         setAiExtractProgress(true, "Done! Opening 3D Calculator & Overlay Check...", 100);

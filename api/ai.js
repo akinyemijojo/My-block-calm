@@ -105,7 +105,7 @@ module.exports = async function handler(req, res) {
       let lastStatus = 502;
       let lastDetail = "";
 
-      const perModelTimeoutMs = stream ? 35000 : 30000;
+      const perModelTimeoutMs = stream ? 50000 : 42000;
       for (const model of models) {
         const modelBody = buildPayloadWithThinking(payload.body, model);
         const url = `https://firebasevertexai.googleapis.com/v1beta/projects/${FIREBASE_PROJECT_ID}/models/${model}:${action}`;
@@ -127,6 +127,9 @@ module.exports = async function handler(req, res) {
 
           if (upstream.status === 400 && modelBody.generationConfig?.responseSchema) {
             delete modelBody.generationConfig.responseSchema;
+            if (!modelBody.generationConfig.responseMimeType) {
+              modelBody.generationConfig.responseMimeType = "application/json";
+            }
             upstream = await fetch(url, {
               method: "POST",
               headers: {
@@ -141,6 +144,7 @@ module.exports = async function handler(req, res) {
           }
 
           if (upstream.ok) {
+            res.setHeader("X-BM-Model", model);
             if (stream) {
               clearTimeout(tid);
               res.status(200);
@@ -180,7 +184,7 @@ module.exports = async function handler(req, res) {
       const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
       let lastStatus = 502;
       let lastDetail = "";
-      const perModelTimeoutMs = stream ? 35000 : 30000;
+      const perModelTimeoutMs = stream ? 50000 : 42000;
       for (const model of models) {
         const sep = action.includes("?") ? "&" : "?";
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${action}${sep}key=${encodeURIComponent(geminiApiKey)}`;
@@ -196,6 +200,9 @@ module.exports = async function handler(req, res) {
           });
           if (upstream.status === 400 && cleanBody.generationConfig?.responseSchema) {
             delete cleanBody.generationConfig.responseSchema;
+            if (!cleanBody.generationConfig.responseMimeType) {
+              cleanBody.generationConfig.responseMimeType = "application/json";
+            }
             upstream = await fetch(url, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -204,6 +211,7 @@ module.exports = async function handler(req, res) {
             });
           }
           if (upstream.ok) {
+            res.setHeader("X-BM-Model", model);
             if (stream) {
               clearTimeout(tid);
               res.status(200);

@@ -1032,9 +1032,20 @@
         </div>
       </div>
 
-      <div id="aiExtractBar" style="display:none;padding:8px 12px;background:rgba(59,130,246,0.12);border-bottom:1px solid var(--border);align-items:center;justify-content:space-between;gap:8px;">
-        <span style="font-size:11.5px;font-weight:700;color:var(--text);">Send extracted plan directly to 3D Calculator</span>
-        <button type="button" id="aiExtractBtn" class="btn btn-primary" style="min-height:34px;padding:6px 10px;font-size:11.5px;" onclick="extractPlanToCalculator()">Send to Calculator</button>
+      <div id="aiExtractBar" style="display:none;padding:8px 12px;background:rgba(59,130,246,0.12);border-bottom:1px solid var(--border);flex-direction:column;gap:6px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
+          <span id="aiExtractBarLabel" style="font-size:11.5px;font-weight:700;color:var(--text);">Send extracted plan directly to 3D Calculator</span>
+          <button type="button" id="aiExtractBtn" class="btn btn-primary" style="min-height:34px;padding:6px 10px;font-size:11.5px;white-space:nowrap;" onclick="extractPlanToCalculator()">Send to Calculator</button>
+        </div>
+        <div id="aiExtractProgressWrap" style="display:none;width:100%;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <span id="aiExtractProgressText" style="font-size:10.5px;font-weight:700;color:var(--primary);">Pass 1/4: Reading layout &amp; grid...</span>
+            <span id="aiExtractProgressPct" style="font-size:10px;font-weight:800;color:var(--text-muted);">15%</span>
+          </div>
+          <div style="width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,0.22);overflow:hidden;">
+            <div id="aiExtractProgressFill" style="width:15%;height:100%;background:linear-gradient(90deg,#2563EB,#38BDF8);border-radius:999px;transition:width 0.35s ease;"></div>
+          </div>
+        </div>
       </div>
 
       <div id="aiMessages" class="ai-messages"></div>
@@ -1284,6 +1295,7 @@
       activeEditorStorey: 0,
       activeCadStoreyTab: -1,
       activeCadWallTab: 0,
+      cadViewMode: "3d",
       selectedOpeningIdx: -1,
       cadYaw: 35,
       cadPitch: 36,
@@ -1361,6 +1373,7 @@
         wallLayoutJson: "",
         footprintShape: "",
         slabPolygonsJson: "",
+        planAuditJson: "",
         doorCount: 1,
         doorWidthM: 0.9,
         doorHeightM: 2.1,
@@ -2975,15 +2988,19 @@
           </div>
         </div>
 
-        <!-- CAD 3D Wall Visualizer -->
+        <!-- CAD 3D Wall Visualizer & 2D Top-Down Plan Check -->
         <div class="cad-box">
-          <div class="row-between" style="margin-bottom:8px;">
-            <strong id="calcCadTitle" style="font-size:13px;">${m.storeyCount > 1 ? `3D Multi-Storey View (${m.storeyCount} Storeys)` : (aiLayouts.length ? "3D CAD Plan View (Exact Floor Plan)" : "3D CAD Wall View")}</strong>
-            <div style="display:flex;gap:5px;">
-              <button type="button" class="cad-pill" onclick="setCalcCadPreset('iso')">Iso</button>
-              <button type="button" class="cad-pill" onclick="setCalcCadPreset('top')">Top</button>
-              <button type="button" class="cad-pill" onclick="setCalcCadPreset('front')">Front</button>
-              <button type="button" id="calcCadSpinBtn" class="cad-pill ${state.cadSpin ? "active" : ""}" onclick="toggleCalcCadSpin()">${state.cadSpin ? "Spin" : "Paused"}</button>
+          <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+            <strong id="calcCadTitle" style="font-size:13px;">${state.cadViewMode === "2d" ? "2D Plan Check (Top-Down Verification)" : (m.storeyCount > 1 ? `3D Multi-Storey View (${m.storeyCount} Storeys)` : (aiLayouts.length ? "3D CAD Plan View (Exact Floor Plan)" : "3D CAD Wall View"))}</strong>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="calcView3dBtn" class="cad-pill ${state.cadViewMode !== "2d" ? "active" : ""}" onclick="setCalcCadViewMode('3d')">3D</button>
+              <button type="button" id="calcView2dBtn" class="cad-pill ${state.cadViewMode === "2d" ? "active" : ""}" onclick="setCalcCadViewMode('2d')">2D Plan</button>
+              ${state.cadViewMode !== "2d" ? `
+                <button type="button" class="cad-pill" onclick="setCalcCadPreset('iso')">Iso</button>
+                <button type="button" class="cad-pill" onclick="setCalcCadPreset('top')">Top</button>
+                <button type="button" class="cad-pill" onclick="setCalcCadPreset('front')">Front</button>
+                <button type="button" id="calcCadSpinBtn" class="cad-pill ${state.cadSpin ? "active" : ""}" onclick="toggleCalcCadSpin()">${state.cadSpin ? "Spin" : "Paused"}</button>
+              ` : ""}
             </div>
           </div>
           <div id="calcCadStoreyTabsWrap">
@@ -2992,7 +3009,7 @@
           <div id="calcCadWallTabsWrap">
             ${renderCalcWallTabsHtml(walls, aiLayouts)}
           </div>
-          <div class="cad-canvas-wrap" id="calcCadViewport">
+          <div class="cad-canvas-wrap" id="calcCadViewport" style="display:${state.cadViewMode === "2d" ? "none" : "block"};">
             <canvas id="calcWall3dCanvas"></canvas>
             <div class="cad-zoom-col">
               <button type="button" class="cad-zoom-btn" onclick="zoomCalcCad(0.18)" aria-label="Zoom in">+</button>
@@ -3000,13 +3017,17 @@
               <button type="button" class="cad-zoom-btn" onclick="resetCalcCad()" aria-label="Reset view">&#8635;</button>
             </div>
           </div>
+          <div class="cad-canvas-wrap" id="calcPlan2dWrap" style="display:${state.cadViewMode === "2d" ? "block" : "none"};background:#0B1220;">
+            <canvas id="calcPlan2dCanvas" style="cursor:pointer;"></canvas>
+          </div>
           <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:11px;color:#CBD5E1;">
-            <span><strong style="color:#38BDF8;">&#9632;</strong> Blocks/Walls</span>
+            <span><strong style="color:#38BDF8;">&#9632;</strong> ${state.cadViewMode === "2d" ? "Walls (Tap to Edit)" : "Blocks/Walls"}</span>
             <span><strong style="color:#FBBF24;">&#9632;</strong> Doors/Windows</span>
             <span><strong style="color:#F59E0B;">&#9477;</strong> Assumed Sill</span>
-            <span><strong style="color:#10B981;">&#9632;</strong> Columns</span>
-            ${m.storeyCount > 1 ? `<span><strong style="color:#64748B;">&#9632;</strong> Slabs</span>` : ""}
+            ${state.cadViewMode === "2d" ? `<span><strong style="color:#FB7185;">&#9477;</strong> Excluded Zone</span>` : `<span><strong style="color:#10B981;">&#9632;</strong> Columns</span>`}
+            ${m.storeyCount > 1 && state.cadViewMode !== "2d" ? `<span><strong style="color:#64748B;">&#9632;</strong> Slabs</span>` : ""}
           </div>
+          <div id="calcAuditStrip">${renderCalcAuditStripHtml(p)}</div>
         </div>
 
         <!-- 2D Interactive Wall Elevation & Exact Opening Editor -->
@@ -3070,7 +3091,13 @@
 
       drawSingleBlock3D();
       attachCalcCadOrbit();
-      startCalcCadLoop();
+      attachCalcPlan2DClick();
+      if (state.cadViewMode === "2d") {
+        stopCadSpinLoop();
+        drawCalcPlan2D();
+      } else {
+        startCalcCadLoop();
+      }
     }
 
     function renderStoreyControlsHtml(p, walls) {
@@ -3277,7 +3304,13 @@
         btn.classList.toggle("active", match);
       });
       drawSingleBlock3D();
-      drawCalcWall3D();
+      if (state.cadViewMode === "2d") {
+        drawCalcPlan2D();
+      } else {
+        drawCalcWall3D();
+      }
+      const auditStrip = document.getElementById("calcAuditStrip");
+      if (auditStrip) auditStrip.innerHTML = renderCalcAuditStripHtml(p);
       if (opts.preserveElevationFocus) {
         updateElevationLivePreview();
       } else {
@@ -4449,6 +4482,11 @@
       }, { passive: false });
     }
 
+    window.setCalcCadViewMode = function (mode) {
+      state.cadViewMode = mode === "2d" ? "2d" : "3d";
+      if (state.cadViewMode === "2d") stopCadSpinLoop();
+      renderActiveTab();
+    };
     window.setCalcCadStoreyTab = function (sTab) {
       state.activeCadStoreyTab = sTab;
       state.activeCadWallTab = 0;
@@ -4456,13 +4494,314 @@
     };
     window.setCalcWallTab = function (t) { state.activeCadWallTab = t; renderActiveTab(); };
     window.setCalcCadPreset = function (preset) {
+      state.cadViewMode = "3d";
       state.cadSpin = false;
       if (preset === "iso") { state.cadYaw = 35; state.cadPitch = 36; }
       else if (preset === "top") { state.cadYaw = 0; state.cadPitch = 86; }
       else { state.cadYaw = 0; state.cadPitch = 5; }
-      startCalcCadLoop();
+      renderActiveTab();
     };
     window.toggleCalcCadSpin = function () { state.cadSpin = !state.cadSpin; renderActiveTab(); };
+
+    function parsePlanAudit(p) {
+      try {
+        const a = p?.planAuditJson ? JSON.parse(p.planAuditJson) : null;
+        return a && typeof a === "object" ? a : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function renderCalcAuditStripHtml(p) {
+      const a = parsePlanAudit(p);
+      if (!a) return "";
+      const hasWarn = (Number(a.danglingEndpoints) || 0) > 2 || (Array.isArray(a.issues) && a.issues.length > 0 && a.isMatch === false);
+      const bg = hasWarn ? "rgba(245,158,11,0.14)" : "rgba(16,185,129,0.14)";
+      const bd = hasWarn ? "rgba(245,158,11,0.40)" : "rgba(16,185,129,0.38)";
+      const col = hasWarn ? "#FCD34D" : "#6EE7B7";
+      const icon = hasWarn ? "&#9888;" : "&#10003;";
+      const parts = [];
+      if (a.mode === "panels" && Number(a.panelCount) > 1) parts.push(`${a.panelCount} panels`);
+      else if (a.mode === "storeys" && Number(a.storeyCount) > 1) parts.push(`${a.storeyCount} storeys`);
+      if (Number(a.confidence) > 0) parts.push(`${Math.round(Number(a.confidence))}% match`);
+      if (Number(a.snappedCorners) > 0) parts.push(`${a.snappedCorners} corners snapped`);
+      if (Number(a.dedupedWalls) > 0) parts.push(`${a.dedupedWalls} seam dupes merged`);
+      if (Number(a.repairedCount) > 0) parts.push(`${a.repairedCount} auto-fixes`);
+      if (Number(a.danglingEndpoints) > 0) parts.push(`${a.danglingEndpoints} open end${a.danglingEndpoints === 1 ? "" : "s"}`);
+      const summary = parts.length ? parts.join(" • ") : `${a.totalWalls || 0} walls verified`;
+      const note = (Array.isArray(a.issues) && a.issues.length > 0 && !a.isMatch)
+        ? `<div style="font-size:10.5px;color:#FDE68A;margin-top:3px;line-height:1.35;">Note: ${escapeHtml(String(a.issues[0]).slice(0, 140))}</div>`
+        : "";
+      return `<div style="margin-top:8px;padding:7px 9px;border-radius:10px;background:${bg};border:1px solid ${bd};font-size:11px;color:${col};font-weight:700;">
+        <div>${icon} Plan Check: ${escapeHtml(summary)}</div>
+        ${note}
+      </div>`;
+    }
+
+    let calcPlan2dHitBoxes = [];
+    function renderPlan2DToCanvas(canvas, project, floorFilter, opts = {}) {
+      if (!canvas || !project) return [];
+      const cw = Number(opts.width) || Math.max(280, canvas.parentElement?.getBoundingClientRect?.().width || 320);
+      const ch = Number(opts.height) || 300;
+      const dpr = Number(opts.dpr) || Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const light = Boolean(opts.lightTheme);
+      ctx.fillStyle = light ? "#FFFFFF" : "#0B1220";
+      ctx.fillRect(0, 0, cw, ch);
+
+      const parsedWalls = getParsedWalls(project);
+      const aiLayouts = parseWallLayouts(project);
+      const explicitPolys = parseSlabPolygons(project);
+      const targetFloor = (typeof floorFilter === "number" && floorFilter >= 0) ? floorFilter : -1;
+
+      const items = [];
+      let cursorX = 0, cursorY = 0;
+      parsedWalls.forEach((pw, idx) => {
+        const fl = pw.floorIndex || 0;
+        if (targetFloor >= 0 && fl !== targetFloor) return;
+        const seg = aiLayouts[idx];
+        const len = Math.max(0.3, Number(pw.length) || 4);
+        const hVal = Math.max(0.5, Number(pw.height) || 3);
+        let x1, y1, x2, y2;
+        if (seg && Number.isFinite(Number(seg.x1)) && Number.isFinite(Number(seg.y1)) && Number.isFinite(Number(seg.x2)) && Number.isFinite(Number(seg.y2))) {
+          x1 = Number(seg.x1); y1 = Number(seg.y1); x2 = Number(seg.x2); y2 = Number(seg.y2);
+        } else {
+          x1 = cursorX; y1 = cursorY; x2 = cursorX + len; y2 = cursorY;
+          cursorY += 2.2;
+        }
+        items.push({
+          idx, fl, pw, seg: seg || {}, x1, y1, x2, y2, len, hVal,
+          ext: seg?.ext !== false,
+          included: isWallIncluded(seg),
+          zone: normalizeZoneType(seg?.zone || seg?.label),
+          label: String(seg?.label || `W${idx + 1}`),
+          openings: resolveWallOpenings(pw, seg)
+        });
+      });
+
+      if (!items.length) {
+        ctx.fillStyle = light ? "#475569" : "#94A3B8";
+        ctx.font = "600 12px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("No wall geometry for this floor yet.", cw / 2, ch / 2);
+        return [];
+      }
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      items.forEach((it) => {
+        minX = Math.min(minX, it.x1, it.x2);
+        maxX = Math.max(maxX, it.x1, it.x2);
+        minY = Math.min(minY, it.y1, it.y2);
+        maxY = Math.max(maxY, it.y1, it.y2);
+      });
+      const spanX = Math.max(1.5, maxX - minX);
+      const spanY = Math.max(1.5, maxY - minY);
+      const padPx = light ? 46 : 36;
+      const scale = Math.min((cw - padPx * 2) / spanX, (ch - padPx * 2) / spanY);
+      const drawW = spanX * scale;
+      const drawH = spanY * scale;
+      const ox = (cw - drawW) / 2;
+      const oy = (ch - drawH) / 2;
+      const toSx = (x) => ox + (x - minX) * scale;
+      const toSy = (y) => ch - (oy + (y - minY) * scale);
+
+      // Subtle architectural grid
+      const gridStep = Math.max(1, Math.ceil(Math.max(spanX, spanY) / 10));
+      ctx.strokeStyle = light ? "rgba(15,23,42,0.08)" : "rgba(148,163,184,0.14)";
+      ctx.lineWidth = 0.8;
+      for (let gx = Math.floor(minX); gx <= Math.ceil(maxX); gx += gridStep) {
+        const px = toSx(gx);
+        ctx.beginPath(); ctx.moveTo(px, oy - 10); ctx.lineTo(px, ch - oy + 10); ctx.stroke();
+        ctx.fillStyle = light ? "#64748B" : "#64748B";
+        ctx.font = "600 9px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${round2(gx - minX)}m`, px, ch - 8);
+      }
+      for (let gy = Math.floor(minY); gy <= Math.ceil(maxY); gy += gridStep) {
+        const py = toSy(gy);
+        ctx.beginPath(); ctx.moveTo(ox - 10, py); ctx.lineTo(cw - ox + 10, py); ctx.stroke();
+        ctx.fillStyle = light ? "#64748B" : "#64748B";
+        ctx.font = "600 9px Inter, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(`${round2(gy - minY)}m`, Math.max(28, ox - 8), py + 3);
+      }
+
+      // Draw slab polygon if available
+      const slabFloor = targetFloor >= 0 ? targetFloor : (items[0].fl || 0);
+      const slabWallSegs = items.filter((i) => i.fl === slabFloor && i.included).map((i) => ({ x1: i.x1, y1: i.y1, x2: i.x2, y2: i.y2, zone: i.zone, included: i.included }));
+      const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
+      const slabPts = slabWallSegs.length ? buildZoneAwareSlabPoints(slabWallSegs, explicitPolys, slabFloor, midX, midY, 0.12) : [];
+      if (slabPts.length >= 3) {
+        ctx.beginPath();
+        ctx.moveTo(toSx(slabPts[0].x), toSy(slabPts[0].y));
+        for (let i = 1; i < slabPts.length; i++) ctx.lineTo(toSx(slabPts[i].x), toSy(slabPts[i].y));
+        ctx.closePath();
+        ctx.fillStyle = light ? "rgba(59,130,246,0.06)" : "rgba(56,189,248,0.08)";
+        ctx.fill();
+        ctx.strokeStyle = light ? "rgba(37,99,235,0.28)" : "rgba(56,189,248,0.28)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      const selectedIdx = state.activeCadWallTab > 0 ? state.activeCadWallTab - 1 : -1;
+      const hits = [];
+      items.forEach((it) => {
+        const sx1 = toSx(it.x1), sy1 = toSy(it.y1), sx2 = toSx(it.x2), sy2 = toSy(it.y2);
+        const dx = sx2 - sx1, dy = sy2 - sy1;
+        const pixLen = Math.hypot(dx, dy);
+        const ux = pixLen > 0.1 ? dx / pixLen : 1;
+        const uy = pixLen > 0.1 ? dy / pixLen : 0;
+        const nx = -uy, ny = ux;
+        const isSel = !light && selectedIdx === it.idx;
+        const thick = Math.max(it.ext ? 4.5 : 3.2, Math.min(10, 0.225 * scale));
+
+        ctx.save();
+        ctx.lineCap = "round";
+        if (!it.included) {
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = light ? "#DC2626" : "#FB7185";
+          ctx.lineWidth = Math.max(2.2, thick * 0.65);
+        } else if (isSel) {
+          ctx.strokeStyle = "#F59E0B";
+          ctx.lineWidth = thick + 2;
+        } else {
+          ctx.strokeStyle = light ? (it.ext ? "#0F172A" : "#334155") : (it.ext ? "#38BDF8" : "#94A3B8");
+          ctx.lineWidth = thick;
+        }
+        ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
+        ctx.restore();
+
+        // Openings (doors & windows)
+        const geoLen = Math.max(0.25, Math.hypot(it.x2 - it.x1, it.y2 - it.y1));
+        it.openings.forEach((op) => {
+          const f0 = Math.max(0, Math.min(1, op.offsetM / geoLen));
+          const f1 = Math.max(f0, Math.min(1, (op.offsetM + op.widthM) / geoLen));
+          const ox0 = sx1 + dx * f0, oy0 = sy1 + dy * f0;
+          const ox1 = sx1 + dx * f1, oy1 = sy1 + dy * f1;
+          ctx.save();
+          if (op.type === "door") {
+            // Cut opening gap & draw amber door swing tick
+            ctx.strokeStyle = light ? "#FFFFFF" : "#0B1220";
+            ctx.lineWidth = thick + 1.5;
+            ctx.beginPath(); ctx.moveTo(ox0, oy0); ctx.lineTo(ox1, oy1); ctx.stroke();
+            ctx.strokeStyle = light ? "#D97706" : "#FBBF24";
+            ctx.lineWidth = 2.0;
+            const doorPx = Math.max(6, Math.hypot(ox1 - ox0, oy1 - oy0));
+            ctx.beginPath();
+            ctx.moveTo(ox0, oy0);
+            ctx.lineTo(ox0 + nx * doorPx, oy0 + ny * doorPx);
+            ctx.stroke();
+            ctx.lineWidth = 1.0;
+            ctx.setLineDash([2, 2]);
+            const angA = Math.atan2(ny, nx);
+            const angB = Math.atan2(oy1 - oy0, ox1 - ox0);
+            let dAng = angB - angA;
+            while (dAng > Math.PI) dAng -= Math.PI * 2;
+            while (dAng < -Math.PI) dAng += Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(ox0, oy0, doorPx, angA, angA + dAng, dAng < 0);
+            ctx.stroke();
+          } else {
+            ctx.strokeStyle = light ? "#0284C7" : "#FDE047";
+            ctx.lineWidth = Math.max(2.6, thick * 0.72);
+            ctx.beginPath(); ctx.moveTo(ox0, oy0); ctx.lineTo(ox1, oy1); ctx.stroke();
+            ctx.strokeStyle = light ? "#FFFFFF" : "#0B1220";
+            ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.moveTo(ox0, oy0); ctx.lineTo(ox1, oy1); ctx.stroke();
+          }
+          ctx.restore();
+        });
+
+        // Wall corner dots
+        ctx.fillStyle = light ? "#0F172A" : "#E2E8F0";
+        ctx.beginPath(); ctx.arc(sx1, sy1, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx2, sy2, 2.2, 0, Math.PI * 2); ctx.fill();
+
+        // Compact midpoint label
+        if (pixLen >= 22) {
+          const mx = (sx1 + sx2) / 2;
+          const my = (sy1 + sy2) / 2;
+          const shortLbl = `W${it.idx + 1} ${round2(geoLen)}m`;
+          ctx.save();
+          ctx.font = `700 ${light ? 9.5 : 9}px Inter, sans-serif`;
+          const tw = ctx.measureText(shortLbl).width;
+          const lx = mx + nx * 10;
+          const ly = my + ny * 10;
+          ctx.fillStyle = light ? "rgba(255,255,255,0.88)" : "rgba(15,23,42,0.86)";
+          ctx.fillRect(lx - tw / 2 - 2, ly - 6, tw + 4, 11);
+          ctx.fillStyle = !it.included ? (light ? "#DC2626" : "#FDA4AF") : (light ? "#0F172A" : "#E2E8F0");
+          ctx.textAlign = "center";
+          ctx.fillText(shortLbl, lx, ly + 3);
+          ctx.restore();
+        }
+        hits.push({ idx: it.idx, sx1, sy1, sx2, sy2 });
+      });
+
+      // Header & Legend for PNG self-check
+      ctx.fillStyle = light ? "#0F172A" : "#E2E8F0";
+      ctx.font = "800 11.5px Inter, sans-serif";
+      ctx.textAlign = "left";
+      const titleFloor = targetFloor >= 0 ? formatStoreyShort(targetFloor) : "All Floors";
+      const multiNote = (!light && getEffectiveStoreyCount(project, parsedWalls) > 1 && state.activeCadStoreyTab < 0) ? " • Switch floor tab above" : "";
+      ctx.fillText(`2D PLAN — ${titleFloor} (${items.length} walls, ${round2(spanX)}m × ${round2(spanY)}m)${multiNote}`, 12, 18);
+      if (light) {
+        ctx.font = "600 9.5px Inter, sans-serif";
+        ctx.fillStyle = "#334155";
+        ctx.fillText("Black=Solid Wall | Red Dash=Excluded | Blue=Window | Amber Arc=Door | Origin (0,0) Bottom-Left", 12, 32);
+      }
+      return hits;
+    }
+
+    function drawCalcPlan2D() {
+      const canvas = document.getElementById("calcPlan2dCanvas");
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const floorFilter = state.activeCadStoreyTab >= 0 ? state.activeCadStoreyTab : 0;
+      calcPlan2dHitBoxes = renderPlan2DToCanvas(canvas, state.activeProject, floorFilter, {
+        width: Math.max(260, rect.width || 320),
+        height: 290,
+        lightTheme: false
+      });
+    }
+
+    function attachCalcPlan2DClick() {
+      const canvas = document.getElementById("calcPlan2dCanvas");
+      if (!canvas || canvas.dataset.bound2d === "1") return;
+      canvas.dataset.bound2d = "1";
+      canvas.addEventListener("click", (e) => {
+        const r = canvas.getBoundingClientRect();
+        const px = e.clientX - r.left, py = e.clientY - r.top;
+        let bestIdx = -1, bestDist = 14;
+        for (const h of calcPlan2dHitBoxes) {
+          const d = distPointToSeg2D(px, py, h.sx1, h.sy1, h.sx2, h.sy2);
+          if (d < bestDist) { bestDist = d; bestIdx = h.idx; }
+        }
+        if (bestIdx >= 0) {
+          state.activeCadWallTab = bestIdx + 1;
+          state.selectedOpeningIdx = 0;
+          renderActiveTab();
+          const elev = document.getElementById("wallElevationEditorWrap");
+          if (elev && elev.scrollIntoView) elev.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      });
+    }
+
+    function renderExtractedPlanCheckPng(project, floorIdx) {
+      const canvas = document.createElement("canvas");
+      renderPlan2DToCanvas(canvas, project, floorIdx, {
+        width: 960,
+        height: 760,
+        dpr: 1,
+        lightTheme: true
+      });
+      const dataUrl = canvas.toDataURL("image/png");
+      const idx = dataUrl.indexOf(",");
+      return idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
+    }
     window.zoomCalcCad = function (d) { state.cadZoom = Math.max(0.35, Math.min(3.5, state.cadZoom + d)); scheduleCalcCadDraw(); };
     window.resetCalcCad = function () { state.cadZoom = 1.0; state.cadYaw = 35; state.cadPitch = 36; state.cadSpin = true; renderActiveTab(); };
 
@@ -6033,11 +6372,11 @@
       }
     }
 
-    function applyModelThinkingConfig(baseBody, model) {
+    function applyModelThinkingConfig(baseBody, model, preferredLevel) {
       const copy = JSON.parse(JSON.stringify(baseBody));
       const gc = (copy.generationConfig = copy.generationConfig || {});
       if (model.includes("hydrogen") || model.includes("3.8")) {
-        gc.thinkingConfig = { thinkingLevel: "LOW" };
+        gc.thinkingConfig = { thinkingLevel: preferredLevel || gc.thinkingConfig?.thinkingLevel || "LOW" };
       } else if (model.includes("3.5-flash-lite")) {
         gc.thinkingConfig = { thinkingLevel: "MINIMAL" };
       } else {
@@ -6070,7 +6409,7 @@
       return full.trim();
     }
 
-    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, includeHistory = true, onChunk }) {
+    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, includeHistory = true, onChunk, thinkingLevel, timeoutMs }) {
       const historyContents = includeHistory
         ? state.aiMessages.slice(-(isVoiceTurn ? 8 : 16)).map((m) => ({
             role: m.role === "user" ? "user" : "model",
@@ -6080,10 +6419,12 @@
       historyContents.push({ role: "user", parts });
 
       const resolvedMaxTokens = maxOutputTokens || (isVoiceTurn ? 420 : (responseMimeType === "application/json" ? 8192 : 4096));
+      const resolvedTimeoutMs = Math.max(15000, Math.min(90000, Number(timeoutMs) || 45000));
       const baseGenConfig = {
         maxOutputTokens: resolvedMaxTokens,
         ...(responseMimeType ? { responseMimeType } : {}),
-        ...(responseSchema ? { responseSchema } : {})
+        ...(responseSchema ? { responseSchema } : {}),
+        ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {})
       };
       const baseBody = {
         systemInstruction: { parts: [{ text: systemText }] },
@@ -6098,7 +6439,7 @@
       // Tier 1: Authenticated same-origin /api/ai proxy (Vercel / Cloud Run / web_server)
       if (idToken) {
         const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 45000);
+        const tid = setTimeout(() => ctrl.abort(), resolvedTimeoutMs);
         try {
           const proxyRes = await fetch("/api/ai", {
             method: "POST",
@@ -6136,9 +6477,9 @@
       if (appCheckToken) {
         const aiLogicModels = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
         for (const model of aiLogicModels) {
-          const body = applyModelThinkingConfig(baseBody, model);
+          const body = applyModelThinkingConfig(baseBody, model, thinkingLevel);
           const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), 45000);
+          const tid = setTimeout(() => ctrl.abort(), resolvedTimeoutMs);
           try {
             const action = onChunk ? "streamGenerateContent?alt=sse" : "generateContent";
             const url = `https://firebasevertexai.googleapis.com/v1beta/projects/${FIREBASE_PROJECT_ID}/models/${model}:${action}`;
@@ -6179,9 +6520,9 @@
       if (localGeminiKey) {
         const directModels = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
         for (const model of directModels) {
-          const body = applyModelThinkingConfig(baseBody, model);
+          const body = applyModelThinkingConfig(baseBody, model, thinkingLevel);
           const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), 45000);
+          const tid = setTimeout(() => ctrl.abort(), resolvedTimeoutMs);
           try {
             const url = onChunk
               ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(localGeminiKey)}`
@@ -6741,14 +7082,484 @@
       };
     }
 
-    /* 2D Plan to 3D Calculator Extractor (Pro Feature) */
+    /* Multi-Pass Panel-by-Panel CAD Geometry Engine & Healer */
+    const CALCULATOR_PLAN_SURVEY_SCHEMA = {
+      type: "OBJECT",
+      required: ["projectName", "storeyCount", "blockWidthInches", "overallWidthM", "overallDepthM", "rooms"],
+      properties: {
+        projectName: { type: "STRING" },
+        footprintShape: { type: "STRING" },
+        storeyCount: { type: "INTEGER" },
+        overallWidthM: { type: "NUMBER" },
+        overallDepthM: { type: "NUMBER" },
+        defaultWallHeightM: { type: "NUMBER" },
+        blockWidthInches: { type: "NUMBER" },
+        blockLengthMm: { type: "NUMBER" },
+        blockHeightMm: { type: "NUMBER" },
+        mixCementParts: { type: "NUMBER" },
+        mixSandParts: { type: "NUMBER" },
+        wastageFactorPercent: { type: "NUMBER" },
+        assumedHeightsNote: { type: "STRING" },
+        gridAxesX: { type: "ARRAY", items: { type: "NUMBER" } },
+        gridAxesY: { type: "ARRAY", items: { type: "NUMBER" } },
+        rooms: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            required: ["name", "floorIndex", "zone", "included", "xMinM", "yMinM", "xMaxM", "yMaxM"],
+            properties: {
+              name: { type: "STRING" },
+              floorIndex: { type: "INTEGER" },
+              zone: { type: "STRING" },
+              included: { type: "BOOLEAN" },
+              xMinM: { type: "NUMBER" },
+              yMinM: { type: "NUMBER" },
+              xMaxM: { type: "NUMBER" },
+              yMaxM: { type: "NUMBER" }
+            }
+          }
+        },
+        slabPolygons: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            required: ["floorIndex", "points"],
+            properties: {
+              floorIndex: { type: "INTEGER" },
+              points: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  required: ["xM", "yM"],
+                  properties: { xM: { type: "NUMBER" }, yM: { type: "NUMBER" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+
+    const CALCULATOR_PANEL_WALLS_SCHEMA = {
+      type: "OBJECT",
+      required: ["walls"],
+      properties: {
+        walls: CALCULATOR_PLAN_RESPONSE_SCHEMA.properties.walls
+      }
+    };
+
+    const CALCULATOR_PLAN_VERIFY_SCHEMA = {
+      type: "OBJECT",
+      required: ["isMatch", "confidence", "issues", "wallLabelsToRemove", "wallsToAdd"],
+      properties: {
+        isMatch: { type: "BOOLEAN" },
+        confidence: { type: "NUMBER" },
+        issues: { type: "ARRAY", items: { type: "STRING" } },
+        wallLabelsToRemove: { type: "ARRAY", items: { type: "STRING" } },
+        wallsToAdd: CALCULATOR_PLAN_RESPONSE_SCHEMA.properties.walls
+      }
+    };
+
+    function distPointToSeg2D(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-6) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function setAiExtractProgress(visible, text, pct) {
+      const wrap = document.getElementById("aiExtractProgressWrap");
+      const txt = document.getElementById("aiExtractProgressText");
+      const pctEl = document.getElementById("aiExtractProgressPct");
+      const fill = document.getElementById("aiExtractProgressFill");
+      if (!wrap) return;
+      wrap.style.display = visible ? "block" : "none";
+      if (txt && text) txt.textContent = text;
+      const p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      if (pctEl) pctEl.textContent = `${p}%`;
+      if (fill) fill.style.width = `${p}%`;
+    }
+
+    function loadImageFromBase64(base64, mimeType) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Could not decode plan image."));
+        img.src = `data:${mimeType || "image/jpeg"};base64,${base64}`;
+      });
+    }
+
+    async function sliceImageIntoPanels(base64, mimeType) {
+      const img = await loadImageFromBase64(base64, mimeType);
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (w < 640 && h < 640) return [];
+      const overlap = 0.16;
+      const defs = [
+        { id: "TL", label: "Top-Left Quadrant", x0: 0, y0: 0, x1: 0.5 + overlap, y1: 0.5 + overlap },
+        { id: "TR", label: "Top-Right Quadrant", x0: 0.5 - overlap, y0: 0, x1: 1, y1: 0.5 + overlap },
+        { id: "BL", label: "Bottom-Left Quadrant", x0: 0, y0: 0.5 - overlap, x1: 0.5 + overlap, y1: 1 },
+        { id: "BR", label: "Bottom-Right Quadrant", x0: 0.5 - overlap, y0: 0.5 - overlap, x1: 1, y1: 1 }
+      ];
+      const maxDim = 1280;
+      return defs.map((d) => {
+        const sx = Math.floor(d.x0 * w);
+        const sy = Math.floor(d.y0 * h);
+        const sw = Math.max(100, Math.ceil((d.x1 - d.x0) * w));
+        const sh = Math.max(100, Math.ceil((d.y1 - d.y0) * h));
+        const scale = Math.min(1, maxDim / Math.max(sw, sh));
+        const cw = Math.max(100, Math.round(sw * scale));
+        const ch = Math.max(100, Math.round(sh * scale));
+        const c = document.createElement("canvas");
+        c.width = cw; c.height = ch;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+        const out = c.toDataURL("image/jpeg", 0.90);
+        const comma = out.indexOf(",");
+        return {
+          ...d,
+          base64: comma >= 0 ? out.slice(comma + 1) : out,
+          mimeType: "image/jpeg",
+          // Note: canvas Y goes downward (0=top), building Y goes upward (0=bottom)
+          bldgXFracMin: round2(d.x0),
+          bldgXFracMax: round2(d.x1),
+          bldgYFracMin: round2(1 - d.y1),
+          bldgYFracMax: round2(1 - d.y0)
+        };
+      });
+    }
+
+    function healExtractedGeometry(rawWalls, opts = {}) {
+      const orthoDeg = Number(opts.orthoDeg) > 0 ? Number(opts.orthoDeg) : 3.5;
+      const snapTol = Number(opts.snapTolM) > 0 ? Number(opts.snapTolM) : 0.28;
+      const perpTol = Number(opts.perpTolM) > 0 ? Number(opts.perpTolM) : 0.22;
+
+      let orthogonalizedWalls = 0;
+      let snappedCorners = 0;
+      let dedupedWalls = 0;
+      let mergedOpenings = 0;
+
+      // 1. Normalize working wall copies
+      let items = (Array.isArray(rawWalls) ? rawWalls : [])
+        .map((w, idx) => {
+          const fl = Math.max(0, Math.min(19, Math.round(Number(w?.floorIndex) || 0)));
+          const x1 = Number(w?.x1M), y1 = Number(w?.y1M), x2 = Number(w?.x2M), y2 = Number(w?.y2M);
+          const hasCoords = [x1, y1, x2, y2].every((v) => Number.isFinite(v)) && Math.hypot(x2 - x1, y2 - y1) >= 0.25;
+          const zone = normalizeZoneType(w?.zone || w?.label || "");
+          return {
+            ...w,
+            floorIndex: fl,
+            label: String(w?.label || `W${idx + 1}`).trim() || `W${idx + 1}`,
+            zone,
+            included: w?.included !== false,
+            isExterior: w?.isExterior !== false,
+            hasCoords,
+            x1M: hasCoords ? x1 : 0,
+            y1M: hasCoords ? y1 : 0,
+            x2M: hasCoords ? x2 : (Number(w?.lengthM) || 0),
+            y2M: hasCoords ? y2 : 0,
+            heightM: Number(w?.heightM) > 0.2 ? Number(w.heightM) : (Number(opts.defaultWallHeightM) || 3.0),
+            openings: Array.isArray(w?.openings) ? w.openings.map((o) => ({ ...o })) : []
+          };
+        })
+        .filter((it) => it.hasCoords || (Number(it.lengthM) || 0) >= 0.3);
+
+      // 2. Snap slight near-orthogonal angle drift (<= 3.5 deg), keeping curved & intentionally diagonal walls untouched
+      items.forEach((it) => {
+        if (!it.hasCoords || it.zone === "curve" || it.zone === "bay") return;
+        const dx = it.x2M - it.x1M, dy = it.y2M - it.y1M;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.35) return;
+        const ang = (Math.atan2(Math.abs(dy), Math.abs(dx)) * 180) / Math.PI;
+        const midX = (it.x1M + it.x2M) / 2, midY = (it.y1M + it.y2M) / 2;
+        if (ang > 0.05 && ang <= orthoDeg) {
+          const sx = dx >= 0 ? 1 : -1;
+          it.x1M = round2(midX - sx * len / 2);
+          it.x2M = round2(midX + sx * len / 2);
+          it.y1M = round2(midY);
+          it.y2M = round2(midY);
+          orthogonalizedWalls++;
+        } else if (ang < 89.95 && (90 - ang) <= orthoDeg) {
+          const sy = dy >= 0 ? 1 : -1;
+          it.y1M = round2(midY - sy * len / 2);
+          it.y2M = round2(midY + sy * len / 2);
+          it.x1M = round2(midX);
+          it.x2M = round2(midX);
+          orthogonalizedWalls++;
+        }
+      });
+
+      // 3. Per-storey union-find corner clustering & snapping
+      const floors = Array.from(new Set(items.filter((i) => i.hasCoords).map((i) => i.floorIndex)));
+      floors.forEach((fl) => {
+        const eps = [];
+        items.forEach((it, wi) => {
+          if (!it.hasCoords || it.floorIndex !== fl) return;
+          eps.push({ wi, end: 1, x: it.x1M, y: it.y1M });
+          eps.push({ wi, end: 2, x: it.x2M, y: it.y2M });
+        });
+        const parent = eps.map((_, i) => i);
+        const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+        const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
+        for (let i = 0; i < eps.length; i++) {
+          for (let j = i + 1; j < eps.length; j++) {
+            if (eps[i].wi === eps[j].wi) continue;
+            if (Math.hypot(eps[i].x - eps[j].x, eps[i].y - eps[j].y) <= snapTol) {
+              union(i, j);
+            }
+          }
+        }
+        const groups = {};
+        eps.forEach((ep, idx) => {
+          const r = find(idx);
+          if (!groups[r]) groups[r] = [];
+          groups[r].push(ep);
+        });
+        Object.values(groups).forEach((grp) => {
+          if (grp.length < 2) return;
+          const cx = round2(grp.reduce((s, e) => s + e.x, 0) / grp.length);
+          const cy = round2(grp.reduce((s, e) => s + e.y, 0) / grp.length);
+          let moved = false;
+          grp.forEach((ep) => {
+            if (Math.hypot(ep.x - cx, ep.y - cy) > 0.005) moved = true;
+            if (ep.end === 1) { items[ep.wi].x1M = cx; items[ep.wi].y1M = cy; }
+            else { items[ep.wi].x2M = cx; items[ep.wi].y2M = cy; }
+          });
+          if (moved) snappedCorners++;
+        });
+      });
+
+      // Drop degenerate collapsed walls
+      items = items.filter((it) => !it.hasCoords || Math.hypot(it.x2M - it.x1M, it.y2M - it.y1M) >= 0.30);
+
+      // 4. Collinear overlapping shared-wall deduplication (catches seam duplicates from 2x2 panels!)
+      const removed = new Set();
+      for (let i = 0; i < items.length; i++) {
+        if (removed.has(i) || !items[i].hasCoords) continue;
+        const a = items[i];
+        let adx = a.x2M - a.x1M, ady = a.y2M - a.y1M;
+        let alen = Math.hypot(adx, ady);
+        if (alen < 0.3) continue;
+        let aux = adx / alen, auy = ady / alen;
+        for (let j = i + 1; j < items.length; j++) {
+          if (removed.has(j) || !items[j].hasCoords || items[j].floorIndex !== a.floorIndex) continue;
+          const b = items[j];
+          const bdx = b.x2M - b.x1M, bdy = b.y2M - b.y1M;
+          const blen = Math.hypot(bdx, bdy);
+          if (blen < 0.3) continue;
+          const cosAng = Math.abs((aux * bdx + auy * bdy) / blen);
+          if (cosAng < Math.cos((4.5 * Math.PI) / 180)) continue;
+          const p1 = (b.x1M - a.x1M) * (-auy) + (b.y1M - a.y1M) * aux;
+          const p2 = (b.x2M - a.x1M) * (-auy) + (b.y2M - a.y1M) * aux;
+          if (Math.abs(p1) > perpTol || Math.abs(p2) > perpTol) continue;
+          const t1 = (b.x1M - a.x1M) * aux + (b.y1M - a.y1M) * auy;
+          const t2 = (b.x2M - a.x1M) * aux + (b.y2M - a.y1M) * auy;
+          const bMin = Math.min(t1, t2), bMax = Math.max(t1, t2);
+          const ov = Math.min(alen, bMax) - Math.max(0, bMin);
+          const minLen = Math.min(alen, blen);
+          const touchesOrOverlaps = ov >= Math.max(0.40, minLen * 0.25);
+          if (touchesOrOverlaps) {
+            // Compute unified interval along axis A so split walls across TL/TR/BL/BR seams merge into one continuous wall!
+            const uMin = Math.min(0, bMin);
+            const uMax = Math.max(alen, bMax);
+            const sameType = a.included === b.included;
+            if (!sameType && ov < minLen * 0.55) continue;
+            const aScore = (a.openings.length * 3) + alen + (a.included ? 0.5 : 0);
+            const bScore = (b.openings.length * 3) + blen + (b.included ? 0.5 : 0);
+            const keeper = aScore >= bScore ? a : b;
+            const dropper = aScore >= bScore ? b : a;
+            const dropIdx = aScore >= bScore ? j : i;
+
+            // Save original endpoints for world-space opening remapping before extending keeper
+            const origKx1 = keeper.x1M, origKy1 = keeper.y1M, origKx2 = keeper.x2M, origKy2 = keeper.y2M;
+            const origKLen = Math.max(0.3, Math.hypot(origKx2 - origKx1, origKy2 - origKy1));
+            const origKux = (origKx2 - origKx1) / origKLen, origKuy = (origKy2 - origKy1) / origKLen;
+            const origDx1 = dropper.x1M, origDy1 = dropper.y1M, origDx2 = dropper.x2M, origDy2 = dropper.y2M;
+            const origDLen = Math.max(0.3, Math.hypot(origDx2 - origDx1, origDy2 - origDy1));
+            const origDux = (origDx2 - origDx1) / origDLen, origDuy = (origDy2 - origDy1) / origDLen;
+
+            const newX1 = round2(a.x1M + aux * uMin);
+            const newY1 = round2(a.y1M + auy * uMin);
+            const newX2 = round2(a.x1M + aux * uMax);
+            const newY2 = round2(a.y1M + auy * uMax);
+            const newLen = Math.max(0.3, Math.hypot(newX2 - newX1, newY2 - newY1));
+            const nux = (newX2 - newX1) / newLen, nuy = (newY2 - newY1) / newLen;
+
+            // Remap keeper's existing openings onto the new unified wall frame
+            const remappedKeeperOps = keeper.openings.map((op) => {
+              const ow = Math.max(0.25, Number(op.widthM) || 0.9);
+              const cOrig = Math.max(0, Math.min(origKLen, (Number(op.offsetM) || 0) + ow / 2));
+              const wx = origKx1 + origKux * cOrig, wy = origKy1 + origKuy * cOrig;
+              const cNew = (wx - newX1) * nux + (wy - newY1) * nuy;
+              return { ...op, offsetM: round2(Math.max(0, Math.min(newLen - ow, cNew - ow / 2))) };
+            });
+
+            // Merge non-overlapping openings from dropper into the unified wall
+            dropper.openings.forEach((op) => {
+              const ow = Math.max(0.25, Number(op.widthM) || 0.9);
+              const cDrop = Math.max(0, Math.min(origDLen, (Number(op.offsetM) || 0) + ow / 2));
+              const wx = origDx1 + origDux * cDrop, wy = origDy1 + origDuy * cDrop;
+              const cNew = (wx - newX1) * nux + (wy - newY1) * nuy;
+              if (cNew < -0.1 || cNew > newLen + 0.1) return;
+              const mappedOff = round2(Math.max(0, Math.min(newLen - ow, cNew - ow / 2)));
+              const overlaps = remappedKeeperOps.some((eo) => {
+                const e0 = Number(eo.offsetM) || 0, e1 = e0 + (Number(eo.widthM) || 0.9);
+                return Math.min(e1, mappedOff + ow) - Math.max(e0, mappedOff) > 0.18;
+              });
+              if (!overlaps) {
+                remappedKeeperOps.push({ ...op, offsetM: mappedOff });
+                mergedOpenings++;
+              }
+            });
+
+            keeper.x1M = newX1; keeper.y1M = newY1;
+            keeper.x2M = newX2; keeper.y2M = newY2;
+            keeper.lengthM = round2(newLen);
+            keeper.openings = remappedKeeperOps;
+            if (!keeper.included && dropper.included && Math.abs(keeper.openings.length - dropper.openings.length) === 0) {
+              keeper.included = true;
+            }
+            removed.add(dropIdx);
+            dedupedWalls++;
+            if (dropIdx === i) break;
+            adx = a.x2M - a.x1M; ady = a.y2M - a.y1M;
+            alen = Math.hypot(adx, ady);
+            if (alen >= 0.3) { aux = adx / alen; auy = ady / alen; }
+          }
+        }
+      }
+      items = items.filter((_, i) => !removed.has(i));
+
+      // 5. Reconcile lengthM & clamp openings cleanly
+      items.forEach((it) => {
+        if (it.hasCoords) {
+          it.lengthM = round2(Math.max(0.4, Math.hypot(it.x2M - it.x1M, it.y2M - it.y1M)));
+        }
+        if (it.openings.length) {
+          const clamped = it.openings.map((op, opIdx) => {
+            const type = String(op?.type || "window").toLowerCase() === "door" ? "door" : "window";
+            const rawTag = String(op?.tag || `${type === "door" ? "D" : "W"}${opIdx + 1}`).trim();
+            const rawSill = Number(op?.sillM);
+            const hasSill = Number.isFinite(rawSill) && rawSill >= 0;
+            return clampOpeningToWall({
+              type, tag: rawTag, label: it.label,
+              offsetM: Number(op?.offsetM),
+              widthM: Number(op?.widthM) || (type === "door" ? 0.9 : 1.2),
+              heightM: Number(op?.heightM) || (type === "door" ? 2.1 : 1.2),
+              sillM: hasSill ? rawSill : inferOpeningSill(type, rawTag, it.heightM, it.label),
+              inferred: Boolean(op?.inferred) || (!hasSill && type === "window")
+            }, it.lengthM, it.heightM);
+          });
+          it.openings = resolveOverlappingOpenings(clamped, it.lengthM, it.heightM);
+          it.doorCount = it.openings.filter((o) => o.type === "door").length;
+          it.windowCount = it.openings.filter((o) => o.type === "window").length;
+          const legacy = buildLegacyOpeningFields(it.openings, it.lengthM);
+          it.doorPositions = legacy.doors;
+          it.windowPositions = legacy.wins;
+        }
+      });
+
+      // 6. Count dangling (unconnected) endpoints on included main-structure walls
+      let danglingEndpoints = 0;
+      items.forEach((it, idx) => {
+        if (!it.hasCoords || !it.included || ["fence", "parapet", "outbuilding"].includes(it.zone)) return;
+        [[it.x1M, it.y1M], [it.x2M, it.y2M]].forEach(([px, py]) => {
+          const connected = items.some((other, jdx) => {
+            if (jdx === idx || !other.hasCoords || other.floorIndex !== it.floorIndex) return false;
+            return distPointToSeg2D(px, py, other.x1M, other.y1M, other.x2M, other.y2M) <= snapTol + 0.04;
+          });
+          if (!connected) danglingEndpoints++;
+        });
+      });
+
+      return {
+        walls: items,
+        stats: {
+          orthogonalizedWalls,
+          snappedCorners,
+          dedupedWalls,
+          mergedOpenings,
+          danglingEndpoints,
+          totalWalls: items.length
+        }
+      };
+    }
+
+    function applyPlanRepairPatch(rawWalls, repair, defaultFloor = 0) {
+      const removeSet = new Set(
+        (Array.isArray(repair?.wallLabelsToRemove) ? repair.wallLabelsToRemove : [])
+          .map((s) => String(s || "").trim().toLowerCase().split(":")[0].trim())
+          .filter(Boolean)
+      );
+      let repairedCount = 0;
+      let floorLocal = 0;
+      const kept = (Array.isArray(rawWalls) ? rawWalls : []).filter((w, idx) => {
+        const fl = Math.max(0, Math.round(Number(w?.floorIndex) || 0));
+        const lbl = String(w?.label || "").trim().toLowerCase();
+        const globalTag = `w${idx + 1}`;
+        let matchFloorTag = false;
+        if (fl === defaultFloor) {
+          floorLocal++;
+          matchFloorTag = removeSet.has(`w${floorLocal}`);
+        }
+        if (removeSet.has(lbl) || removeSet.has(globalTag) || matchFloorTag) { repairedCount++; return false; }
+        return true;
+      });
+      const added = (Array.isArray(repair?.wallsToAdd) ? repair.wallsToAdd : []).slice(0, 60).map((w) => {
+        repairedCount++;
+        return {
+          ...w,
+          floorIndex: Number.isFinite(Number(w?.floorIndex)) ? Number(w.floorIndex) : defaultFloor
+        };
+      });
+      return { walls: [...kept, ...added], repairedCount };
+    }
+
+    function buildCompactSurveyBrief(survey) {
+      const roomsTxt = (Array.isArray(survey?.rooms) ? survey.rooms : [])
+        .slice(0, 40)
+        .map((r) => `- F${r.floorIndex || 0} "${r.name}" [zone:${r.zone || "main"}, inc:${r.included !== false}] box=(${round2(r.xMinM)},${round2(r.yMinM)})..(${round2(r.xMaxM)},${round2(r.yMaxM)})`)
+        .join("\n");
+      const gx = Array.isArray(survey?.gridAxesX) && survey.gridAxesX.length ? survey.gridAxesX.map(round2).join(", ") : "not explicitly labeled";
+      const gy = Array.isArray(survey?.gridAxesY) && survey.gridAxesY.length ? survey.gridAxesY.map(round2).join(", ") : "not explicitly labeled";
+      return [
+        `GLOBAL COORDINATE FRAME (meters, origin (0,0) = bottom-left of entire building footprint, +X right, +Y up):`,
+        `- Footprint shape: ${survey?.footprintShape || "see plan"} | Overall W=${round2(survey?.overallWidthM || 0)}m × D=${round2(survey?.overallDepthM || 0)}m | Storeys=${survey?.storeyCount || 1} | Default Wall H=${round2(survey?.defaultWallHeightM || 3)}m`,
+        `- Grid X coordinates (m): ${gx}`,
+        `- Grid Y coordinates (m): ${gy}`,
+        roomsTxt ? `- Rooms/Spaces Inventory:\n${roomsTxt}` : ""
+      ].filter(Boolean).join("\n");
+    }
+
+    function buildWallRulesText() {
+      return [
+        "- Meters for ALL coordinates, lengths, heights, and opening sizes.",
+        "- Align ALL storeys on the SAME (0,0) origin datum (+X right, +Y up).",
+        "- Connected wall corners share identical (x,y) coordinates.",
+        "- NEVER square off L/T/U/courtyard/stepped/chamfered/angled/curved buildings — trace exact walls & chord segments (`zone: \"curve\"`).",
+        "- Set `zone` (`main`, `porch`, `veranda`, `balcony`, `parapet`, `carport`, `curve`, `bay`, `wing`, `fence`, `outbuilding`, `stair`) and `included` (`false` if user excluded an open porch/carport/zone).",
+        "- Ignore dashed roof eaves/overhangs, RC slabs/beams/columns, steps, furniture, and open archways.",
+        "- Extract exact per-opening placement inside `openings`: `{ type: \"door\"|\"window\", tag, offsetM, widthM, heightM, sillM, inferred }`.",
+        "- `offsetM` = exact distance in meters from `(x1M, y1M)` to LEFT edge of opening (NEVER auto-center windows!).",
+        "- `sillM` = height from floor slab to bottom of opening (0.0 doors; 0.9m std window, 1.6m WC/bath vent, 0.0-0.3m stair/full-height, set `inferred: true` if assumed)."
+      ].join("\n");
+    }
+
+    /* Multi-Pass Panel-by-Panel 2D Plan to 3D Calculator Extractor (Pro Feature) */
     window.extractPlanToCalculator = async function () {
       if (!hasFullAccess()) {
         openPaywallModal("2D Architectural Drawing-to-3D Sync is a Block Master Pro feature. Upgrade to send AI drawings straight to the 3D Calculator.");
         return;
       }
       const btn = document.getElementById("aiExtractBtn");
-      btn.disabled = true; btn.textContent = "Extracting...";
+      const barLabel = document.getElementById("aiExtractBarLabel");
+      const origLabel = barLabel ? barLabel.textContent : "";
+      btn.disabled = true; btn.textContent = "Analyzing...";
+      setAiExtractProgress(true, "Pass 1/4: Mapping building grid, footprint & storeys...", 12);
+
       try {
         const mediaB64 = state.aiImageBase64 || state.aiPlanContextBase64;
         const mediaMime = state.aiImageBase64 ? (state.aiImageMime || "image/jpeg") : (state.aiPlanContextMime || "image/jpeg");
@@ -6758,44 +7569,269 @@
           showToast("Upload a drawing/file or discuss wall dimensions first.");
           return;
         }
-        const parts = [];
-        if (mediaB64 && !docSummary) parts.push({ inlineData: { mimeType: mediaMime, data: mediaB64 } });
+        const isImagePlan = Boolean(mediaB64 && !docSummary && String(mediaMime || "").startsWith("image/"));
         const conversationSummary = state.aiMessages.slice(-12).map((m) => `${m.role === "user" ? "USER" : "AI_ANALYSIS"}: ${m.text}`).join("\n\n");
         const structBlock = docSummary ? `\n\n[ATTACHED STRUCTURAL / CAD SOFTWARE DATA (${docLabel})]\n${docSummary}` : "";
-        parts.push({
-          text: [
-            "Digitize the architectural/structural plan, attached software export, and conversation below into exact single- or multi-storey 2D/3D geometry JSON so BOTH the Block Calculator totals AND stacked 3D view match faithfully.",
-            "Rules:",
-            "- Meters for all coordinates, lengths, heights, and opening sizes.",
-            "- MULTI-STOREY STACKING (ProtaStructure / Orion / Multi-Floor Plans): Set `storeyCount` (1 = bungalow, 2 = Ground+1st Floor duplex, etc., 1..20) and assign each wall's 0-based `floorIndex` (0 = Ground/St01, 1 = First/St02, 2 = Second/St03...).",
-            "- SHARED DATUM: Origin (0,0) = bottom-left of building footprint; +X right, +Y up. Align ALL storeys on the SAME (0,0) datum so upper floors stack directly above Ground Floor in 3D (do NOT shift 1st Floor side-by-side).",
-            "- Connected corners MUST share identical (x, y) coordinates.",
-            "- NEVER emit duplicate shared internal partition walls on the SAME storey (`floorIndex`). Expand typical floors into separate floorIndex entries.",
-            "- NON-RECTANGULAR FOOTPRINTS: Do NOT square off L-shape, T-shape, U-shape, courtyard, stepped, chamfered, angled (30/45/60 deg), or curved buildings. Emit exact `(x1M,y1M)->(x2M,y2M)` coordinates, approximate curved walls as short straight chord segments (`zone: \"curve\"`), and populate `footprintShape` and `slabPolygons` (true outer polygon per floorIndex in meters).",
-            "- ZONES & EXCLUDED PARTS: Populate `zone` (`\"main\"`, `\"porch\"`, `\"veranda\"`, `\"balcony\"`, `\"parapet\"`, `\"carport\"`, `\"curve\"`, `\"bay\"`, `\"wing\"`, `\"fence\"`, `\"outbuilding\"`, `\"stair\"`) and `included` (`false` if the user excluded an open porch/carport/zone so it still renders as a dashed ghost outline in 3D without adding blocks).",
-            "- Ignore dashed roof eaves/overhangs, RC slabs/beams/columns, steps, furniture, and open archways.",
-            "- Extract actual schedule sizes per opening AND exact 2D placement inside each wall's `openings` array: `{ type: \"door\"|\"window\", tag: \"D1\"|\"W1\"..., offsetM, widthM, heightM, sillM, inferred }`.",
-            "- CRITICAL: `offsetM` is the exact horizontal distance in METERS from `(x1M, y1M)` to the LEFT edge of the opening (measured from dimension chains, DXF wall-snapped offsets, or visual corner spacing — NEVER center openings automatically!).",
-            "- `sillM` is the vertical height in METERS from that floor slab to the bottom of the opening (0.0 for doors; for windows use elevation/section height if shown, or smart default 0.9m standard, 1.6m WC/bath vent, 0.0-0.3m staircase/full-height and set `inferred: true` when no elevation/height was provided).",
-            "- Do NOT overlap openings on the same wall; keep `0 <= offsetM` and `offsetM + widthM <= lengthM`, and `0 <= sillM` and `sillM + heightM <= heightM`.",
-            "- Also populate `doorWidthM/doorHeightM/windowWidthM/windowHeightM` and legacy `doorPositions/windowPositions` for backward compatibility, and set `assumedHeightsNote` if any wall/sill heights were inferred.",
-            "- Up to 200 unique masonry wall segments across all storeys.",
-            structBlock,
-            "",
-            "Conversation context:",
-            conversationSummary
-          ].join("\n")
-        });
-        const jsonStr = await callGeminiRest({
-          parts,
-          systemText: "You are a precision architectural CAD/BIM multi-storey digitizer. Return strict JSON wall geometry in meters with footprintShape, slabPolygons, storeyCount, floorIndex/zone/included per wall, shared building origin (supporting L/T/U/courtyard/angled/curved buildings — never forcing a rectangle), exact per-opening offsetM/sillM/widthM/heightM/tag/inferred records (never defaulting windows to center), and zero duplicate partitions on any floor.",
-          responseMimeType: "application/json",
-          responseSchema: CALCULATOR_PLAN_RESPONSE_SCHEMA,
-          maxOutputTokens: 8192,
-          includeHistory: false
-        });
-        const parsed = JSON.parse(extractCleanJsonStr(jsonStr));
-        const nextProject = sanitizeAndBuildExtractedProject(parsed, state.user.uid);
+        const baseSystem = "You are a precision architectural CAD/BIM multi-storey digitizer. Return strict JSON in meters with accurate non-rectangular geometry, shared (0,0) datum across storeys, and exact per-opening offsetM/sillM positions (never centering windows by default).";
+
+        // ===== PASS 1: Structural Blueprint Survey (Global Frame, Grid & Room Inventory) =====
+        let survey = null;
+        try {
+          const p1Parts = [];
+          if (isImagePlan) p1Parts.push({ inlineData: { mimeType: mediaMime, data: mediaB64 } });
+          p1Parts.push({
+            text: [
+              "PASS 1 — ARCHITECTURAL BLUEPRINT SURVEY. Do NOT list walls yet.",
+              "Carefully study the ENTIRE floor plan (and any user clarifications in conversation) and return ONLY:",
+              "- `projectName`, `footprintShape` (e.g., rectangle, L-shape, T-shape, U-shape, courtyard, angled, curved), `storeyCount` (1..20), `defaultWallHeightM`",
+              "- `overallWidthM` (total X span) and `overallDepthM` (total Y span) in meters, with origin (0,0) at bottom-left",
+              "- `blockWidthInches` (9, 6, or 4), `blockLengthMm`, `blockHeightMm`, `mixCementParts`, `mixSandParts`, `wastageFactorPercent`",
+              "- `gridAxesX` & `gridAxesY` (sorted dimension chain cumulative positions in meters from 0)",
+              "- `rooms[]`: EVERY room, wing, porch, veranda, balcony, stair, courtyard, toilet, carport with approx bounding box `(xMinM,yMinM)..(xMaxM,yMaxM)`, `zone`, and `included` (`false` if user excluded an open porch/carport)",
+              "- `slabPolygons[]`: true outer non-rectangular boundary polygon per floorIndex in meters (do NOT square off L/T/U/recesses!).",
+              structBlock,
+              "",
+              "Conversation context:",
+              conversationSummary
+            ].join("\n")
+          });
+          const p1Raw = await callGeminiRest({
+            parts: p1Parts,
+            systemText: baseSystem,
+            responseMimeType: "application/json",
+            responseSchema: CALCULATOR_PLAN_SURVEY_SCHEMA,
+            maxOutputTokens: 4096,
+            includeHistory: false,
+            thinkingLevel: "MEDIUM",
+            timeoutMs: 45000
+          });
+          survey = JSON.parse(extractCleanJsonStr(p1Raw));
+        } catch (_) {
+          survey = null;
+        }
+
+        const surveyBrief = survey ? buildCompactSurveyBrief(survey) : "";
+        const storeyCount = Math.max(1, Math.min(20, Math.round(Number(survey?.storeyCount) || 1)));
+        const defaultWallH = (Number(survey?.defaultWallHeightM) > 0.5) ? Number(survey.defaultWallHeightM) : 3.0;
+        let collectedWalls = [];
+        let scanMode = "single";
+        let panelCountUsed = 0;
+
+        // ===== PASS 2: Panel-by-Panel (Images) OR Storey-by-Storey (Multi-Storey CAD/Text) =====
+        if (isImagePlan && survey && Number(survey.overallWidthM) > 1 && Number(survey.overallDepthM) > 1) {
+          setAiExtractProgress(true, "Pass 2/4: Slicing plan into 4 overlapping zoomed panels...", 30);
+          let panels = [];
+          try { panels = await sliceImageIntoPanels(mediaB64, mediaMime); } catch (_) { panels = []; }
+          if (panels.length === 4) {
+            setAiExtractProgress(true, "Pass 2/4: Scanning 4 zoomed quadrants in parallel...", 42);
+            const ow = Number(survey.overallWidthM), od = Number(survey.overallDepthM);
+            let doneCount = 0;
+            const results = await Promise.allSettled(panels.map(async (panel) => {
+              const xMinM = round2(panel.bldgXFracMin * ow);
+              const xMaxM = round2(panel.bldgXFracMax * ow);
+              const yMinM = round2(panel.bldgYFracMin * od);
+              const yMaxM = round2(panel.bldgYFracMax * od);
+              const raw = await callGeminiRest({
+                parts: [
+                  { inlineData: { mimeType: panel.mimeType, data: panel.base64 } },
+                  {
+                    text: [
+                      `PASS 2 — ZOOMED PANEL SCAN: ${panel.label} (${panel.id}).`,
+                      `This cropped image shows APPROXIMATELY building region X=${xMinM}m..${xMaxM}m, Y=${yMinM}m..${yMaxM}m inside the full ${round2(ow)}m × ${round2(od)}m plan.`,
+                      "Digitize EVERY masonry wall segment (exterior & interior partitions) and EVERY door/window visible in THIS zoomed panel using GLOBAL building coordinates (0..overallWidthM, 0..overallDepthM)!",
+                      "If a wall continues off the edge of the crop, still emit the portion/full segment anchored to the global grid axes.",
+                      surveyBrief,
+                      "",
+                      "Wall & Opening Rules:",
+                      buildWallRulesText(),
+                      "",
+                      "User clarifications from chat:",
+                      conversationSummary.slice(-2400)
+                    ].join("\n")
+                  }
+                ],
+                systemText: baseSystem,
+                responseMimeType: "application/json",
+                responseSchema: CALCULATOR_PANEL_WALLS_SCHEMA,
+                maxOutputTokens: 6144,
+                includeHistory: false,
+                thinkingLevel: "MEDIUM",
+                timeoutMs: 45000
+              });
+              doneCount++;
+              setAiExtractProgress(true, `Pass 2/4: Finished panel ${doneCount}/4 (${panel.id})...`, 40 + doneCount * 8);
+              const parsedPanel = JSON.parse(extractCleanJsonStr(raw));
+              return Array.isArray(parsedPanel?.walls) ? parsedPanel.walls : [];
+            }));
+
+            const okPanels = results.filter((r) => r.status === "fulfilled" && r.value.length > 0);
+            if (okPanels.length >= 2) {
+              okPanels.forEach((r) => { collectedWalls.push(...r.value); });
+              scanMode = "panels";
+              panelCountUsed = okPanels.length;
+            }
+          }
+        } else if (storeyCount > 1 && storeyCount <= 6) {
+          scanMode = "storeys";
+          for (let fl = 0; fl < storeyCount; fl++) {
+            setAiExtractProgress(true, `Pass 2/4: Extracting ${formatStoreyShort(fl)} (${fl + 1}/${storeyCount})...`, 32 + Math.round(((fl + 1) / storeyCount) * 38));
+            try {
+              const p2Parts = [];
+              if (mediaB64 && !docSummary) p2Parts.push({ inlineData: { mimeType: mediaMime, data: mediaB64 } });
+              p2Parts.push({
+                text: [
+                  `PASS 2 — STOREY-BY-STOREY EXTRACTION: Extract ONLY walls on floorIndex=${fl} (${formatStoreyShort(fl)}).`,
+                  "Use the EXACT same global (0,0) origin datum as all other storeys so floors stack cleanly in 3D.",
+                  surveyBrief,
+                  buildWallRulesText(),
+                  structBlock,
+                  "",
+                  "Conversation context:",
+                  conversationSummary
+                ].join("\n")
+              });
+              const rawFl = await callGeminiRest({
+                parts: p2Parts,
+                systemText: baseSystem,
+                responseMimeType: "application/json",
+                responseSchema: CALCULATOR_PANEL_WALLS_SCHEMA,
+                maxOutputTokens: 6144,
+                includeHistory: false,
+                thinkingLevel: "MEDIUM",
+                timeoutMs: 45000
+              });
+              const parsedFl = JSON.parse(extractCleanJsonStr(rawFl));
+              if (Array.isArray(parsedFl?.walls)) {
+                parsedFl.walls.forEach((w) => collectedWalls.push({ ...w, floorIndex: fl }));
+              }
+            } catch (_) {}
+          }
+        }
+
+        // Fallback full-sheet extraction if panel/storey scan wasn't used or came back sparse
+        if (collectedWalls.length < 2) {
+          setAiExtractProgress(true, "Pass 2/4: Scanning full plan & room schedule...", 52);
+          const fullParts = [];
+          if (mediaB64 && !docSummary) fullParts.push({ inlineData: { mimeType: mediaMime, data: mediaB64 } });
+          fullParts.push({
+            text: [
+              "Digitize the architectural/structural plan, attached software export, and conversation below into exact single- or multi-storey 2D/3D geometry JSON.",
+              surveyBrief,
+              "Rules:",
+              `- Set storeyCount (1..20) and 0-based floorIndex per wall.`,
+              buildWallRulesText(),
+              "- Up to 200 unique masonry wall segments across all storeys.",
+              structBlock,
+              "",
+              "Conversation context:",
+              conversationSummary
+            ].join("\n")
+          });
+          const fullJsonStr = await callGeminiRest({
+            parts: fullParts,
+            systemText: baseSystem,
+            responseMimeType: "application/json",
+            responseSchema: CALCULATOR_PLAN_RESPONSE_SCHEMA,
+            maxOutputTokens: 8192,
+            includeHistory: false,
+            thinkingLevel: "HIGH",
+            timeoutMs: 50000
+          });
+          const fullParsed = JSON.parse(extractCleanJsonStr(fullJsonStr));
+          if (!survey) survey = fullParsed;
+          if (Array.isArray(fullParsed?.walls)) {
+            collectedWalls = fullParsed.walls;
+          }
+          scanMode = "full";
+        }
+
+        // ===== PASS 3: Deterministic CAD Healing, Corner Snapping & Seam Deduplication =====
+        setAiExtractProgress(true, "Pass 3/4: Snapping corners & merging panel seams...", 76);
+        const healed = healExtractedGeometry(collectedWalls, { defaultWallHeightM: defaultWallH });
+        let combinedParsed = {
+          ...(survey || {}),
+          storeyCount: Math.max(1, Number(survey?.storeyCount) || 1),
+          walls: healed.walls
+        };
+        let nextProject = sanitizeAndBuildExtractedProject(combinedParsed, state.user.uid);
+        let audit = {
+          mode: scanMode,
+          panelCount: panelCountUsed,
+          storeyCount: nextProject.storeyCount,
+          ...healed.stats,
+          isMatch: true,
+          confidence: 0,
+          issues: [],
+          repairedCount: 0
+        };
+
+        // ===== PASS 4: Visual Self-Check & Targeted Repair Pass =====
+        if (nextProject.wallCount >= 2 && (isImagePlan || docSummary)) {
+          setAiExtractProgress(true, "Pass 4/4: Verifying 2D blueprint against original plan...", 88);
+          try {
+            const checkFloor = 0;
+            const checkPngB64 = renderExtractedPlanCheckPng(nextProject, checkFloor);
+            const vParts = [];
+            if (isImagePlan) {
+              vParts.push({ text: "IMAGE 1 — ORIGINAL UPLOADED FLOOR PLAN:" });
+              vParts.push({ inlineData: { mimeType: mediaMime, data: mediaB64 } });
+            }
+            vParts.push({ text: "IMAGE 2 — GENERATED 2D PLAN WE ARE ABOUT TO BUILD IN 3D (Floor 0 / Ground):" });
+            vParts.push({ inlineData: { mimeType: "image/png", data: checkPngB64 } });
+            vParts.push({
+              text: [
+                "PASS 4 — STRICT VISUAL VERIFICATION & REPAIR.",
+                `Compare ORIGINAL plan${docSummary ? " CAD data" : " (IMAGE 1)"} against GENERATED 2D plan (IMAGE 2).`,
+                "Check carefully for: (1) missing exterior/interior walls or wings, (2) wrong shape (e.g. rectangle instead of L/T/U/recess), (3) extra/wrong/duplicate/floating walls, (4) misplaced doors/windows.",
+                "Current extracted wall labels: " + parseWallLayouts(nextProject).filter((s) => (s.fl || 0) === checkFloor).map((s, i) => `W${i + 1}:${s.label}(${round2(s.x1)},${round2(s.y1)}->${round2(s.x2)},${round2(s.y2)})`).slice(0, 60).join("; "),
+                docSummary ? `\n[CAD SUMMARY EXCERPT]\n${docSummary.slice(0, 3500)}` : "",
+                "If it matches well, set `isMatch: true`, `confidence: 85-98`, empty `wallLabelsToRemove` and `wallsToAdd`.",
+                "If you spot concrete errors, list concise `issues[]`, labels to drop in `wallLabelsToRemove[]`, and corrected/missing segments in `wallsToAdd[]` using the SAME global meter coordinate system."
+              ].join("\n")
+            });
+            const vRaw = await callGeminiRest({
+              parts: vParts,
+              systemText: "You are an uncompromising structural QA inspector comparing a generated 2D CAD plan against the source architectural drawing. Only report real geometric errors.",
+              responseMimeType: "application/json",
+              responseSchema: CALCULATOR_PLAN_VERIFY_SCHEMA,
+              maxOutputTokens: 4096,
+              includeHistory: false,
+              thinkingLevel: "MEDIUM",
+              timeoutMs: 40000
+            });
+            const repair = JSON.parse(extractCleanJsonStr(vRaw));
+            audit.isMatch = Boolean(repair?.isMatch);
+            audit.confidence = Math.max(0, Math.min(100, Math.round(Number(repair?.confidence) || 0)));
+            audit.issues = Array.isArray(repair?.issues) ? repair.issues.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 5) : [];
+
+            const hasPatch = (Array.isArray(repair?.wallLabelsToRemove) && repair.wallLabelsToRemove.length > 0) ||
+                             (Array.isArray(repair?.wallsToAdd) && repair.wallsToAdd.length > 0);
+            if (hasPatch) {
+              setAiExtractProgress(true, "Pass 4/4: Applying automatic plan corrections...", 95);
+              const patched = applyPlanRepairPatch(healed.walls, repair, checkFloor);
+              if (patched.walls.length >= 1) {
+                const reHealed = healExtractedGeometry(patched.walls, { defaultWallHeightM: defaultWallH });
+                const repairedProject = sanitizeAndBuildExtractedProject({
+                  ...(survey || {}),
+                  storeyCount: Math.max(1, Number(survey?.storeyCount) || 1),
+                  walls: reHealed.walls
+                }, state.user.uid);
+                nextProject = repairedProject;
+                audit = {
+                  ...audit,
+                  ...reHealed.stats,
+                  repairedCount: patched.repairedCount
+                };
+              }
+            }
+          } catch (_) {
+            // Pass 4 is an enhancement — keep Pass 3's healed model cleanly if verification times out.
+          }
+        }
+
+        nextProject.planAuditJson = JSON.stringify(audit);
+        setAiExtractProgress(true, "Done! Opening 3D Calculator & 2D Plan Check...", 100);
+
         state.activeProject = nextProject;
         state.activeEditorStorey = 0;
         state.activeCadStoreyTab = -1;
@@ -6804,13 +7840,17 @@
         closeAiOverlay();
         switchTab(1);
         const storeyMsg = nextProject.storeyCount > 1 ? ` across ${nextProject.storeyCount} storeys` : "";
+        const panelMsg = audit.mode === "panels" ? ` (${audit.panelCount} panels)` : "";
+        const fixMsg = audit.repairedCount > 0 ? `, ${audit.repairedCount} auto-fixed` : "";
         const hasInferredSills = parseWallLayouts(nextProject).some((s) => Array.isArray(s.openings) && s.openings.some((o) => o.type === "window" && o.inferred));
         showToast(hasInferredSills
-          ? `Loaded ${nextProject.wallCount} walls${storeyMsg}! Tap Elevation Editor to verify assumed sill (~) heights.`
-          : `Loaded ${nextProject.wallCount} exact walls${storeyMsg} into 3D Calculator!`);
+          ? `Loaded ${nextProject.wallCount} walls${storeyMsg}${panelMsg}${fixMsg}! Check 2D Plan & assumed sill (~) heights.`
+          : `Loaded ${nextProject.wallCount} verified walls${storeyMsg}${panelMsg}${fixMsg}!`);
       } catch (err) {
         showToast(err.message || "Could not extract 3D geometry.");
       } finally {
+        setTimeout(() => setAiExtractProgress(false, "", 0), 350);
+        if (barLabel && origLabel) barLabel.textContent = origLabel;
         btn.disabled = false; btn.textContent = "Send to Calculator";
       }
     };

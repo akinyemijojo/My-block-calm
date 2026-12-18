@@ -90,7 +90,7 @@ def _with_thinking_config(body, model):
     if 'hydrogen' in model or '3.8' in model:
         gc.setdefault('thinkingConfig', {'thinkingLevel': 'LOW'})
     elif '3.5-flash-lite' in model:
-        gc.setdefault('thinkingConfig', {'thinkingLevel': 'MINIMAL'})
+        gc['thinkingConfig'] = {'thinkingLevel': 'MINIMAL'}
     else:
         gc.pop('thinkingConfig', None)
     return cloned

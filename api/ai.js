@@ -52,7 +52,7 @@ function buildPayloadWithThinking(body, model) {
   if (model.includes("hydrogen") || model.includes("3.8")) {
     if (!gc.thinkingConfig) gc.thinkingConfig = { thinkingLevel: "LOW" };
   } else if (model.includes("3.5-flash-lite")) {
-    if (!gc.thinkingConfig) gc.thinkingConfig = { thinkingLevel: "MINIMAL" };
+    gc.thinkingConfig = { thinkingLevel: "MINIMAL" };
   } else {
     delete gc.thinkingConfig;
   }

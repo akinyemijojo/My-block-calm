@@ -259,10 +259,30 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         base_body = payload.get('body') or {}
 
         try:
+            def _write_upstream_response(resp_obj, is_stream):
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if is_stream else 'application/json; charset=utf-8')
+                self.send_header('Cache-Control', 'no-store')
+                if is_stream:
+                    self.send_header('X-Accel-Buffering', 'no')
+                    self.send_header('Connection', 'close')
+                    self.end_headers()
+                    while True:
+                        chunk = resp_obj.read(4096)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                else:
+                    raw = resp_obj.read()
+                    self.send_header('Content-Length', str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+
             if debug_tok:
                 ac_tok = _get_appcheck_token(debug_tok)
                 last_code, last_msg = 502, ''
-                for model in ('gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'):
+                for model in ('gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'):
                     m_body = _with_thinking_config(base_body, model)
                     url = f'https://firebasevertexai.googleapis.com/v1beta/projects/{FIREBASE_PROJECT_ID}/models/{model}:{action}'
                     headers = {
@@ -273,14 +293,8 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     }
                     try:
                         req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
-                        with urllib.request.urlopen(req, timeout=45) as resp:
-                            raw = resp.read()
-                            self.send_response(200)
-                            self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
-                            self.send_header('Cache-Control', 'no-store')
-                            self.send_header('Content-Length', str(len(raw)))
-                            self.end_headers()
-                            self.wfile.write(raw)
+                        with urllib.request.urlopen(req, timeout=90) as resp:
+                            _write_upstream_response(resp, stream)
                             return
                     except urllib.error.HTTPError as e:
                         last_code = e.code
@@ -289,17 +303,13 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                             m_body['generationConfig'].pop('responseSchema', None)
                             try:
                                 req2 = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
-                                with urllib.request.urlopen(req2, timeout=45) as resp2:
-                                    raw2 = resp2.read()
-                                    self.send_response(200)
-                                    self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
-                                    self.send_header('Cache-Control', 'no-store')
-                                    self.send_header('Content-Length', str(len(raw2)))
-                                    self.end_headers()
-                                    self.wfile.write(raw2)
+                                with urllib.request.urlopen(req2, timeout=90) as resp2:
+                                    _write_upstream_response(resp2, stream)
                                     return
                             except Exception:
                                 pass
+                    except Exception as e:
+                        last_msg = str(e)[:240]
                 if not gemini_key:
                     self._send_json(last_code, {'error': f'AI service HTTP {last_code}', 'detail': last_msg})
                     return
@@ -312,18 +322,14 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     m_body = _with_thinking_config(base_body, model)
                     try:
                         req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers={'Content-Type': 'application/json'}, method='POST')
-                        with urllib.request.urlopen(req, timeout=45) as resp:
-                            raw = resp.read()
-                            self.send_response(200)
-                            self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
-                            self.send_header('Cache-Control', 'no-store')
-                            self.send_header('Content-Length', str(len(raw)))
-                            self.end_headers()
-                            self.wfile.write(raw)
+                        with urllib.request.urlopen(req, timeout=90) as resp:
+                            _write_upstream_response(resp, stream)
                             return
                     except urllib.error.HTTPError as e:
                         last_code = e.code
                         last_msg = e.read().decode('utf-8', errors='ignore')[:240]
+                    except Exception as e:
+                        last_msg = str(e)[:240]
                 self._send_json(last_code, {'error': f'AI service HTTP {last_code}', 'detail': last_msg})
         except Exception as exc:
             self._send_json(502, {'error': str(exc)})

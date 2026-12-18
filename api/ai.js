@@ -101,7 +101,7 @@ module.exports = async function handler(req, res) {
   try {
     if (appCheckDebugToken && appCheckDebugToken !== "configure_in_secrets") {
       const appCheckToken = await getFirebaseAppCheckToken(appCheckDebugToken);
-      const models = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
+      const models = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
       let lastStatus = 502;
       let lastDetail = "";
 
@@ -137,6 +137,7 @@ module.exports = async function handler(req, res) {
           if (stream) {
             res.status(200);
             res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+            res.setHeader("X-Accel-Buffering", "no");
             const reader = upstream.body.getReader();
             while (true) {
               const { value, done } = await reader.read();
@@ -185,6 +186,7 @@ module.exports = async function handler(req, res) {
           if (stream) {
             res.status(200);
             res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+            res.setHeader("X-Accel-Buffering", "no");
             const reader = upstream.body.getReader();
             while (true) {
               const { value, done } = await reader.read();

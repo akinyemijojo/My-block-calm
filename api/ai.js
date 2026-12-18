@@ -105,22 +105,14 @@ module.exports = async function handler(req, res) {
       let lastStatus = 502;
       let lastDetail = "";
 
+      const perModelTimeoutMs = stream ? 35000 : 30000;
       for (const model of models) {
         const modelBody = buildPayloadWithThinking(payload.body, model);
         const url = `https://firebasevertexai.googleapis.com/v1beta/projects/${FIREBASE_PROJECT_ID}/models/${model}:${action}`;
-        let upstream = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": FIREBASE_API_KEY,
-            "X-Firebase-AppId": FIREBASE_APP_ID,
-            "X-Firebase-AppCheck": appCheckToken
-          },
-          body: JSON.stringify(modelBody)
-        });
-
-        if (upstream.status === 400 && modelBody.generationConfig?.responseSchema) {
-          delete modelBody.generationConfig.responseSchema;
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), perModelTimeoutMs);
+        let upstream = null;
+        try {
           upstream = await fetch(url, {
             method: "POST",
             headers: {
@@ -129,30 +121,53 @@ module.exports = async function handler(req, res) {
               "X-Firebase-AppId": FIREBASE_APP_ID,
               "X-Firebase-AppCheck": appCheckToken
             },
-            body: JSON.stringify(modelBody)
+            body: JSON.stringify(modelBody),
+            signal: ctrl.signal
           });
-        }
 
-        if (upstream.ok) {
-          if (stream) {
-            res.status(200);
-            res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-            res.setHeader("X-Accel-Buffering", "no");
-            const reader = upstream.body.getReader();
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              res.write(Buffer.from(value));
+          if (upstream.status === 400 && modelBody.generationConfig?.responseSchema) {
+            delete modelBody.generationConfig.responseSchema;
+            upstream = await fetch(url, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": FIREBASE_API_KEY,
+                "X-Firebase-AppId": FIREBASE_APP_ID,
+                "X-Firebase-AppCheck": appCheckToken
+              },
+              body: JSON.stringify(modelBody),
+              signal: ctrl.signal
+            });
+          }
+
+          if (upstream.ok) {
+            if (stream) {
+              clearTimeout(tid);
+              res.status(200);
+              res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+              res.setHeader("X-Accel-Buffering", "no");
+              const reader = upstream.body.getReader();
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                res.write(Buffer.from(value));
+              }
+              res.end();
+              return;
             }
-            res.end();
+            const jsonText = await upstream.text();
+            clearTimeout(tid);
+            res.status(200).setHeader("Content-Type", "application/json").send(jsonText);
             return;
           }
-          const jsonText = await upstream.text();
-          res.status(200).setHeader("Content-Type", "application/json").send(jsonText);
-          return;
+          lastStatus = upstream.status;
+          lastDetail = await upstream.text().catch(() => "");
+        } catch (fetchErr) {
+          lastStatus = fetchErr?.name === "AbortError" ? 504 : 502;
+          lastDetail = fetchErr?.name === "AbortError" ? `Upstream ${model} timed out after ${perModelTimeoutMs}ms` : String(fetchErr?.message || fetchErr);
+        } finally {
+          clearTimeout(tid);
         }
-        lastStatus = upstream.status;
-        lastDetail = await upstream.text().catch(() => "");
       }
 
       if (!geminiApiKey) {
@@ -165,43 +180,57 @@ module.exports = async function handler(req, res) {
       const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
       let lastStatus = 502;
       let lastDetail = "";
+      const perModelTimeoutMs = stream ? 35000 : 30000;
       for (const model of models) {
         const sep = action.includes("?") ? "&" : "?";
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${action}${sep}key=${encodeURIComponent(geminiApiKey)}`;
         const cleanBody = buildPayloadWithThinking(payload.body, model);
-        let upstream = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(cleanBody)
-        });
-        if (upstream.status === 400 && cleanBody.generationConfig?.responseSchema) {
-          delete cleanBody.generationConfig.responseSchema;
-          upstream = await fetch(url, {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), perModelTimeoutMs);
+        try {
+          let upstream = await fetch(url, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(cleanBody)
+            body: JSON.stringify(cleanBody),
+            signal: ctrl.signal
           });
-        }
-        if (upstream.ok) {
-          if (stream) {
-            res.status(200);
-            res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-            res.setHeader("X-Accel-Buffering", "no");
-            const reader = upstream.body.getReader();
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              res.write(Buffer.from(value));
+          if (upstream.status === 400 && cleanBody.generationConfig?.responseSchema) {
+            delete cleanBody.generationConfig.responseSchema;
+            upstream = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(cleanBody),
+              signal: ctrl.signal
+            });
+          }
+          if (upstream.ok) {
+            if (stream) {
+              clearTimeout(tid);
+              res.status(200);
+              res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+              res.setHeader("X-Accel-Buffering", "no");
+              const reader = upstream.body.getReader();
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                res.write(Buffer.from(value));
+              }
+              res.end();
+              return;
             }
-            res.end();
+            const jsonText = await upstream.text();
+            clearTimeout(tid);
+            res.status(200).setHeader("Content-Type", "application/json").send(jsonText);
             return;
           }
-          const jsonText = await upstream.text();
-          res.status(200).setHeader("Content-Type", "application/json").send(jsonText);
-          return;
+          lastStatus = upstream.status;
+          lastDetail = await upstream.text().catch(() => "");
+        } catch (fetchErr) {
+          lastStatus = fetchErr?.name === "AbortError" ? 504 : 502;
+          lastDetail = fetchErr?.name === "AbortError" ? `Upstream ${model} timed out after ${perModelTimeoutMs}ms` : String(fetchErr?.message || fetchErr);
+        } finally {
+          clearTimeout(tid);
         }
-        lastStatus = upstream.status;
-        lastDetail = await upstream.text().catch(() => "");
       }
       res.status(lastStatus).json({ error: `AI service HTTP ${lastStatus}`, detail: lastDetail.slice(0, 300) });
     }

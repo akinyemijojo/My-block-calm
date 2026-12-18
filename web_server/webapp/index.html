@@ -4519,22 +4519,35 @@
     function renderCalcAuditStripHtml(p) {
       const a = parsePlanAudit(p);
       if (!a) return "";
-      const hasWarn = (Number(a.danglingEndpoints) || 0) > 2 || (Array.isArray(a.issues) && a.issues.length > 0 && a.isMatch === false);
+      const hasFailedPanels = Number(a.panelTotal) > 0 && Number(a.panelCount) < Number(a.panelTotal);
+      const lowRoomCov = Number(a.roomsTotal) > 0 && Number(a.roomsCovered) < Number(a.roomsTotal) * 0.85;
+      const hasWarn = hasFailedPanels || lowRoomCov || (Number(a.danglingEndpoints) || 0) > 4 || (Array.isArray(a.issues) && a.issues.length > 0 && a.isMatch === false);
       const bg = hasWarn ? "rgba(245,158,11,0.14)" : "rgba(16,185,129,0.14)";
       const bd = hasWarn ? "rgba(245,158,11,0.40)" : "rgba(16,185,129,0.38)";
       const col = hasWarn ? "#FCD34D" : "#6EE7B7";
       const icon = hasWarn ? "&#9888;" : "&#10003;";
       const parts = [];
-      if (a.mode === "panels" && Number(a.panelCount) > 1) parts.push(`${a.panelCount} panels`);
-      else if (a.mode === "storeys" && Number(a.storeyCount) > 1) parts.push(`${a.storeyCount} storeys`);
+      if (a.mode === "panels" && Number(a.panelCount) > 0) {
+        parts.push(Number(a.panelTotal) > 0 ? `${a.panelCount}/${a.panelTotal} scans` : `${a.panelCount} scans`);
+      } else if (a.mode === "storeys" && Number(a.storeyCount) > 1) parts.push(`${a.storeyCount} storeys`);
+      if (Number(a.roomsTotal) > 0) parts.push(`${a.roomsCovered}/${a.roomsTotal} rooms`);
       if (Number(a.confidence) > 0) parts.push(`${Math.round(Number(a.confidence))}% match`);
-      if (Number(a.snappedCorners) > 0) parts.push(`${a.snappedCorners} corners snapped`);
-      if (Number(a.dedupedWalls) > 0) parts.push(`${a.dedupedWalls} seam dupes merged`);
-      if (Number(a.repairedCount) > 0) parts.push(`${a.repairedCount} auto-fixes`);
-      if (Number(a.danglingEndpoints) > 0) parts.push(`${a.danglingEndpoints} open end${a.danglingEndpoints === 1 ? "" : "s"}`);
+      if (Number(a.rescuedWalls) > 0) parts.push(`+${a.rescuedWalls} rescued`);
+      if (Number(a.snappedCorners) > 0) parts.push(`${a.snappedCorners} corners`);
+      if (Number(a.tJunctionSnaps) > 0) parts.push(`${a.tJunctionSnaps} T-joints`);
+      if (Number(a.dedupedWalls) > 0) parts.push(`${a.dedupedWalls} merged`);
+      if (Number(a.repairedCount) > 0) parts.push(`${a.repairedCount} fixes`);
+      if (Number(a.danglingEndpoints) > 0) parts.push(`${a.danglingEndpoints} open`);
       const summary = parts.length ? parts.join(" • ") : `${a.totalWalls || 0} walls verified`;
-      const note = (Array.isArray(a.issues) && a.issues.length > 0 && !a.isMatch)
-        ? `<div style="font-size:10.5px;color:#FDE68A;margin-top:3px;line-height:1.35;">Note: ${escapeHtml(String(a.issues[0]).slice(0, 140))}</div>`
+      const warnNotes = [];
+      if (hasFailedPanels) warnNotes.push(`${Number(a.panelTotal) - Number(a.panelCount)} tile scan(s) timed out — retry on stronger network for full accuracy.`);
+      if (Array.isArray(a.uncoveredRoomNames) && a.uncoveredRoomNames.length > 0) {
+        warnNotes.push(`Check room(s): ${a.uncoveredRoomNames.slice(0, 4).join(", ")}${a.uncoveredRoomNames.length > 4 ? "…" : ""}`);
+      } else if (Array.isArray(a.issues) && a.issues.length > 0 && !a.isMatch) {
+        warnNotes.push(String(a.issues[0]).slice(0, 140));
+      }
+      const note = warnNotes.length
+        ? `<div style="font-size:10.5px;color:#FDE68A;margin-top:3px;line-height:1.35;">${escapeHtml(warnNotes.join(" • "))}</div>`
         : "";
       return `<div style="margin-top:8px;padding:7px 9px;border-radius:10px;background:${bg};border:1px solid ${bd};font-size:11px;color:${col};font-weight:700;">
         <div>${icon} Plan Check: ${escapeHtml(summary)}</div>
@@ -4634,24 +4647,48 @@
         ctx.fillText(`${round2(gy - minY)}m`, Math.max(28, ox - 8), py + 3);
       }
 
-      // Draw slab polygon if available
+      // Draw slab polygon aligned directly in world coordinates (NO midX/midY shift!)
       const slabFloor = targetFloor >= 0 ? targetFloor : (items[0].fl || 0);
       const slabWallSegs = items.filter((i) => i.fl === slabFloor && i.included).map((i) => ({ x1: i.x1, y1: i.y1, x2: i.x2, y2: i.y2, zone: i.zone, included: i.included }));
-      const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
-      const slabPts = slabWallSegs.length ? buildZoneAwareSlabPoints(slabWallSegs, explicitPolys, slabFloor, midX, midY, 0.12) : [];
+      const slabPts = slabWallSegs.length ? buildZoneAwareSlabPoints(slabWallSegs, explicitPolys, slabFloor, 0, 0, 0.12) : [];
       if (slabPts.length >= 3) {
         ctx.beginPath();
         ctx.moveTo(toSx(slabPts[0].x), toSy(slabPts[0].y));
         for (let i = 1; i < slabPts.length; i++) ctx.lineTo(toSx(slabPts[i].x), toSy(slabPts[i].y));
         ctx.closePath();
-        ctx.fillStyle = light ? "rgba(59,130,246,0.06)" : "rgba(56,189,248,0.08)";
+        ctx.fillStyle = light ? "rgba(59,130,246,0.06)" : "rgba(56,189,248,0.07)";
         ctx.fill();
-        ctx.strokeStyle = light ? "rgba(37,99,235,0.28)" : "rgba(56,189,248,0.28)";
+        ctx.strokeStyle = light ? "rgba(37,99,235,0.28)" : "rgba(56,189,248,0.25)";
         ctx.lineWidth = 1;
         ctx.stroke();
       }
 
+      // Draw subtle room-name labels inside calibrated rooms so users can compare straight against their plan!
+      const auditObj = parsePlanAudit(project);
+      if (auditObj && Array.isArray(auditObj.roomBoxes) && auditObj.roomBoxes.length) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = `700 ${light ? 9 : 8}px Inter, sans-serif`;
+        auditObj.roomBoxes.forEach((rb) => {
+          if (targetFloor >= 0 && (Number(rb.fl) || 0) !== targetFloor) return;
+          if (!Number.isFinite(rb.x1) || !Number.isFinite(rb.x2) || !Number.isFinite(rb.y1) || !Number.isFinite(rb.y2)) return;
+          const cx = toSx((rb.x1 + rb.x2) / 2);
+          const cy = toSy((rb.y1 + rb.y2) / 2);
+          const shortName = String(rb.name || "").replace(/\s*\(.*?\)\s*/g, "").trim().slice(0, 14).toUpperCase();
+          if (!shortName) return;
+          const boxW = Math.abs(toSx(rb.x2) - toSx(rb.x1));
+          const boxH = Math.abs(toSy(rb.y1) - toSy(rb.y2));
+          if (boxW < 28 || boxH < 18) return;
+          ctx.fillStyle = rb.included === false
+            ? (light ? "rgba(220,38,38,0.55)" : "rgba(251,113,133,0.65)")
+            : (light ? "rgba(15,23,42,0.45)" : "rgba(148,163,184,0.58)");
+          ctx.fillText(shortName, cx, cy + 3);
+        });
+        ctx.restore();
+      }
+
       const selectedIdx = state.activeCadWallTab > 0 ? state.activeCadWallTab - 1 : -1;
+      const placedLblBoxes = [];
       const hits = [];
       items.forEach((it) => {
         const sx1 = toSx(it.x1), sy1 = toSy(it.y1), sx2 = toSx(it.x2), sy2 = toSy(it.y2);
@@ -4661,14 +4698,14 @@
         const uy = pixLen > 0.1 ? dy / pixLen : 0;
         const nx = -uy, ny = ux;
         const isSel = !light && selectedIdx === it.idx;
-        const thick = Math.max(it.ext ? 4.5 : 3.2, Math.min(10, 0.225 * scale));
+        const thick = Math.max(it.ext ? 4.2 : 2.8, Math.min(9, 0.225 * scale));
 
         ctx.save();
         ctx.lineCap = "round";
         if (!it.included) {
           ctx.setLineDash([5, 4]);
           ctx.strokeStyle = light ? "#DC2626" : "#FB7185";
-          ctx.lineWidth = Math.max(2.2, thick * 0.65);
+          ctx.lineWidth = Math.max(2.0, thick * 0.65);
         } else if (isSel) {
           ctx.strokeStyle = "#F59E0B";
           ctx.lineWidth = thick + 2;
@@ -4688,18 +4725,17 @@
           const ox1 = sx1 + dx * f1, oy1 = sy1 + dy * f1;
           ctx.save();
           if (op.type === "door") {
-            // Cut opening gap & draw amber door swing tick
             ctx.strokeStyle = light ? "#FFFFFF" : "#0B1220";
             ctx.lineWidth = thick + 1.5;
             ctx.beginPath(); ctx.moveTo(ox0, oy0); ctx.lineTo(ox1, oy1); ctx.stroke();
             ctx.strokeStyle = light ? "#D97706" : "#FBBF24";
-            ctx.lineWidth = 2.0;
-            const doorPx = Math.max(6, Math.hypot(ox1 - ox0, oy1 - oy0));
+            ctx.lineWidth = 1.9;
+            const doorPx = Math.max(5, Math.hypot(ox1 - ox0, oy1 - oy0));
             ctx.beginPath();
             ctx.moveTo(ox0, oy0);
             ctx.lineTo(ox0 + nx * doorPx, oy0 + ny * doorPx);
             ctx.stroke();
-            ctx.lineWidth = 1.0;
+            ctx.lineWidth = 0.9;
             ctx.setLineDash([2, 2]);
             const angA = Math.atan2(ny, nx);
             const angB = Math.atan2(oy1 - oy0, ox1 - ox0);
@@ -4711,10 +4747,10 @@
             ctx.stroke();
           } else {
             ctx.strokeStyle = light ? "#0284C7" : "#FDE047";
-            ctx.lineWidth = Math.max(2.6, thick * 0.72);
+            ctx.lineWidth = Math.max(2.4, thick * 0.72);
             ctx.beginPath(); ctx.moveTo(ox0, oy0); ctx.lineTo(ox1, oy1); ctx.stroke();
             ctx.strokeStyle = light ? "#FFFFFF" : "#0B1220";
-            ctx.lineWidth = 1.1;
+            ctx.lineWidth = 1.0;
             ctx.beginPath(); ctx.moveTo(ox0, oy0); ctx.lineTo(ox1, oy1); ctx.stroke();
           }
           ctx.restore();
@@ -4722,24 +4758,35 @@
 
         // Wall corner dots
         ctx.fillStyle = light ? "#0F172A" : "#E2E8F0";
-        ctx.beginPath(); ctx.arc(sx1, sy1, 2.2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(sx2, sy2, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx1, sy1, 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx2, sy2, 1.9, 0, Math.PI * 2); ctx.fill();
 
-        // Compact midpoint label
-        if (pixLen >= 22) {
+        // Anti-overlap midpoint label (never stacks unreadable text over neighbor walls!)
+        const minLblPix = items.length > 26 ? 34 : 22;
+        if (pixLen >= minLblPix || isSel) {
           const mx = (sx1 + sx2) / 2;
           const my = (sy1 + sy2) / 2;
-          const shortLbl = `W${it.idx + 1} ${round2(geoLen)}m`;
+          const shortLbl = (items.length > 24 && !isSel) ? `W${it.idx + 1}` : `W${it.idx + 1} ${round2(geoLen)}m`;
           ctx.save();
-          ctx.font = `700 ${light ? 9.5 : 9}px Inter, sans-serif`;
+          ctx.font = `700 ${light ? 9 : 8.5}px Inter, sans-serif`;
           const tw = ctx.measureText(shortLbl).width;
-          const lx = mx + nx * 10;
-          const ly = my + ny * 10;
-          ctx.fillStyle = light ? "rgba(255,255,255,0.88)" : "rgba(15,23,42,0.86)";
-          ctx.fillRect(lx - tw / 2 - 2, ly - 6, tw + 4, 11);
-          ctx.fillStyle = !it.included ? (light ? "#DC2626" : "#FDA4AF") : (light ? "#0F172A" : "#E2E8F0");
-          ctx.textAlign = "center";
-          ctx.fillText(shortLbl, lx, ly + 3);
+          const bw = tw + 4, bh = 11;
+          const tryOffsets = [9, -9, 17, -17];
+          let chosen = null;
+          for (const off of tryOffsets) {
+            const lx = mx + nx * off, ly = my + ny * off;
+            const rect = { x0: lx - bw / 2, y0: ly - bh / 2, x1: lx + bw / 2, y1: ly + bh / 2 };
+            const collides = !isSel && placedLblBoxes.some((b) => !(rect.x1 < b.x0 || rect.x0 > b.x1 || rect.y1 < b.y0 || rect.y0 > b.y1));
+            if (!collides) { chosen = { lx, ly, rect }; break; }
+          }
+          if (chosen) {
+            placedLblBoxes.push(chosen.rect);
+            ctx.fillStyle = light ? "rgba(255,255,255,0.88)" : "rgba(15,23,42,0.86)";
+            ctx.fillRect(chosen.rect.x0, chosen.rect.y0, bw, bh);
+            ctx.fillStyle = !it.included ? (light ? "#DC2626" : "#FDA4AF") : (isSel ? "#FDE047" : (light ? "#0F172A" : "#E2E8F0"));
+            ctx.textAlign = "center";
+            ctx.fillText(shortLbl, chosen.lx, chosen.ly + 3);
+          }
           ctx.restore();
         }
         hits.push({ idx: it.idx, sx1, sy1, sx2, sy2 });
@@ -7243,6 +7290,11 @@
         storeyCount: { type: "INTEGER" },
         overallWidthM: { type: "NUMBER" },
         overallDepthM: { type: "NUMBER" },
+        printedTotalWidthM: { type: "NUMBER" },
+        printedTotalDepthM: { type: "NUMBER" },
+        widthChainM: { type: "ARRAY", items: { type: "NUMBER" } },
+        depthChainM: { type: "ARRAY", items: { type: "NUMBER" } },
+        expectedWallCount: { type: "INTEGER" },
         uMin: { type: "NUMBER" },
         vMin: { type: "NUMBER" },
         uMax: { type: "NUMBER" },
@@ -7274,14 +7326,18 @@
           type: "ARRAY",
           items: {
             type: "OBJECT",
-            required: ["name", "floorIndex", "zone", "included"],
+            required: ["name", "floorIndex", "zone", "included", "uMin", "vMin", "uMax", "vMax"],
             properties: {
               name: { type: "STRING" },
               floorIndex: { type: "INTEGER" },
               zone: { type: "STRING" },
               included: { type: "BOOLEAN" },
               widthM: { type: "NUMBER" },
-              depthM: { type: "NUMBER" }
+              depthM: { type: "NUMBER" },
+              uMin: { type: "NUMBER" },
+              vMin: { type: "NUMBER" },
+              uMax: { type: "NUMBER" },
+              vMax: { type: "NUMBER" }
             }
           }
         },
@@ -7517,39 +7573,238 @@
       return dataUrl.slice(dataUrl.indexOf(",") + 1);
     }
 
-    function sliceImageIntoRuledPanels(sourceCanvas) {
+    function renderCropRuledImageB64(sourceCanvas, u0, v0, u1, v1, maxDim = 1280, quality = 0.84) {
       const w = sourceCanvas.width, h = sourceCanvas.height;
-      if (w < 560 && h < 560) return [];
-      const overlap = 0.18;
-      const defs = [
-        { id: "TL", label: "Top-Left Quadrant", x0: 0, y0: 0, x1: 0.5 + overlap, y1: 0.5 + overlap },
-        { id: "TR", label: "Top-Right Quadrant", x0: 0.5 - overlap, y0: 0, x1: 1, y1: 0.5 + overlap },
-        { id: "BL", label: "Bottom-Left Quadrant", x0: 0, y0: 0.5 - overlap, x1: 0.5 + overlap, y1: 1 },
-        { id: "BR", label: "Bottom-Right Quadrant", x0: 0.5 - overlap, y0: 0.5 - overlap, x1: 1, y1: 1 }
-      ];
-      const pad = 28, maxDim = 1320;
-      return defs.map((d) => {
-        const sx = Math.floor(d.x0 * w), sy = Math.floor(d.y0 * h);
-        const sw = Math.max(100, Math.ceil((d.x1 - d.x0) * w));
-        const sh = Math.max(100, Math.ceil((d.y1 - d.y0) * h));
-        const scale = Math.min(1, (maxDim - pad * 2) / Math.max(sw, sh));
-        const iw = Math.max(100, Math.round(sw * scale));
-        const ih = Math.max(100, Math.round(sh * scale));
-        const c = document.createElement("canvas");
-        c.width = iw + pad * 2; c.height = ih + pad * 2;
-        const ctx = c.getContext("2d");
-        ctx.fillStyle = "#F8FAFC";
-        ctx.fillRect(0, 0, c.width, c.height);
-        ctx.drawImage(sourceCanvas, sx, sy, sw, sh, pad, pad, iw, ih);
-        const u0 = d.x0 * 1000, u1 = d.x1 * 1000, v0 = d.y0 * 1000, v1 = d.y1 * 1000;
-        drawRulerOverlay(ctx, c.width, c.height, u0, v0, u1, v1, pad);
-        const out = c.toDataURL("image/jpeg", 0.90);
-        return {
-          ...d, u0: Math.round(u0), u1: Math.round(u1), v0: Math.round(v0), v1: Math.round(v1),
-          base64: out.slice(out.indexOf(",") + 1),
-          mimeType: "image/jpeg"
-        };
+      const cu0 = Math.max(0, Math.min(980, Number(u0) || 0));
+      const cv0 = Math.max(0, Math.min(980, Number(v0) || 0));
+      const cu1 = Math.max(cu0 + 20, Math.min(1000, Number(u1) || 1000));
+      const cv1 = Math.max(cv0 + 20, Math.min(1000, Number(v1) || 1000));
+      const sx = Math.floor((cu0 / 1000) * w), sy = Math.floor((cv0 / 1000) * h);
+      const sw = Math.max(80, Math.ceil(((cu1 - cu0) / 1000) * w));
+      const sh = Math.max(80, Math.ceil(((cv1 - cv0) / 1000) * h));
+      const pad = 28;
+      const scale = Math.min(1, (maxDim - pad * 2) / Math.max(sw, sh));
+      const iw = Math.max(100, Math.round(sw * scale));
+      const ih = Math.max(100, Math.round(sh * scale));
+      const c = document.createElement("canvas");
+      c.width = iw + pad * 2; c.height = ih + pad * 2;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#F8FAFC";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(sourceCanvas, sx, sy, sw, sh, pad, pad, iw, ih);
+      drawRulerOverlay(ctx, c.width, c.height, cu0, cv0, cu1, cv1, pad);
+      const out = c.toDataURL("image/jpeg", quality);
+      return {
+        u0: Math.round(cu0), u1: Math.round(cu1), v0: Math.round(cv0), v1: Math.round(cv1),
+        base64: out.slice(out.indexOf(",") + 1),
+        mimeType: "image/jpeg"
+      };
+    }
+
+    function sliceImageIntoAdaptiveRuledPanels(sourceCanvas, survey) {
+      const w = sourceCanvas.width, h = sourceCanvas.height;
+      if (w < 520 && h < 520) return [];
+      const uMin = Number.isFinite(Number(survey?.uMin)) ? Math.max(0, Number(survey.uMin) - 35) : 0;
+      const vMin = Number.isFinite(Number(survey?.vMin)) ? Math.max(0, Number(survey.vMin) - 35) : 0;
+      const uMax = Number.isFinite(Number(survey?.uMax)) && Number(survey.uMax) > uMin + 120 ? Math.min(1000, Number(survey.uMax) + 35) : 1000;
+      const vMax = Number.isFinite(Number(survey?.vMax)) && Number(survey.vMax) > vMin + 120 ? Math.min(1000, Number(survey.vMax) + 35) : 1000;
+      const roomCnt = Array.isArray(survey?.rooms) ? survey.rooms.length : 0;
+      const aspect = (uMax - uMin) / Math.max(100, vMax - vMin);
+      const use3x2 = roomCnt >= 10 || aspect >= 1.38 || Number(survey?.expectedWallCount) >= 24;
+      const cols = use3x2 ? 3 : 2;
+      const rows = 2;
+      const ovU = (uMax - uMin) * (use3x2 ? 0.08 : 0.12);
+      const ovV = (vMax - vMin) * 0.12;
+      const colSpan = (uMax - uMin) / cols;
+      const rowSpan = (vMax - vMin) / rows;
+      const panels = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const id = `${r === 0 ? "T" : "B"}${cols === 3 ? (c === 0 ? "L" : (c === 1 ? "C" : "R")) : (c === 0 ? "L" : "R")}`;
+          const label = `${r === 0 ? "Top" : "Bottom"}-${cols === 3 ? (c === 0 ? "Left" : (c === 1 ? "Center" : "Right")) : (c === 0 ? "Left" : "Right")} Tile`;
+          const u0 = c === 0 ? uMin : uMin + c * colSpan - ovU;
+          const u1 = c === cols - 1 ? uMax : uMin + (c + 1) * colSpan + ovU;
+          const v0 = r === 0 ? vMin : vMin + r * rowSpan - ovV;
+          const v1 = r === rows - 1 ? vMax : vMin + (r + 1) * rowSpan + ovV;
+          const crop = renderCropRuledImageB64(sourceCanvas, u0, v0, u1, v1, 1280, 0.84);
+          panels.push({ id, label, ...crop });
+        }
+      }
+      return panels;
+    }
+
+    function reconcileCalibratedDimensions(survey) {
+      const toNumList = (arr) => (Array.isArray(arr) ? arr.map(Number).filter((n) => Number.isFinite(n) && n > 0.05 && n < 200) : []);
+      const normUnits = (v) => (v > 120 ? v / 1000 : v); // guard mm accidentally returned instead of meters
+      const wChain = toNumList(survey?.widthChainM).map(normUnits);
+      const dChain = toNumList(survey?.depthChainM).map(normUnits);
+      const sumW = wChain.length >= 2 ? round2(wChain.reduce((a, b) => a + b, 0)) : 0;
+      const sumD = dChain.length >= 2 ? round2(dChain.reduce((a, b) => a + b, 0)) : 0;
+      const printedW = normUnits(Number(survey?.printedTotalWidthM) || 0);
+      const printedD = normUnits(Number(survey?.printedTotalDepthM) || 0);
+      const rawW = normUnits(Number(survey?.overallWidthM) || 0);
+      const rawD = normUnits(Number(survey?.overallDepthM) || 0);
+
+      let widthM = rawW;
+      let depthM = rawD;
+      if (printedW >= 2 && printedW <= 120) {
+        if (widthM < 2 || Math.abs(printedW - widthM) / printedW > 0.14) widthM = printedW;
+      }
+      if (sumW >= 2 && sumW <= 120) {
+        if (widthM < 2 || (printedW < 2 && sumW > widthM * 1.15) || Math.abs(sumW - printedW) / Math.max(1, printedW) <= 0.12) {
+          widthM = Math.max(widthM, sumW);
+        }
+      }
+      if (printedD >= 2 && printedD <= 120) {
+        if (depthM < 2 || Math.abs(printedD - depthM) / printedD > 0.14) depthM = printedD;
+      }
+      if (sumD >= 2 && sumD <= 120) {
+        if (depthM < 2 || (printedD < 2 && sumD > depthM * 1.15) || Math.abs(sumD - printedD) / Math.max(1, printedD) <= 0.12) {
+          depthM = Math.max(depthM, sumD);
+        }
+      }
+      return {
+        overallWidthM: round2(Math.max(2, Math.min(120, widthM || 10))),
+        overallDepthM: round2(Math.max(2, Math.min(120, depthM || 10))),
+        chainSumW: sumW,
+        chainSumD: sumD
+      };
+    }
+
+    async function runWithConcurrencyAndRetry(taskFactories, concurrency = 2, maxRetries = 2, onItemDone = null) {
+      const results = new Array(taskFactories.length);
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < taskFactories.length) {
+          const i = cursor++;
+          let ok = false;
+          let value = null;
+          let err = null;
+          for (let attempt = 0; attempt <= maxRetries; attempt++) {
+            try {
+              const out = await taskFactories[i](attempt);
+              value = out;
+              ok = true;
+              break;
+            } catch (e) {
+              err = e;
+              if (attempt < maxRetries) {
+                await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+              }
+            }
+          }
+          results[i] = ok ? { status: "fulfilled", value } : { status: "rejected", reason: err };
+          if (typeof onItemDone === "function") onItemDone(i, results[i]);
+        }
+      };
+      const n = Math.max(1, Math.min(concurrency, taskFactories.length));
+      await Promise.all(Array.from({ length: n }, () => worker()));
+      return results;
+    }
+
+    function computeRoomCoverage(walls, rooms, calib) {
+      const list = Array.isArray(rooms) ? rooms.filter((r) => [r?.uMin, r?.vMin, r?.uMax, r?.vMax].every((n) => Number.isFinite(Number(n))) && Number(r.uMax) > Number(r.uMin) + 8 && Number(r.vMax) > Number(r.vMin) + 8) : [];
+      if (!list.length || !calib) {
+        return { coveredCount: 0, totalCount: 0, pct: 0, uncoveredRooms: [], roomBoxes: [] };
+      }
+      const uMin = Number.isFinite(Number(calib.uMin)) ? Number(calib.uMin) : 50;
+      const vMin = Number.isFinite(Number(calib.vMin)) ? Number(calib.vMin) : 50;
+      const uMax = Number.isFinite(Number(calib.uMax)) && Number(calib.uMax) > uMin + 40 ? Number(calib.uMax) : 950;
+      const vMax = Number.isFinite(Number(calib.vMax)) && Number(calib.vMax) > vMin + 40 ? Number(calib.vMax) : 950;
+      const W = Math.max(2, Number(calib.overallWidthM) || 10);
+      const D = Math.max(2, Number(calib.overallDepthM) || 10);
+      const uSpan = Math.max(40, uMax - uMin), vSpan = Math.max(40, vMax - vMin);
+      const uvToM = (u, v) => ({ x: ((Number(u) - uMin) / uSpan) * W, y: ((vMax - Number(v)) / vSpan) * D });
+
+      const roomBoxes = [];
+      const uncoveredRooms = [];
+      let coveredCount = 0;
+
+      list.forEach((r) => {
+        const fl = Math.max(0, Math.round(Number(r.floorIndex) || 0));
+        const pBL = uvToM(r.uMin, r.vMax);
+        const pTR = uvToM(r.uMax, r.vMin);
+        const x1 = Math.min(pBL.x, pTR.x), x2 = Math.max(pBL.x, pTR.x);
+        const y1 = Math.min(pBL.y, pTR.y), y2 = Math.max(pBL.y, pTR.y);
+        const rw = Math.max(0.5, x2 - x1), rh = Math.max(0.5, y2 - y1);
+        const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+        const tol = Math.max(0.55, Math.min(1.15, Math.min(rw, rh) * 0.34));
+        const flWalls = (Array.isArray(walls) ? walls : []).filter((w) => (Math.round(Number(w.floorIndex) || 0) === fl) && Number.isFinite(Number(w.x1M)));
+
+        const sideHit = (mx, my, wantHoriz) => flWalls.some((w) => {
+          const dx = Math.abs(w.x2M - w.x1M), dy = Math.abs(w.y2M - w.y1M);
+          if (wantHoriz && dy > dx * 1.4 && dy > 0.6) return false;
+          if (!wantHoriz && dx > dy * 1.4 && dx > 0.6) return false;
+          return distPointToSeg2D(mx, my, w.x1M, w.y1M, w.x2M, w.y2M) <= tol;
+        });
+
+        const sides =
+          (sideHit(cx, y2, true) ? 1 : 0) +   // North
+          (sideHit(cx, y1, true) ? 1 : 0) +   // South
+          (sideHit(x1, cy, false) ? 1 : 0) +  // West
+          (sideHit(x2, cy, false) ? 1 : 0);   // East
+
+        const zone = normalizeZoneType(r.zone || r.name || "");
+        const isOpenSpace = r.included === false || ["porch", "veranda", "balcony", "carport", "open", "hallway"].some((k) => zone.includes(k) || String(r.name || "").toLowerCase().includes(k));
+        const minSides = isOpenSpace ? 1 : 3;
+        const covered = sides >= minSides;
+        if (covered) coveredCount++;
+        else uncoveredRooms.push({ ...r, sides, minSides });
+
+        roomBoxes.push({
+          name: String(r.name || "Room").trim(),
+          fl,
+          zone,
+          included: r.included !== false,
+          x1: round2(x1), y1: round2(y1), x2: round2(x2), y2: round2(y2),
+          sides
+        });
       });
+
+      return {
+        coveredCount,
+        totalCount: list.length,
+        pct: Math.round((coveredCount / list.length) * 100),
+        uncoveredRooms,
+        roomBoxes
+      };
+    }
+
+    function clusterUncoveredRooms(uncoveredRooms, maxClusters = 3) {
+      if (!Array.isArray(uncoveredRooms) || !uncoveredRooms.length) return [];
+      const items = uncoveredRooms.map((r) => ({
+        r,
+        cx: (Number(r.uMin) + Number(r.uMax)) / 2,
+        cy: (Number(r.vMin) + Number(r.vMax)) / 2
+      }));
+      const used = new Set();
+      const clusters = [];
+      for (let i = 0; i < items.length; i++) {
+        if (used.has(i)) continue;
+        used.add(i);
+        const group = [items[i]];
+        let u0 = Number(items[i].r.uMin), v0 = Number(items[i].r.vMin);
+        let u1 = Number(items[i].r.uMax), v1 = Number(items[i].r.vMax);
+        for (let j = i + 1; j < items.length; j++) {
+          if (used.has(j)) continue;
+          const nu0 = Math.min(u0, Number(items[j].r.uMin)), nv0 = Math.min(v0, Number(items[j].r.vMin));
+          const nu1 = Math.max(u1, Number(items[j].r.uMax)), nv1 = Math.max(v1, Number(items[j].r.vMax));
+          if (nu1 - nu0 <= 460 && nv1 - nv0 <= 460) {
+            used.add(j);
+            group.push(items[j]);
+            u0 = nu0; v0 = nv0; u1 = nu1; v1 = nv1;
+          }
+        }
+        clusters.push({
+          u0: Math.max(0, Math.round(u0 - 55)),
+          v0: Math.max(0, Math.round(v0 - 55)),
+          u1: Math.min(1000, Math.round(u1 + 55)),
+          v1: Math.min(1000, Math.round(v1 + 55)),
+          names: group.map((g) => String(g.r.name || "").trim()).filter(Boolean)
+        });
+      }
+      clusters.sort((a, b) => b.names.length - a.names.length);
+      return clusters.slice(0, maxClusters);
     }
 
     function projectUvWallsToMeters(uvWalls, calib, defaultWallH = 3.0) {
@@ -7928,7 +8183,9 @@
           if (cosAng < Math.cos((4.8 * Math.PI) / 180)) continue;
           const p1 = (b.x1M - a.x1M) * (-auy) + (b.y1M - a.y1M) * aux;
           const p2 = (b.x2M - a.x1M) * (-auy) + (b.y2M - a.y1M) * aux;
-          if (Math.abs(p1) > perpTol || Math.abs(p2) > perpTol) continue;
+          const bothExcl = !a.included && !b.included;
+          const effPerpTol = bothExcl && Math.abs(alen - blen) <= 0.25 ? Math.max(perpTol, 0.36) : perpTol;
+          if (Math.abs(p1) > effPerpTol || Math.abs(p2) > effPerpTol) continue;
           const t1 = (b.x1M - a.x1M) * aux + (b.y1M - a.y1M) * auy;
           const t2 = (b.x2M - a.x1M) * aux + (b.y2M - a.y1M) * auy;
           const bMin = Math.min(t1, t2), bMax = Math.max(t1, t2);
@@ -8145,133 +8402,149 @@
         let collectedWalls = [];
         let scanMode = "full";
         let panelCountUsed = 0;
+        let panelTotalExpected = 0;
+        let rescuedWallsCount = 0;
         let rawImg = null;
         let enhancedCanvas = null;
         let ruledOverviewB64 = "";
         let calib = null;
 
         if (isImagePlan) {
-          // ===== IMAGE PRECISION PATH: Contrast-Enhanced + 0..1000 Ruled Grid + Exterior Loop + 4x Ruled Panels + 2-Round Overlay Repair =====
+          // ===== IMAGE PRECISION PATH: Contrast-Enhanced + Dimension-Chain Calibration + Adaptive 4/6 Ruled Tiles w/ Retry + Missing-Room Rescue + Live Overlay QA =====
           rawImg = await loadImageFromBase64(mediaB64, mediaMime);
-          enhancedCanvas = buildEnhancedBlueprintCanvas(rawImg, 2200);
+          enhancedCanvas = buildEnhancedBlueprintCanvas(rawImg, 2400);
           ruledOverviewB64 = renderGridRulerImageB64(enhancedCanvas, 1600);
 
-          // PASS 1: Calibration & Complete Room Checklist (both Clean + Ruled Overview!)
-          try {
-            const p1Raw = await callGeminiRest({
-              parts: [
-                { text: "IMAGE 1 — CLEAN ORIGINAL PLAN (read text, dimension numbers & schedules here):" },
-                { inlineData: { mimeType: mediaMime, data: mediaB64 } },
-                { text: "IMAGE 2 — CONTRAST-ENHANCED PLAN WITH BLUE 0..1000 COORDINATE RULER (read uMin, vMin, uMax, vMax of the outer building masonry footprint here):" },
-                { inlineData: { mimeType: "image/jpeg", data: ruledOverviewB64 } },
-                {
-                  text: [
-                    "PASS 1 — CALIBRATION & FULL ROOM INVENTORY (Do NOT emit walls yet).",
-                    "Read IMAGE 2's blue 0..1000 ruler carefully and return:",
-                    "- `uMin`, `vMin`, `uMax`, `vMax`: EXACT outer masonry wall bounds of the building (IGNORE title block, margin, dimension lines, arrows, and roof overhang!).",
-                    "- `overallWidthM`, `overallDepthM`: TRUE total building width (X) & depth (Y) in meters from printed dimension chains (convert mm->m!).",
-                    "- `gridAxesX`, `gridAxesY`: sorted cumulative grid/wall positions in meters from 0 (bottom-left of footprint).",
-                    "- `openingSchedule[]`: EVERY door/window type from legend/schedule/labels (`D1`, `D2`, `W1`, `W2`...) with exact widthM, heightM, sillM.",
-                    "- `rooms[]`: EVERY SINGLE room & space on the plan (including small WCs, baths, stores, lobbies, passages, kitchens, stairs, balconies, porches, carports) with `zone` and `included` (`false` if user excluded an open porch/carport).",
-                    "- `slabPolygonsUV[]`: true outer non-rectangular polygon vertices `(u,v)` off the blue ruler (never square off L/T/U/recesses!).",
-                    "- `footprintShape`, `storeyCount`, `defaultWallHeightM`, `blockWidthInches`, `blockLengthMm`, `blockHeightMm`, `mixCementParts`, `mixSandParts`, `wastageFactorPercent`.",
-                    "",
-                    "Conversation context (user height/zone clarifications):",
-                    conversationSummary
-                  ].join("\n")
-                }
-              ],
-              systemText: baseSystem,
-              responseMimeType: "application/json",
-              responseSchema: CALCULATOR_UV_CALIB_SCHEMA,
-              maxOutputTokens: 8192,
-              includeHistory: false,
-              thinkingLevel: "HIGH",
-              timeoutMs: 75000
-            });
-            survey = JSON.parse(extractCleanJsonStr(p1Raw));
-          } catch (_) { survey = null; }
+          // PASS 1: Calibration, Dimension-Chain Summation & Room Bounding-Box Inventory (with 1 auto-retry!)
+          for (let attempt = 0; attempt < 2 && !survey; attempt++) {
+            try {
+              const p1Raw = await callGeminiRest({
+                parts: [
+                  { text: "IMAGE 1 — CLEAN ORIGINAL PLAN (read EVERY printed dimension chain, room label, total area, and door/window schedule carefully!):" },
+                  { inlineData: { mimeType: mediaMime, data: mediaB64 } },
+                  { text: "IMAGE 2 — CONTRAST-ENHANCED PLAN WITH BLUE 0..1000 COORDINATE RULER (read exact uMin, vMin, uMax, vMax of the building footprint AND of every room box!):" },
+                  { inlineData: { mimeType: "image/jpeg", data: ruledOverviewB64 } },
+                  {
+                    text: [
+                      "PASS 1 — EXACT SCALE CALIBRATION & COMPLETE ROOM INVENTORY (Do NOT emit walls yet).",
+                      "CRITICAL SCALE ACCURACY RULES:",
+                      "1. `widthChainM[]`: list EVERY horizontal dimension segment along the top or bottom dimension chain in METERS (convert mm->m, e.g. 4800->4.8, 150->0.15). We sum this in code so NEVER skip a segment!",
+                      "2. `depthChainM[]`: list EVERY vertical dimension segment along the left or right dimension chain in METERS.",
+                      "3. `printedTotalWidthM` / `printedTotalDepthM`: exact printed total dimension if shown (e.g. TOTAL = 12.00 m -> 12.0), else 0.",
+                      "4. `overallWidthM` / `overallDepthM`: true total building outer masonry span (width X, depth Y) in meters (MUST match the sum of the full outer dimension chain!).",
+                      "5. `uMin`, `vMin`, `uMax`, `vMax`: EXACT outer masonry/balcony footprint bounds on IMAGE 2's blue 0..1000 ruler (IGNORE title block, margin, dimension lines, north arrow, and scale bar!).",
+                      "6. `gridAxesX`, `gridAxesY`: sorted cumulative structural grid/wall positions in meters from 0 (left/bottom of footprint).",
+                      "7. `expectedWallCount`: realistic estimate of ALL distinct solid wall segments on the plan (complex 3-bed luxury flat = 35–55 walls!).",
+                      "8. `openingSchedule[]`: EVERY door/window type from legend/schedule/labels (`D1`, `D2`, `W1`, `W2`...) with widthM, heightM, sillM.",
+                      "9. `rooms[]`: EVERY SINGLE room & space on the plan — bedrooms, living, dining, kitchen, pantry, utility, WCs, powder room, en-suite baths, family bath, walk-in closets, linen closets, study/office, foyers, hallways, lobbies, stairwell, lift/elevator shaft, balconies, terraces, verandas, porches — EACH with its exact global blue-ruler bounding box `(uMin, vMin, uMax, vMax)`!",
+                      "10. `slabPolygonsUV[]`: true outer non-rectangular polygon vertices `(u,v)` off the blue ruler (never square off L/T/U/recesses/wings!).",
+                      "11. `footprintShape`, `storeyCount`, `defaultWallHeightM`, `blockWidthInches`, `blockLengthMm`, `blockHeightMm`, `mixCementParts`, `mixSandParts`, `wastageFactorPercent`.",
+                      "",
+                      "Conversation context (user height/zone clarifications):",
+                      conversationSummary
+                    ].join("\n")
+                  }
+                ],
+                systemText: baseSystem,
+                responseMimeType: "application/json",
+                responseSchema: CALCULATOR_UV_CALIB_SCHEMA,
+                maxOutputTokens: 12288,
+                includeHistory: false,
+                thinkingLevel: "HIGH",
+                timeoutMs: 85000
+              });
+              survey = JSON.parse(extractCleanJsonStr(p1Raw));
+            } catch (_) { survey = null; }
+          }
 
-          if (survey && Number(survey.overallWidthM) > 1 && Number(survey.overallDepthM) > 1) {
+          if (survey && (Number(survey.overallWidthM) > 1 || Number(survey.printedTotalWidthM) > 1 || (Array.isArray(survey.widthChainM) && survey.widthChainM.length > 0))) {
+            const recon = reconcileCalibratedDimensions(survey);
             calib = {
               uMin: Number(survey.uMin), vMin: Number(survey.vMin),
               uMax: Number(survey.uMax), vMax: Number(survey.vMax),
-              overallWidthM: Number(survey.overallWidthM), overallDepthM: Number(survey.overallDepthM),
+              overallWidthM: recon.overallWidthM,
+              overallDepthM: recon.overallDepthM,
+              chainSumW: recon.chainSumW,
+              chainSumD: recon.chainSumD,
               openingSchedule: survey.openingSchedule || [],
               gridAxesX: survey.gridAxesX || [],
-              gridAxesY: survey.gridAxesY || []
+              gridAxesY: survey.gridAxesY || [],
+              rooms: survey.rooms || []
             };
+            survey.overallWidthM = recon.overallWidthM;
+            survey.overallDepthM = recon.overallDepthM;
             const surveyBrief = buildCompactSurveyBrief(survey);
             const defaultWallH = Number(survey.defaultWallHeightM) > 0.5 ? Number(survey.defaultWallHeightM) : 3.0;
 
-            setAiExtractProgress(true, "Pass 2/4: Tracing exterior perimeter + 4 zoomed ruled quadrants...", 28);
-            const panels = sliceImageIntoRuledPanels(enhancedCanvas);
-            let doneCount = 0;
+            const panels = sliceImageIntoAdaptiveRuledPanels(enhancedCanvas, survey);
             const totalTasks = 1 + panels.length;
+            panelTotalExpected = totalTasks;
+            let doneCount = 0;
+            setAiExtractProgress(true, `Pass 2/4: Tracing exterior + ${panels.length} zoomed tiles (${recon.overallWidthM}m × ${recon.overallDepthM}m)...`, 24);
 
-            // Specialist 2A: Exterior Perimeter Loop (FULL ruled image!)
-            const extTask = callGeminiRest({
-              parts: [
-                { inlineData: { mimeType: "image/jpeg", data: ruledOverviewB64 } },
-                {
-                  text: [
-                    "PASS 2A — EXTERIOR PERIMETER LOOP SPECIALIST.",
-                    "Walk CLOCKWISE around the ENTIRE outer masonry perimeter of the building reading exact (u1,v1)->(u2,v2) off the blue 0..1000 ruler borders.",
-                    "Capture EVERY jog, recess, L/T/U cutout, wing, bay window, porch/veranda boundary wall, and curved wall chord (`zone:\"curve\"`) — PLUS every exterior door & window with exact `offsetFrac`!",
-                    "Do NOT emit interior room partitions in this pass (only exterior shell + porch/carport edges).",
-                    surveyBrief,
-                    "",
-                    buildUvRulesText(),
-                    "",
-                    conversationSummary.slice(-2200)
-                  ].join("\n")
-                }
-              ],
-              systemText: baseSystem,
-              responseMimeType: "application/json",
-              responseSchema: CALCULATOR_UV_WALL_SCHEMA,
-              maxOutputTokens: 12288,
-              includeHistory: false,
-              thinkingLevel: "HIGH",
-              timeoutMs: 75000
-            }).then((raw) => {
+            // Controlled concurrency (2 at a time) with up to 2 automatic retries per tile so mobile LTE / Vercel NEVER drops half the plan!
+            const taskFactories = [
+              // Specialist 2A: Exterior Perimeter Loop
+              async () => {
+                const raw = await callGeminiRest({
+                  parts: [
+                    { inlineData: { mimeType: "image/jpeg", data: ruledOverviewB64 } },
+                    {
+                      text: [
+                        "PASS 2A — EXTERIOR PERIMETER LOOP SPECIALIST.",
+                        "Walk CLOCKWISE around the ENTIRE outer masonry perimeter of the building reading exact (u1,v1)->(u2,v2) off the blue 0..1000 ruler borders.",
+                        "Capture EVERY jog, stepped wing, recess, L/T/U cutout, balcony/terrace/veranda boundary, lift shaft wall, stairwell enclosure, and curved wall chord (`zone:\"curve\"`) — PLUS every exterior door & window with exact `offsetFrac`!",
+                        "Do NOT emit thin interior room partitions in this pass.",
+                        surveyBrief, "", buildUvRulesText(), "", conversationSummary.slice(-2000)
+                      ].join("\n")
+                    }
+                  ],
+                  systemText: baseSystem,
+                  responseMimeType: "application/json",
+                  responseSchema: CALCULATOR_UV_WALL_SCHEMA,
+                  maxOutputTokens: 16384,
+                  includeHistory: false,
+                  thinkingLevel: "HIGH",
+                  timeoutMs: 85000
+                });
+                const ws = JSON.parse(extractCleanJsonStr(raw))?.walls;
+                if (!Array.isArray(ws) || ws.length < 3) throw new Error("Exterior loop returned too few walls.");
+                return ws;
+              },
+              // Specialist 2B: Adaptive 4 or 6 Overlapping Zoomed Ruled Tiles
+              ...panels.map((panel) => async () => {
+                const raw = await callGeminiRest({
+                  parts: [
+                    { inlineData: { mimeType: panel.mimeType, data: panel.base64 } },
+                    {
+                      text: [
+                        `PASS 2B — ZOOMED RULED TILE: ${panel.label} (${panel.id}).`,
+                        `The blue ruler on THIS cropped tile shows exact GLOBAL coordinates u=${panel.u0}..${panel.u1}, v=${panel.v0}..${panel.v1}.`,
+                        "Digitize EVERY masonry wall segment visible inside THIS tile — exterior walls AND ALL interior partition walls (bedrooms, en-suites, WCs, baths, kitchens, pantries, utilities, closets/WIC, studies, foyers, corridors, stairwells, lift shafts, balcony edges) — plus ALL doors & windows!",
+                        "READ EVERY wall's exact (u1,v1)->(u2,v2) directly off the blue ruler ticks on the 4 borders! Do NOT rescale locally to 0..1000!",
+                        surveyBrief, "", buildUvRulesText(), "", conversationSummary.slice(-1500)
+                      ].join("\n")
+                    }
+                  ],
+                  systemText: baseSystem,
+                  responseMimeType: "application/json",
+                  responseSchema: CALCULATOR_UV_WALL_SCHEMA,
+                  maxOutputTokens: 16384,
+                  includeHistory: false,
+                  thinkingLevel: "MEDIUM",
+                  timeoutMs: 80000
+                });
+                const ws = JSON.parse(extractCleanJsonStr(raw))?.walls;
+                if (!Array.isArray(ws)) throw new Error(`Tile ${panel.id} invalid response.`);
+                return ws;
+              })
+            ];
+
+            const allResults = await runWithConcurrencyAndRetry(taskFactories, 2, 2, () => {
               doneCount++;
-              setAiExtractProgress(true, `Pass 2/4: Traced exterior loop (${doneCount}/${totalTasks})...`, 28 + Math.round((doneCount / totalTasks) * 38));
-              return JSON.parse(extractCleanJsonStr(raw))?.walls || [];
+              setAiExtractProgress(true, `Pass 2/4: Completed ${doneCount}/${totalTasks} ruled scans...`, 24 + Math.round((doneCount / totalTasks) * 34));
             });
 
-            // Specialist 2B: 4x Overlapping Zoomed Ruled Quadrants (INTERIOR PARTITIONS + ALL OPENINGS!)
-            const panelTasks = panels.map((panel) => callGeminiRest({
-              parts: [
-                { inlineData: { mimeType: panel.mimeType, data: panel.base64 } },
-                {
-                  text: [
-                    `PASS 2B — ZOOMED RULED QUADRANT: ${panel.label} (${panel.id}).`,
-                    `The blue ruler on THIS cropped image shows exact GLOBAL coordinates u=${panel.u0}..${panel.u1}, v=${panel.v0}..${panel.v1}.`,
-                    "Digitize EVERY masonry wall visible inside this zoomed quadrant — especially ALL thin INTERIOR partition walls between bedrooms, toilets/WCs, bathrooms, corridors, lobbies, dining, kitchen, stores, and staircases — plus ALL doors & windows!",
-                    "READ EVERY wall's exact (u1,v1)->(u2,v2) directly off the blue ruler ticks on the 4 edges of this image! Do NOT rescale locally to 0..1000!",
-                    surveyBrief,
-                    "",
-                    buildUvRulesText(),
-                    "",
-                    conversationSummary.slice(-1800)
-                  ].join("\n")
-                }
-              ],
-              systemText: baseSystem,
-              responseMimeType: "application/json",
-              responseSchema: CALCULATOR_UV_WALL_SCHEMA,
-              maxOutputTokens: 12288,
-              includeHistory: false,
-              thinkingLevel: "MEDIUM",
-              timeoutMs: 75000
-            }).then((raw) => {
-              doneCount++;
-              setAiExtractProgress(true, `Pass 2/4: Scanned quadrant ${panel.id} (${doneCount}/${totalTasks})...`, 28 + Math.round((doneCount / totalTasks) * 38));
-              return JSON.parse(extractCleanJsonStr(raw))?.walls || [];
-            }));
-
-            const allResults = await Promise.allSettled([extTask, ...panelTasks]);
             const rawUvWalls = [];
             let okCount = 0;
             allResults.forEach((r) => {
@@ -8285,6 +8558,53 @@
               scanMode = "panels";
               panelCountUsed = okCount;
             }
+
+            // ===== PASS 2C: TARGETED MISSING-ROOM RESCUE SPECIALIST =====
+            if (collectedWalls.length >= 3 && Array.isArray(survey.rooms) && survey.rooms.length >= 3) {
+              const preCov = computeRoomCoverage(collectedWalls, survey.rooms, calib);
+              if (preCov.uncoveredRooms.length > 0) {
+                const clusters = clusterUncoveredRooms(preCov.uncoveredRooms, 3);
+                if (clusters.length > 0) {
+                  setAiExtractProgress(true, `Pass 2C: Rescuing ${preCov.uncoveredRooms.length} missed room(s) (${clusters.length} zoomed zone${clusters.length > 1 ? "s" : ""})...`, 62);
+                  const rescueTasks = clusters.map((cl) => async () => {
+                    const crop = renderCropRuledImageB64(enhancedCanvas, cl.u0, cl.v0, cl.u1, cl.v1, 1320, 0.86);
+                    const raw = await callGeminiRest({
+                      parts: [
+                        { inlineData: { mimeType: crop.mimeType, data: crop.base64 } },
+                        {
+                          text: [
+                            `PASS 2C — MISSING-ROOM WALL RESCUE (GLOBAL RULER u=${crop.u0}..${crop.u1}, v=${crop.v0}..${crop.v1}).`,
+                            `Our automated check found missing walls around: ${cl.names.join(", ")}.`,
+                            "Emit EVERY solid masonry wall forming those rooms and any adjacent partitions/balconies/WCs/closets/stairs/lift walls visible in this zoomed crop, PLUS every door & window on them!",
+                            "Read exact global (u1,v1)->(u2,v2) straight off the blue ruler borders.",
+                            buildUvRulesText()
+                          ].join("\n")
+                        }
+                      ],
+                      systemText: baseSystem,
+                      responseMimeType: "application/json",
+                      responseSchema: CALCULATOR_UV_WALL_SCHEMA,
+                      maxOutputTokens: 12288,
+                      includeHistory: false,
+                      thinkingLevel: "HIGH",
+                      timeoutMs: 80000
+                    });
+                    const ws = JSON.parse(extractCleanJsonStr(raw))?.walls;
+                    return Array.isArray(ws) ? ws : [];
+                  });
+                  const rescueRes = await runWithConcurrencyAndRetry(rescueTasks, 2, 1);
+                  const rescuedUv = [];
+                  rescueRes.forEach((r) => {
+                    if (r.status === "fulfilled" && Array.isArray(r.value)) rescuedUv.push(...r.value);
+                  });
+                  if (rescuedUv.length > 0) {
+                    const rescuedM = projectUvWallsToMeters(rescuedUv, calib, defaultWallH);
+                    collectedWalls.push(...rescuedM);
+                    rescuedWallsCount = rescuedM.length;
+                  }
+                }
+              }
+            }
           }
         } else {
           // ===== CAD / DXF / IFC / PDF / MULTI-STOREY TEXT PATH =====
@@ -8296,10 +8616,7 @@
                   text: [
                     "PASS 1 — ARCHITECTURAL/CAD BLUEPRINT SURVEY (Do NOT list walls yet).",
                     "Read the entire attached CAD/BIM/PDF/text plan and return exact `projectName`, `footprintShape`, `storeyCount`, `overallWidthM`, `overallDepthM`, `defaultWallHeightM`, `gridAxesX`, `gridAxesY`, `rooms[]`, `slabPolygons[]`, and block/mix settings.",
-                    structBlock,
-                    "",
-                    "Conversation context:",
-                    conversationSummary
+                    structBlock, "", "Conversation context:", conversationSummary
                   ].join("\n")
                 }
               ],
@@ -8386,7 +8703,7 @@
           gridAxesX: survey?.gridAxesX || [],
           gridAxesY: survey?.gridAxesY || []
         };
-        setAiExtractProgress(true, "Pass 3/4: Welding corners, T-junctions & grid axes...", 72);
+        setAiExtractProgress(true, "Pass 3/4: Welding corners, T-junctions & grid axes...", 70);
         let healed = healExtractedGeometry(collectedWalls, healOpts);
         const slabPolysFromUv = calib && survey?.slabPolygonsUV ? projectUvSlabPolysToMeters(survey.slabPolygonsUV, calib) : [];
         const baseSurveyObj = {
@@ -8405,16 +8722,20 @@
           shiftMinX = Number.isFinite(mnx) ? mnx : 0;
           shiftMinY = Number.isFinite(mny) ? mny : 0;
         }
+        let cov = (calib && Array.isArray(survey?.rooms)) ? computeRoomCoverage(healed.walls, survey.rooms, calib) : { coveredCount: 0, totalCount: 0, pct: 0, uncoveredRooms: [], roomBoxes: [] };
         let audit = {
-          mode: scanMode, panelCount: panelCountUsed, storeyCount: nextProject.storeyCount,
-          ...healed.stats, isMatch: true, confidence: 0, issues: [], repairedCount: 0
+          mode: scanMode, panelCount: panelCountUsed, panelTotal: panelTotalExpected, rescuedWalls: rescuedWallsCount,
+          storeyCount: nextProject.storeyCount,
+          roomsCovered: cov.coveredCount, roomsTotal: cov.totalCount,
+          uncoveredRoomNames: cov.uncoveredRooms.map((r) => r.name),
+          ...healed.stats, isMatch: true, confidence: cov.totalCount ? cov.pct : 0, issues: [], repairedCount: 0
         };
 
-        // ===== PASS 4: 2-ROUND VISUAL OVERLAY SELF-CHECK & AUTO-REPAIR LOOP =====
+        // ===== PASS 4: 2-ROUND ROOM-CHECKLIST-AWARE LIVE OVERLAY QA =====
         if (nextProject.wallCount >= 2 && (isImagePlan || docSummary)) {
           const maxRounds = (isImagePlan && rawImg && calib) ? 2 : 1;
           for (let round = 1; round <= maxRounds; round++) {
-            setAiExtractProgress(true, `Pass 4/4: Overlay self-check round ${round}/${maxRounds}...`, 78 + round * 9);
+            setAiExtractProgress(true, `Pass 4/4: Overlay & room QA round ${round}/${maxRounds}...`, 76 + round * 9);
             try {
               const checkFloor = 0;
               if (isImagePlan && rawImg && calib) {
@@ -8422,36 +8743,38 @@
                 const overlayPngB64 = renderOverlayVerificationPng(rawImg, nextProject, overlayMeta, checkFloor);
                 const floorLabels = parseWallLayouts(nextProject)
                   .filter((s) => (s.fl || 0) === checkFloor)
-                  .map((s, i) => `W${i + 1}:${s.label}`).slice(0, 80).join(", ");
+                  .map((s, i) => `W${i + 1}:${s.label}`).slice(0, 100).join(", ");
+                const missingListTxt = cov.uncoveredRooms.length
+                  ? `AUTOMATICALLY DETECTED MISSING/INCOMPLETE ROOMS (${cov.uncoveredRooms.length}/${cov.totalCount}): ${cov.uncoveredRooms.map((r) => `${r.name} [u=${Math.round(r.uMin)}..${Math.round(r.uMax)}, v=${Math.round(r.vMin)}..${Math.round(r.vMax)}]`).join("; ")}`
+                  : `All ${cov.totalCount} inventoried rooms currently have enclosing walls — verify accuracy wall by wall.`;
                 const vRaw = await callGeminiRest({
                   parts: [
                     { text: "IMAGE 1 — CLEAN ORIGINAL FLOOR PLAN:" },
                     { inlineData: { mimeType: mediaMime, data: mediaB64 } },
-                    { text: "IMAGE 2 — LIVE OVERLAY (OUR EXTRACTED WALLS DRAWN IN GLOWING CYAN + YELLOW WINDOWS + AMBER DOORS DIRECTLY ON TOP OF YOUR PLAN WITH BLUE 0..1000 RULER):" },
+                    { text: "IMAGE 2 — LIVE OVERLAY (OUR EXTRACTED WALLS IN GLOWING CYAN + YELLOW WINDOWS + AMBER DOORS DIRECTLY ON TOP OF YOUR PLAN WITH BLUE 0..1000 RULER):" },
                     { inlineData: { mimeType: "image/jpeg", data: overlayPngB64 } },
                     {
                       text: [
-                        `PASS 4 (ROUND ${round}/${maxRounds}) — RUTHLESS VISUAL OVERLAY QA.`,
-                        "Compare IMAGE 2 carefully room by room:",
-                        "1. ANY black masonry wall line visible on the drawing with NO glowing cyan line covering it -> MUST be added to `wallsToAddUV[]` using the blue 0..1000 ruler ticks!",
-                        "2. ANY glowing cyan line sitting over empty white floor, text, dimension line, or roof overhang -> MUST be listed in `wallLabelsToRemove[]` (e.g. \"W7\").",
-                        "3. ANY missing wing, toilet/WC wall, kitchen partition, corridor wall, stair wall, or curved chord -> ADD IT in `wallsToAddUV[]`!",
-                        `Existing wall tags on Ground Floor: ${floorLabels}`,
-                        "If ALL walls are tightly covered in cyan with no major missing/ghost walls, return `isMatch: true`, `confidence: 88-98`, empty removal/add arrays."
+                        `PASS 4 (ROUND ${round}/${maxRounds}) — RUTHLESS VISUAL OVERLAY & ROOM-BY-ROOM QA.`,
+                        missingListTxt,
+                        "Inspect IMAGE 2 room by room against IMAGE 1:",
+                        "1. ANY black masonry wall line visible with NO glowing cyan line covering it -> MUST be added in `wallsToAddUV[]` using the blue 0..1000 ruler ticks!",
+                        "2. ANY glowing cyan line over empty floor, text, dimension line, or roof overhang -> list in `wallLabelsToRemove[]` (e.g. \"W7\").",
+                        "3. Do NOT return `isMatch: true` or high confidence if ANY room in the missing list still has uncovered walls!",
+                        `Existing wall tags on Ground Floor: ${floorLabels}`
                       ].join("\n")
                     }
                   ],
-                  systemText: "You are a ruthless structural QA inspector inspecting a cyan CAD overlay directly on top of an architectural plan. Spot EVERY uncovered black wall line and EVERY wrong cyan line using the blue 0..1000 ruler.",
+                  systemText: "You are a ruthless Chartered QA Inspector inspecting a cyan CAD overlay on top of an architectural floor plan. NEVER give 90%+ confidence if ANY room or wing is missing cyan walls!",
                   responseMimeType: "application/json",
                   responseSchema: CALCULATOR_OVERLAY_VERIFY_SCHEMA,
-                  maxOutputTokens: 12288,
+                  maxOutputTokens: 16384,
                   includeHistory: false,
                   thinkingLevel: "HIGH",
-                  timeoutMs: 75000
+                  timeoutMs: 85000
                 });
                 const repair = JSON.parse(extractCleanJsonStr(vRaw));
-                audit.isMatch = Boolean(repair?.isMatch);
-                audit.confidence = Math.max(0, Math.min(100, Math.round(Number(repair?.confidence) || 0)));
+                const aiConf = Math.max(0, Math.min(100, Math.round(Number(repair?.confidence) || 0)));
                 audit.issues = Array.isArray(repair?.issues) ? repair.issues.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 5) : [];
 
                 const addedMeters = Array.isArray(repair?.wallsToAddUV) && repair.wallsToAddUV.length
@@ -8473,14 +8796,22 @@
                     });
                     shiftMinX = Number.isFinite(mnx) ? mnx : 0;
                     shiftMinY = Number.isFinite(mny) ? mny : 0;
-                    audit = { ...audit, ...healed.stats, repairedCount: (audit.repairedCount || 0) + patched.repairedCount };
+                    cov = (calib && Array.isArray(survey?.rooms)) ? computeRoomCoverage(healed.walls, survey.rooms, calib) : cov;
+                    audit = {
+                      ...audit, ...healed.stats,
+                      roomsCovered: cov.coveredCount, roomsTotal: cov.totalCount,
+                      uncoveredRoomNames: cov.uncoveredRooms.map((r) => r.name),
+                      repairedCount: (audit.repairedCount || 0) + patched.repairedCount
+                    };
                   }
-                  if (audit.isMatch && audit.confidence >= 88 && addedMeters.length === 0) break;
-                } else {
-                  break; // Already clean match!
                 }
+                // Honest confidence cap — NEVER claim 95% match when rooms are still missing walls!
+                const cappedConf = cov.totalCount > 0 ? Math.min(aiConf || cov.pct, Math.max(15, cov.pct + 10)) : aiConf;
+                const missingAnyPanel = panelTotalExpected > 0 && panelCountUsed < panelTotalExpected;
+                audit.confidence = missingAnyPanel ? Math.min(cappedConf, 78) : cappedConf;
+                audit.isMatch = Boolean(repair?.isMatch) && cov.uncoveredRooms.length <= Math.floor(cov.totalCount * 0.15) && !missingAnyPanel;
+                if (audit.isMatch && audit.confidence >= 88 && addedMeters.length === 0) break;
               } else {
-                // CAD / PDF fallback 2D blueprint verification
                 const checkPngB64 = renderExtractedPlanCheckPng(nextProject, checkFloor);
                 const vRaw = await callGeminiRest({
                   parts: [
@@ -8522,6 +8853,15 @@
           }
         }
 
+        // Persist shifted room-name boxes inside planAuditJson so 2D Plan displays real architectural room labels!
+        if (cov.roomBoxes && cov.roomBoxes.length) {
+          audit.roomBoxes = cov.roomBoxes.slice(0, 48).map((rb) => ({
+            ...rb,
+            x1: round2(rb.x1 - shiftMinX), y1: round2(rb.y1 - shiftMinY),
+            x2: round2(rb.x2 - shiftMinX), y2: round2(rb.y2 - shiftMinY)
+          }));
+        }
+
         // Save in-memory overlay image & calibrated bounds so user can visually verify in Calculator "Overlay" tab!
         if (isImagePlan && calib) {
           state.activePlanOverlayDataUrl = `data:${mediaMime};base64,${mediaB64}`;
@@ -8542,12 +8882,13 @@
         closeAiOverlay();
         switchTab(1);
         const storeyMsg = nextProject.storeyCount > 1 ? ` across ${nextProject.storeyCount} storeys` : "";
-        const panelMsg = audit.mode === "panels" ? ` (${audit.panelCount} ruled passes)` : "";
-        const fixMsg = audit.repairedCount > 0 ? `, ${audit.repairedCount} overlay fixes` : "";
+        const panelMsg = audit.mode === "panels" ? ` (${audit.panelCount}/${audit.panelTotal || audit.panelCount} scans)` : "";
+        const roomMsg = audit.roomsTotal > 0 ? `, ${audit.roomsCovered}/${audit.roomsTotal} rooms` : "";
+        const fixMsg = audit.repairedCount > 0 ? `, ${audit.repairedCount} fixes` : "";
         const hasInferredSills = parseWallLayouts(nextProject).some((s) => Array.isArray(s.openings) && s.openings.some((o) => o.type === "window" && o.inferred));
         showToast(hasInferredSills
-          ? `Loaded ${nextProject.wallCount} walls${storeyMsg}${panelMsg}${fixMsg}! Check Overlay / 2D Plan & assumed (~) sills.`
-          : `Loaded ${nextProject.wallCount} verified walls${storeyMsg}${panelMsg}${fixMsg}!`);
+          ? `Loaded ${nextProject.wallCount} walls${storeyMsg}${panelMsg}${roomMsg}${fixMsg}! Check Overlay & assumed (~) sills.`
+          : `Loaded ${nextProject.wallCount} walls${storeyMsg}${panelMsg}${roomMsg}${fixMsg}!`);
       } catch (err) {
         showToast(err.message || "Could not extract 3D geometry.");
       } finally {

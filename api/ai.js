@@ -52,7 +52,7 @@ function buildPayloadWithThinking(body, model) {
   if (model.includes("hydrogen") || model.includes("3.8")) {
     if (!gc.thinkingConfig) gc.thinkingConfig = { thinkingLevel: "LOW" };
   } else if (model.includes("3.5-flash-lite")) {
-    if (!gc.thinkingConfig) gc.thinkingConfig = { thinkingLevel: "MINIMAL" };
+    gc.thinkingConfig = { thinkingLevel: "MINIMAL" };
   } else {
     delete gc.thinkingConfig;
   }
@@ -97,43 +97,59 @@ module.exports = async function handler(req, res) {
 
   const stream = Boolean(payload.stream);
   const action = stream ? "streamGenerateContent?alt=sse" : "generateContent";
+  const perModelTimeoutMs = stream ? 60000 : 50000;
+
+  async function fetchWithTimeout(url, opts, timeoutMs) {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...opts, signal: ctrl.signal });
+    } finally {
+      clearTimeout(tid);
+    }
+  }
 
   try {
     if (appCheckDebugToken && appCheckDebugToken !== "configure_in_secrets") {
       const appCheckToken = await getFirebaseAppCheckToken(appCheckDebugToken);
-      const models = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
+      const models = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
       let lastStatus = 502;
       let lastDetail = "";
 
       for (const model of models) {
         const modelBody = buildPayloadWithThinking(payload.body, model);
         const url = `https://firebasevertexai.googleapis.com/v1beta/projects/${FIREBASE_PROJECT_ID}/models/${model}:${action}`;
-        let upstream = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": FIREBASE_API_KEY,
-            "X-Firebase-AppId": FIREBASE_APP_ID,
-            "X-Firebase-AppCheck": appCheckToken
-          },
-          body: JSON.stringify(modelBody)
-        });
-
-        if (upstream.status === 400 && modelBody.generationConfig?.responseSchema) {
-          delete modelBody.generationConfig.responseSchema;
-          upstream = await fetch(url, {
+        const reqHeaders = {
+          "Content-Type": "application/json",
+          "x-goog-api-key": FIREBASE_API_KEY,
+          "X-Firebase-AppId": FIREBASE_APP_ID,
+          "X-Firebase-AppCheck": appCheckToken
+        };
+        let upstream;
+        try {
+          upstream = await fetchWithTimeout(url, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": FIREBASE_API_KEY,
-              "X-Firebase-AppId": FIREBASE_APP_ID,
-              "X-Firebase-AppCheck": appCheckToken
-            },
+            headers: reqHeaders,
             body: JSON.stringify(modelBody)
-          });
+          }, perModelTimeoutMs);
+
+          if (upstream.status === 400 && modelBody.generationConfig?.responseSchema) {
+            delete modelBody.generationConfig.responseSchema;
+            modelBody.generationConfig.responseMimeType = modelBody.generationConfig.responseMimeType || "application/json";
+            upstream = await fetchWithTimeout(url, {
+              method: "POST",
+              headers: reqHeaders,
+              body: JSON.stringify(modelBody)
+            }, perModelTimeoutMs);
+          }
+        } catch (fetchErr) {
+          lastStatus = 504;
+          lastDetail = fetchErr?.name === "AbortError" ? `${model} timed out` : String(fetchErr?.message || fetchErr);
+          continue;
         }
 
         if (upstream.ok) {
+          res.setHeader("X-BM-Model", model);
           if (stream) {
             res.status(200);
             res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
@@ -168,20 +184,29 @@ module.exports = async function handler(req, res) {
         const sep = action.includes("?") ? "&" : "?";
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${action}${sep}key=${encodeURIComponent(geminiApiKey)}`;
         const cleanBody = buildPayloadWithThinking(payload.body, model);
-        let upstream = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(cleanBody)
-        });
-        if (upstream.status === 400 && cleanBody.generationConfig?.responseSchema) {
-          delete cleanBody.generationConfig.responseSchema;
-          upstream = await fetch(url, {
+        let upstream;
+        try {
+          upstream = await fetchWithTimeout(url, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(cleanBody)
-          });
+          }, perModelTimeoutMs);
+          if (upstream.status === 400 && cleanBody.generationConfig?.responseSchema) {
+            delete cleanBody.generationConfig.responseSchema;
+            cleanBody.generationConfig.responseMimeType = cleanBody.generationConfig.responseMimeType || "application/json";
+            upstream = await fetchWithTimeout(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(cleanBody)
+            }, perModelTimeoutMs);
+          }
+        } catch (fetchErr) {
+          lastStatus = 504;
+          lastDetail = fetchErr?.name === "AbortError" ? `${model} timed out` : String(fetchErr?.message || fetchErr);
+          continue;
         }
         if (upstream.ok) {
+          res.setHeader("X-BM-Model", model);
           if (stream) {
             res.status(200);
             res.setHeader("Content-Type", "text/event-stream; charset=utf-8");

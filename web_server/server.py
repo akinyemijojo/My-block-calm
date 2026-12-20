@@ -90,7 +90,7 @@ def _with_thinking_config(body, model):
     if 'hydrogen' in model or '3.8' in model:
         gc.setdefault('thinkingConfig', {'thinkingLevel': 'LOW'})
     elif '3.5-flash-lite' in model:
-        gc.setdefault('thinkingConfig', {'thinkingLevel': 'MINIMAL'})
+        gc['thinkingConfig'] = {'thinkingLevel': 'MINIMAL'}
     else:
         gc.pop('thinkingConfig', None)
     return cloned
@@ -259,10 +259,11 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         base_body = payload.get('body') or {}
 
         try:
+            timeout_sec = 60 if stream else 50
             if debug_tok:
                 ac_tok = _get_appcheck_token(debug_tok)
                 last_code, last_msg = 502, ''
-                for model in ('gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'):
+                for model in ('gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'):
                     m_body = _with_thinking_config(base_body, model)
                     url = f'https://firebasevertexai.googleapis.com/v1beta/projects/{FIREBASE_PROJECT_ID}/models/{model}:{action}'
                     headers = {
@@ -273,10 +274,11 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     }
                     try:
                         req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
-                        with urllib.request.urlopen(req, timeout=45) as resp:
+                        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
                             raw = resp.read()
                             self.send_response(200)
                             self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
+                            self.send_header('X-BM-Model', model)
                             self.send_header('Cache-Control', 'no-store')
                             self.send_header('Content-Length', str(len(raw)))
                             self.end_headers()
@@ -286,13 +288,16 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                         last_code = e.code
                         last_msg = e.read().decode('utf-8', errors='ignore')[:240]
                         if last_code == 400 and (m_body.get('generationConfig') or {}).get('responseSchema'):
-                            m_body['generationConfig'].pop('responseSchema', None)
+                            gc = m_body.setdefault('generationConfig', {})
+                            gc.pop('responseSchema', None)
+                            gc.setdefault('responseMimeType', 'application/json')
                             try:
                                 req2 = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
-                                with urllib.request.urlopen(req2, timeout=45) as resp2:
+                                with urllib.request.urlopen(req2, timeout=timeout_sec) as resp2:
                                     raw2 = resp2.read()
                                     self.send_response(200)
                                     self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
+                                    self.send_header('X-BM-Model', model)
                                     self.send_header('Cache-Control', 'no-store')
                                     self.send_header('Content-Length', str(len(raw2)))
                                     self.end_headers()
@@ -300,6 +305,9 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                                     return
                             except Exception:
                                 pass
+                    except Exception as exc:
+                        last_code = 504
+                        last_msg = str(exc)[:240]
                 if not gemini_key:
                     self._send_json(last_code, {'error': f'AI service HTTP {last_code}', 'detail': last_msg})
                     return
@@ -312,10 +320,11 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     m_body = _with_thinking_config(base_body, model)
                     try:
                         req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers={'Content-Type': 'application/json'}, method='POST')
-                        with urllib.request.urlopen(req, timeout=45) as resp:
+                        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
                             raw = resp.read()
                             self.send_response(200)
                             self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
+                            self.send_header('X-BM-Model', model)
                             self.send_header('Cache-Control', 'no-store')
                             self.send_header('Content-Length', str(len(raw)))
                             self.end_headers()
@@ -324,6 +333,27 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     except urllib.error.HTTPError as e:
                         last_code = e.code
                         last_msg = e.read().decode('utf-8', errors='ignore')[:240]
+                        if last_code == 400 and (m_body.get('generationConfig') or {}).get('responseSchema'):
+                            gc = m_body.setdefault('generationConfig', {})
+                            gc.pop('responseSchema', None)
+                            gc.setdefault('responseMimeType', 'application/json')
+                            try:
+                                req2 = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers={'Content-Type': 'application/json'}, method='POST')
+                                with urllib.request.urlopen(req2, timeout=timeout_sec) as resp2:
+                                    raw2 = resp2.read()
+                                    self.send_response(200)
+                                    self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
+                                    self.send_header('X-BM-Model', model)
+                                    self.send_header('Cache-Control', 'no-store')
+                                    self.send_header('Content-Length', str(len(raw2)))
+                                    self.end_headers()
+                                    self.wfile.write(raw2)
+                                    return
+                            except Exception:
+                                pass
+                    except Exception as exc:
+                        last_code = 504
+                        last_msg = str(exc)[:240]
                 self._send_json(last_code, {'error': f'AI service HTTP {last_code}', 'detail': last_msg})
         except Exception as exc:
             self._send_json(502, {'error': str(exc)})

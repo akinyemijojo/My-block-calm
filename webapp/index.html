@@ -578,6 +578,100 @@
       padding: 6px 8px;
       font-size: 12.5px;
     }
+    .ai-zone-card {
+      align-self: flex-start;
+      width: min(100%, 440px);
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      border-radius: 14px;
+      padding: 12px;
+      color: var(--text);
+    }
+    .ai-zone-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      margin-top: 8px;
+    }
+    .ai-zone-choices {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .ai-zone-pill {
+      padding: 6px 9px;
+      min-height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ai-zone-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .ai-zone-pill.exclude.active {
+      background: #EF4444;
+      border-color: #EF4444;
+      color: #fff;
+    }
+    .zone-strip {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+      padding: 8px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.06);
+      border: 1px solid var(--border);
+    }
+    .zone-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      background: rgba(56, 189, 248, 0.14);
+      color: #38BDF8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .zone-badge.excluded {
+      background: rgba(239, 68, 68, 0.12);
+      color: #F87171;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .zone-toggle-btn {
+      padding: 4px 9px;
+      min-height: 28px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .zone-toggle-btn.included {
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #10B981;
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .zone-toggle-btn.excluded {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #F87171;
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .wall-card-excluded {
+      opacity: 0.62;
+    }
     .elev-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -1198,6 +1292,8 @@
       cadRafId: 0,
       cadRafPending: false,
       aiHeightPromptDismissedKey: "",
+      aiZonePromptDismissedKey: "",
+      aiZoneSelections: {},
       // AI State
       aiConversations: [],
       activeConvId: null,
@@ -1263,6 +1359,8 @@
         wallCount: 1,
         wallDimensionsText: "",
         wallLayoutJson: "",
+        footprintShape: "",
+        slabPolygonsJson: "",
         doorCount: 1,
         doorWidthM: 0.9,
         doorHeightM: 2.1,
@@ -1905,6 +2003,154 @@
       return dc * dw * dh + wc * ww * wh;
     }
 
+    /* Non-Rectangular Footprint, Zone & Curve Helpers */
+    function normalizeZoneType(raw) {
+      const s = String(raw || "main").toLowerCase().trim();
+      if (!s) return "main";
+      if (/(porch|sit[- ]?out|stoop|entrance[- ]?deck)/.test(s)) return "porch";
+      if (/(verand|terrace|patio|deck|open[- ]?corridor)/.test(s)) return "veranda";
+      if (/(balcon|loggia|mezz)/.test(s)) return "balcony";
+      if (/(parapet|dwarf|low[- ]?wall|planter)/.test(s)) return "parapet";
+      if (/(carport|garage|portico|parking)/.test(s)) return "carport";
+      if (/(curve|arc|round|radius|circular|spiral)/.test(s)) return "curve";
+      if (/(bay[- ]?win|bow[- ]?win|chamfer|octag|polygon|angled)/.test(s) || s === "bay") return "bay";
+      if (/(wing|annex|extension|l[- ]?wing|rear[- ]?wing)/.test(s)) return "wing";
+      if (/(fence|perimeter|gate[- ]?house|security)/.test(s)) return "fence";
+      if (/(bq|boys|maid|servant|gen|generator|pump|septic|outbuilding)/.test(s)) return "outbuilding";
+      if (/(stair|atrium|courtyard)/.test(s)) return "stair";
+      if (s === "other" || s === "special") return "other";
+      return "main";
+    }
+
+    function getZoneDisplayLabel(zone) {
+      const z = normalizeZoneType(zone);
+      const map = {
+        main: "Main",
+        porch: "Porch",
+        veranda: "Veranda",
+        balcony: "Balcony",
+        parapet: "Parapet",
+        carport: "Carport",
+        curve: "Curve",
+        bay: "Bay",
+        wing: "Wing",
+        fence: "Fence",
+        outbuilding: "Outbuilding",
+        stair: "Stair",
+        other: "Special"
+      };
+      return map[z] || "Special";
+    }
+
+    function isWallIncluded(seg) {
+      return seg?.included !== false;
+    }
+
+    function parseSlabPolygons(p) {
+      try {
+        const arr = p?.slabPolygonsJson ? JSON.parse(p.slabPolygonsJson) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function computeConvexHull2D(rawPts) {
+      const pts = [];
+      rawPts.forEach((pt) => {
+        if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return;
+        if (!pts.some((q) => Math.hypot(q.x - pt.x, q.y - pt.y) < 0.05)) pts.push({ x: pt.x, y: pt.y });
+      });
+      if (pts.length <= 2) return pts;
+      pts.sort((a, b) => (a.x !== b.x ? a.x - b.x : a.y - b.y));
+      const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+      const lower = [];
+      for (const p of pts) {
+        while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+        lower.push(p);
+      }
+      const upper = [];
+      for (let i = pts.length - 1; i >= 0; i--) {
+        const p = pts[i];
+        while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+        upper.push(p);
+      }
+      lower.pop();
+      upper.pop();
+      return [...lower, ...upper];
+    }
+
+    function traceClosedWallLoop(walls) {
+      if (!Array.isArray(walls) || walls.length < 3) return null;
+      const EPS = 0.35;
+      const segs = walls.map((w) => ({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 }));
+      const used = new Array(segs.length).fill(false);
+      const poly = [{ x: segs[0].x1, y: segs[0].y1 }, { x: segs[0].x2, y: segs[0].y2 }];
+      used[0] = true;
+      for (let step = 1; step < segs.length; step++) {
+        const cur = poly[poly.length - 1];
+        let bestIdx = -1, bestDist = EPS, nextPt = null;
+        for (let i = 0; i < segs.length; i++) {
+          if (used[i]) continue;
+          const d1 = Math.hypot(segs[i].x1 - cur.x, segs[i].y1 - cur.y);
+          const d2 = Math.hypot(segs[i].x2 - cur.x, segs[i].y2 - cur.y);
+          if (d1 < bestDist) { bestDist = d1; bestIdx = i; nextPt = { x: segs[i].x2, y: segs[i].y2 }; }
+          if (d2 < bestDist) { bestDist = d2; bestIdx = i; nextPt = { x: segs[i].x1, y: segs[i].y1 }; }
+        }
+        if (bestIdx < 0 || !nextPt) break;
+        used[bestIdx] = true;
+        if (Math.hypot(nextPt.x - poly[0].x, nextPt.y - poly[0].y) < EPS) {
+          return poly.length >= 3 ? poly : null;
+        }
+        poly.push(nextPt);
+      }
+      const last = poly[poly.length - 1];
+      if (poly.length >= 3 && Math.hypot(last.x - poly[0].x, last.y - poly[0].y) < EPS * 1.4) {
+        return poly;
+      }
+      return null;
+    }
+
+    function expandPolygonOutward2D(pts, padM = 0.22) {
+      if (!Array.isArray(pts) || pts.length < 3) return pts || [];
+      let cx = 0, cy = 0;
+      pts.forEach((p) => { cx += p.x; cy += p.y; });
+      cx /= pts.length; cy /= pts.length;
+      return pts.map((p) => {
+        const dx = p.x - cx, dy = p.y - cy;
+        const d = Math.hypot(dx, dy) || 1;
+        return { x: p.x + (dx / d) * padM, y: p.y + (dy / d) * padM };
+      });
+    }
+
+    function buildZoneAwareSlabPoints(floorWalls, explicitPolys, floorIdx, midX, midY, padM = 0.22) {
+      const match = Array.isArray(explicitPolys) ? explicitPolys.find((sp) => (parseInt(sp?.fl, 10) || 0) === floorIdx && Array.isArray(sp?.pts) && sp.pts.length >= 3) : null;
+      if (match) {
+        const shifted = match.pts
+          .map((pair) => ({ x: Number(pair[0]) - midX, y: Number(pair[1]) - midY }))
+          .filter((pt) => Number.isFinite(pt.x) && Number.isFinite(pt.y));
+        if (shifted.length >= 3) return expandPolygonOutward2D(shifted, padM);
+      }
+      const extWalls = floorWalls.filter((w) => w.ext && w.included !== false);
+      const loop = traceClosedWallLoop(extWalls.length >= 3 ? extWalls : floorWalls);
+      if (loop && loop.length >= 3) return expandPolygonOutward2D(loop, padM);
+      const allPts = [];
+      floorWalls.forEach((w) => { allPts.push({ x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }); });
+      const hull = computeConvexHull2D(allPts);
+      if (hull.length >= 3) return expandPolygonOutward2D(hull, padM);
+      let fMinX = Infinity, fMaxX = -Infinity, fMinY = Infinity, fMaxY = -Infinity;
+      floorWalls.forEach((wc) => {
+        fMinX = Math.min(fMinX, wc.x1, wc.x2); fMaxX = Math.max(fMaxX, wc.x1, wc.x2);
+        fMinY = Math.min(fMinY, wc.y1, wc.y2); fMaxY = Math.max(fMaxY, wc.y1, wc.y2);
+      });
+      return [
+        { x: fMinX - padM, y: fMinY - padM },
+        { x: fMaxX + padM, y: fMinY - padM },
+        { x: fMaxX + padM, y: fMaxY + padM },
+        { x: fMinX - padM, y: fMaxY + padM }
+      ];
+    }
+
     function calculateMetrics(p) {
       const walls = getParsedWalls(p);
       const layouts = parseWallLayouts(p);
@@ -1919,18 +2165,26 @@
       const wastePct = Math.max(0, Number(p.wastageFactorPercent) || 0);
       const wasteMult = 1 + wastePct / 100.0;
 
+      let excludedWallCount = 0;
+      const excludedZoneSet = new Set();
       const storeyBreakdown = [];
       for (let f = 0; f < effStoreys; f++) {
-        let fGross = 0, fOpen = 0, fLen = 0, fDoors = 0, fWins = 0, fWallCnt = 0, fHSum = 0;
+        let fGross = 0, fOpen = 0, fLen = 0, fDoors = 0, fWins = 0, fWallCnt = 0, fHSum = 0, fExcluded = 0;
         walls.forEach((w, gIdx) => {
           if ((w.floorIndex || 0) !== f) return;
+          const seg = layouts[gIdx];
+          if (!isWallIncluded(seg)) {
+            fExcluded++;
+            excludedWallCount++;
+            excludedZoneSet.add(getZoneDisplayLabel(seg?.zone));
+            return;
+          }
           fWallCnt++;
           const h = Math.max(0, Number(w.height) || 0);
           const l = Math.max(0, Number(w.length) || 0);
           fGross += l * h;
           fLen += l;
           fHSum += h;
-          const seg = layouts[gIdx];
           if (seg && Array.isArray(seg.openings)) {
             const ops = resolveWallOpenings(w, seg);
             fDoors += ops.filter((o) => o.type === "door").length;
@@ -1950,6 +2204,7 @@
           floorIndex: f,
           floorName: formatStoreyName(f),
           wallCount: fWallCnt,
+          excludedWallCount: fExcluded,
           totalLengthM: fLen,
           avgHeightM: fAvgH,
           doorCount: fDoors,
@@ -1964,10 +2219,12 @@
       let gross = 0;
       let openings = 0;
       walls.forEach((w, gIdx) => {
+        const seg = layouts[gIdx];
+        if (!isWallIncluded(seg)) return;
         const h = Math.max(0, Number(w.height) || 0);
         const l = Math.max(0, Number(w.length) || 0);
         gross += l * h;
-        openings += getWallOpeningsAreaM2(w, layouts[gIdx]);
+        openings += getWallOpeningsAreaM2(w, seg);
       });
       const net = Math.max(0, gross - openings);
       const rawBlocks = blockArea > 0 ? net / blockArea : 0;
@@ -1992,6 +2249,8 @@
       return {
         storeyCount: effStoreys,
         storeyBreakdown,
+        excludedWallCount,
+        excludedZones: [...excludedZoneSet],
         grossWallAreaM2: gross,
         openingsAreaM2: openings,
         netWallAreaM2: net,
@@ -2849,16 +3108,47 @@
 
     function renderWallCardsHtml(walls, editorStorey = 0, effStoreys = 1) {
       const safeFloor = Math.max(0, Math.min((effStoreys || 1) - 1, editorStorey || 0));
+      const layouts = parseWallLayouts(state.activeProject);
       const floorEntries = [];
       walls.forEach((w, globalIdx) => {
-        if ((w.floorIndex || 0) === safeFloor) floorEntries.push({ w, globalIdx });
+        if ((w.floorIndex || 0) === safeFloor) floorEntries.push({ w, globalIdx, seg: layouts[globalIdx] });
       });
+      const specialZones = {};
+      walls.forEach((w, idx) => {
+        const z = normalizeZoneType(layouts[idx]?.zone);
+        if (z === "main") return;
+        if (!specialZones[z]) specialZones[z] = { zone: z, total: 0, included: 0 };
+        specialZones[z].total++;
+        if (isWallIncluded(layouts[idx])) specialZones[z].included++;
+      });
+      const zoneKeys = Object.keys(specialZones);
+      const zoneStripHtml = zoneKeys.length ? `
+        <div class="zone-strip">
+          <div style="width:100%;font-size:10.5px;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;">Special Zones (Tap to Include / Skip)</div>
+          ${zoneKeys.map((zk) => {
+            const info = specialZones[zk];
+            const allOn = info.included > 0;
+            return `<button type="button" class="zone-toggle-btn ${allOn ? "included" : "excluded"}" onclick="toggleAllWallsInZone('${zk}')">${escapeHtml(getZoneDisplayLabel(zk))} (${info.included}/${info.total}) ${allOn ? "&#10003;" : "Skipped"}</button>`;
+          }).join("")}
+        </div>
+      ` : "";
       const floorHeader = effStoreys > 1
         ? `<div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(formatStoreyName(safeFloor))} &bull; ${floorEntries.length} wall(s) (${walls.length} total across ${effStoreys} storeys)</div>`
         : "";
-      return floorHeader + floorEntries.map(({ w, globalIdx }, localIdx) => `
-        <div style="padding-top:10px;margin-top:8px;border-top:1px solid var(--border);">
-          <div style="font-size:11.5px;font-weight:800;color:var(--primary);margin-bottom:6px;">${effStoreys > 1 ? `${escapeHtml(formatStoreyShort(safeFloor))} &bull; ` : ""}Wall ${localIdx + 1}</div>
+      return zoneStripHtml + floorHeader + floorEntries.map(({ w, globalIdx, seg }, localIdx) => {
+        const zone = normalizeZoneType(seg?.zone);
+        const included = isWallIncluded(seg);
+        const wallName = seg?.label ? seg.label : `Wall ${localIdx + 1}`;
+        return `
+        <div class="${included ? "" : "wall-card-excluded"}" style="padding-top:10px;margin-top:8px;border-top:1px solid var(--border);">
+          <div class="row-between" style="margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <div style="font-size:11.5px;font-weight:800;color:var(--primary);">${effStoreys > 1 ? `${escapeHtml(formatStoreyShort(safeFloor))} &bull; ` : ""}${escapeHtml(wallName)}</div>
+              ${zone !== "main" ? `<span class="zone-badge ${included ? "" : "excluded"}">${escapeHtml(getZoneDisplayLabel(zone))}</span>` : ""}
+              ${!included ? `<span class="zone-badge excluded">No Blocks</span>` : ""}
+            </div>
+            <button type="button" class="zone-toggle-btn ${included ? "included" : "excluded"}" onclick="toggleWallZoneIncluded(${globalIdx})">${included ? "Included" : "Excluded"}</button>
+          </div>
           <div class="grid-2" style="margin-bottom:6px;">
             <div class="field" style="margin:0;"><label>Length (m)</label><input class="input" type="number" step="0.1" value="${w.length || ""}" placeholder="15.0" oninput="onSingleWallChanged(${globalIdx}, 'length', this.value)" /></div>
             <div class="field" style="margin:0;"><label>Height (m)</label><input class="input" type="number" step="0.1" value="${w.height || ""}" placeholder="3.0" oninput="onSingleWallChanged(${globalIdx}, 'height', this.value)" /></div>
@@ -2874,8 +3164,40 @@
             <div class="field" style="margin:0;"><label>Win H (m)</label><input class="input" type="number" step="0.05" value="${w.windowHeightM || ""}" placeholder="1.2" oninput="onSingleWallChanged(${globalIdx}, 'windowHeightM', this.value)" /></div>
           </div>
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
+
+    window.toggleWallZoneIncluded = function (wIdx) {
+      const p = state.activeProject;
+      const walls = getParsedWalls(p);
+      if (wIdx < 0 || wIdx >= walls.length) return;
+      const layouts = ensureWallLayoutForProject(p);
+      const curIncluded = isWallIncluded(layouts[wIdx]);
+      layouts[wIdx] = { ...layouts[wIdx], included: !curIncluded };
+      state.activeProject = { ...p, wallLayoutJson: JSON.stringify(layouts) };
+      const container = document.getElementById("wallsListContainer");
+      if (container) container.innerHTML = renderWallCardsHtml(walls, state.activeEditorStorey, getEffectiveStoreyCount(state.activeProject, walls));
+      refreshCalcLiveOutputs();
+      showToast(!curIncluded ? "Wall included in block count" : "Wall skipped (kept as dashed outline in 3D)");
+    };
+
+    window.toggleAllWallsInZone = function (zone) {
+      const z = normalizeZoneType(zone);
+      const p = state.activeProject;
+      const walls = getParsedWalls(p);
+      const layouts = ensureWallLayoutForProject(p);
+      const matching = layouts.filter((s) => normalizeZoneType(s?.zone) === z);
+      if (!matching.length) return;
+      const anyOn = matching.some((s) => isWallIncluded(s));
+      const nextState = !anyOn;
+      const updated = layouts.map((s) => normalizeZoneType(s?.zone) === z ? { ...s, included: nextState } : s);
+      state.activeProject = { ...p, wallLayoutJson: JSON.stringify(updated) };
+      const container = document.getElementById("wallsListContainer");
+      if (container) container.innerHTML = renderWallCardsHtml(walls, state.activeEditorStorey, getEffectiveStoreyCount(state.activeProject, walls));
+      refreshCalcLiveOutputs();
+      showToast(`${getZoneDisplayLabel(z)} ${nextState ? "included in" : "excluded from"} block count`);
+    };
 
     function renderCalcStoreyTabsHtml(effStoreys) {
       if (!effStoreys || effStoreys <= 1) return "";
@@ -3020,7 +3342,15 @@
         `;
       })() : "";
 
+      const isExcluded = !isWallIncluded(seg);
+      const zoneLbl = getZoneDisplayLabel(seg?.zone);
       const warningsHtml = `
+        ${isExcluded ? `
+          <div class="elev-badge-warn" style="color:#FCA5A5;background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.4);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span><strong>Excluded from block count (${escapeHtml(zoneLbl)}):</strong> Shown as dashed outline in 3D.</span>
+            <button type="button" class="zone-toggle-btn included" onclick="toggleWallZoneIncluded(${getActiveElevationWallIndex()})">Include Wall</button>
+          </div>
+        ` : ""}
         ${hasInferred ? `
           <div class="elev-badge-warn">
             <strong>Assumed sill heights (~):</strong> Some window heights were inferred automatically because no elevation was attached. Tap any window below to adjust its exact horizontal offset or sill height.
@@ -3703,6 +4033,7 @@
                 const openings = resolveWallOpenings(pw, seg);
                 wallConfigs.push({
                   idx: gIdx, floorIndex: fl, baseZ: fBaseZ, ext: seg.ext !== false,
+                  zone: normalizeZoneType(seg.zone), included: isWallIncluded(seg),
                   x1, y1, x2, y2, h: hVal,
                   openings,
                   doors: Array.isArray(seg.doors) && seg.doors.length ? seg.doors : evenlySpace(pw.doorCount || 0),
@@ -3713,6 +4044,7 @@
                 const fy = -2.0 - localIdx * 1.6;
                 wallConfigs.push({
                   idx: gIdx, floorIndex: fl, baseZ: fBaseZ, ext: false,
+                  zone: normalizeZoneType(seg?.zone), included: isWallIncluded(seg),
                   x1: -lVal / 2, y1: fy, x2: lVal / 2, y2: fy, h: hVal,
                   openings: resolveWallOpenings(pw, seg),
                   doors: evenlySpace(pw.doorCount || 0), wins: evenlySpace(pw.windowCount || 0),
@@ -3769,6 +4101,7 @@
         const lVal = Math.max(0.3, w.length || 10);
         wallConfigs = [{
           idx: selIdx, floorIndex: w.floorIndex || 0, baseZ: 0, ext: seg ? seg.ext !== false : true,
+          zone: normalizeZoneType(seg?.zone), included: isWallIncluded(seg),
           x1: -lVal / 2, y1: 0, x2: lVal / 2, y2: 0, h: Math.max(0.5, w.height || 3),
           openings: resolveWallOpenings(w, seg),
           doors: Array.isArray(seg?.doors) && seg.doors.length ? seg.doors : evenlySpace(w.doorCount),
@@ -3848,30 +4181,30 @@
         const fBaseZ = floorWalls[0].baseZ;
         const sm = 0.25;
 
-        // 1. Concrete floor slab (+ suspended slab rim for upper floors)
-        const s1 = project3D(fMinX - sm, fMinY - sm, fBaseZ, yaw, pitch, scale, cx, cy);
-        const s2 = project3D(fMaxX + sm, fMinY - sm, fBaseZ, yaw, pitch, scale, cx, cy);
-        const s3 = project3D(fMaxX + sm, fMaxY + sm, fBaseZ, yaw, pitch, scale, cx, cy);
-        const s4 = project3D(fMinX - sm, fMaxY + sm, fBaseZ, yaw, pitch, scale, cx, cy);
+        // 1. Non-rectangular Concrete Floor Slab (actual L/T/U polygon, wall loop, or convex hull!)
+        const explicitPolys = parseSlabPolygons(p);
+        const slabPts2D = buildZoneAwareSlabPoints(floorWalls, explicitPolys, floorIdx, midX, midY, sm);
+        const slabProj = slabPts2D.map((pt) => project3D(pt.x, pt.y, fBaseZ, yaw, pitch, scale, cx, cy));
         poly(
-          [s1, s2, s3, s4],
+          slabProj,
           (floorIdx > 0 && visibleFloorCount > 1) ? "rgba(56,189,248,0.14)" : "rgba(56,189,248,0.06)",
           floorIdx > 0 ? "rgba(2,132,199,0.55)" : "rgba(2,132,199,0.28)",
           1.4
         );
         if (floorIdx > 0 && state.activeCadWallTab === 0 && state.activeCadStoreyTab < 0) {
-          const b1 = project3D(fMinX - sm, fMinY - sm, fBaseZ - slabThicknessM, yaw, pitch, scale, cx, cy);
-          const b2 = project3D(fMaxX + sm, fMinY - sm, fBaseZ - slabThicknessM, yaw, pitch, scale, cx, cy);
-          const b3 = project3D(fMaxX + sm, fMaxY + sm, fBaseZ - slabThicknessM, yaw, pitch, scale, cx, cy);
-          const b4 = project3D(fMinX - sm, fMaxY + sm, fBaseZ - slabThicknessM, yaw, pitch, scale, cx, cy);
+          const rimProj = slabPts2D.map((pt) => project3D(pt.x, pt.y, fBaseZ - slabThicknessM, yaw, pitch, scale, cx, cy));
           ctx.strokeStyle = "rgba(100,116,139,0.55)";
           ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(b3.x, b3.y); ctx.lineTo(b4.x, b4.y); ctx.closePath(); ctx.stroke();
+          ctx.beginPath();
+          rimProj.forEach((pt, i) => { if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y); });
+          ctx.closePath();
+          ctx.stroke();
         }
-        if (visibleFloorCount > 1 && state.activeCadWallTab === 0) {
+        if (visibleFloorCount > 1 && state.activeCadWallTab === 0 && slabProj.length) {
+          const lblAnchor = slabProj[slabProj.length - 1];
           ctx.fillStyle = "#7DD3FC";
           ctx.font = "bold 10px Inter, sans-serif";
-          ctx.fillText(formatStoreyShort(floorIdx), s4.x + 4, s4.y - 4);
+          ctx.fillText(formatStoreyShort(floorIdx), lblAnchor.x + 4, lblAnchor.y - 4);
         }
 
         // 2. Per-storey structural RC green corner columns
@@ -3907,6 +4240,22 @@
           const theta = Math.atan2(dy, dx), cosTh = Math.cos(theta), sinTh = Math.sin(theta);
           const wallWidth = wc.ext ? baseW : Math.min(baseW, 0.15);
           const ht = wallWidth / 2;
+
+          if (wc.included === false) {
+            const pBL = project3D(wc.x1, wc.y1, wc.baseZ, yaw, pitch, scale, cx, cy);
+            const pBR = project3D(wc.x2, wc.y2, wc.baseZ, yaw, pitch, scale, cx, cy);
+            const pTL = project3D(wc.x1, wc.y1, wc.baseZ + wc.h, yaw, pitch, scale, cx, cy);
+            const pTR = project3D(wc.x2, wc.y2, wc.baseZ + wc.h, yaw, pitch, scale, cx, cy);
+            ctx.save();
+            ctx.strokeStyle = "rgba(248, 113, 113, 0.58)";
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pBR.x, pBR.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pTL.x, pTL.y); ctx.closePath();
+            ctx.stroke();
+            ctx.restore();
+            return;
+          }
 
           if (useFastPanels) {
             drawPwaWallPanel3D(ctx, wc, wallWidth, bH, skipBondLines, yaw, pitch, scale, cx, cy);
@@ -4237,6 +4586,9 @@
           });
         }
         lines.push(`   Area Breakdown  : Gross ${formatNum(m.grossWallAreaM2)} m2 - Openings ${formatNum(m.openingsAreaM2)} m2 (${doors}D, ${wins}W) = Net ${formatNum(m.netWallAreaM2)} m2`);
+        if (m.excludedWallCount > 0) {
+          lines.push(`   Excluded Zones  : ${m.excludedWallCount} wall(s) skipped (${(m.excludedZones || []).join(", ") || "Excluded"})`);
+        }
         lines.push(`   Blocks Needed   : ${m.finalBlockCount} pcs (incl. ${Math.round(p.wastageFactorPercent)}% wastage = +${extra} pcs)`);
         lines.push(`   Block Mix (${pMixStr}): ${m.cementBagsCount} cement bag(s) | ${formatNum(m.sandTonnes)} tonnes sharp sand`);
         lines.push(`   Pricing Detail  : ${formatCurrency(p.pricePerBlockNaira)} / block`);
@@ -4613,6 +4965,9 @@
           const floorStr = m.storeyBreakdown.map((sb) => `${sb.floorName}: ${sb.wallCount} walls, ${formatNum(sb.netAreaM2)} m², ${sb.standaloneBlockCount} blocks`).join("; ");
           rows.push(docxKvRow("Storey Breakdown", floorStr));
         }
+        if (m.excludedWallCount > 0) {
+          rows.push(docxKvRow("Excluded Zones", `${m.excludedWallCount} wall(s) skipped (${(m.excludedZones || []).join(", ") || "Excluded"})`));
+        }
         rows.push(
           docxKvRow("Openings Deducted", `${doors} Door(s), ${wins} Window(s) (${formatNum(m.openingsAreaM2)} m²)`),
           docxKvRow("Net Wall Area", `${formatNum(m.netWallAreaM2)} m²`),
@@ -4806,29 +5161,110 @@
         return;
       }
 
-      const stripHeightToken = (txt) => String(txt || "").replace(/\[\[NEEDS_HEIGHT_INPUT\]\]/g, "").trim();
+      const stripAiProtocolTokens = (txt) => String(txt || "")
+        .replace(/\[\[NEEDS_HEIGHT_INPUT\]\]/g, "")
+        .replace(/\[\[NEEDS_ZONE_INPUT:[\s\S]*?\]\]\]/g, "")
+        .replace(/\[\[NEEDS_ZONE_INPUT:[\s\S]*?\]\]/g, "")
+        .replace(/\[\[NEEDS_ZONE_INPUT:[\s\S]*$/g, "")
+        .replace(/\[\[NEEDS_HEIGHT_INPUT[^\]]*$/g, "")
+        .trim();
+
+      const parseZonePromptItems = (txt) => {
+        const s = String(txt || "");
+        const m = s.match(/\[\[NEEDS_ZONE_INPUT:(\[[\s\S]*?\])\]\]/);
+        if (m) {
+          try {
+            const arr = JSON.parse(m[1]);
+            if (Array.isArray(arr) && arr.length) {
+              return arr.slice(0, 6).map((it, idx) => ({
+                id: String(it?.id || `zone_${idx}`).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || `zone_${idx}`,
+                label: String(it?.label || `Area ${idx + 1}`).trim().slice(0, 48),
+                reason: String(it?.reason || "Confirm if this area uses block walls.").trim().slice(0, 120)
+              }));
+            }
+          } catch (_) {}
+        }
+        // Fallback plain-English detector for ambiguous non-box zones if model forgot the token
+        const found = [];
+        const hasAsk = /(should i|do you want|please confirm|confirm whether|include or exclude|let me know if|clarify)/i.test(s);
+        if (hasAsk) {
+          if (/(porch|verand|sit[- ]?out|stoop)/i.test(s)) found.push({ id: "porch", label: "Porch / Veranda", reason: "May be open on columns, dwarf wall, or full block wall." });
+          if (/(balcon|terrace)/i.test(s)) found.push({ id: "balcony", label: "Balcony / Terrace", reason: "Confirm dwarf/parapet block wall or open rail." });
+          if (/(carport|garage|portico)/i.test(s)) found.push({ id: "carport", label: "Carport / Garage", reason: "Confirm whether enclosed with block walls or open." });
+          if (/(curve|curved|arc|round|bay window|angled)/i.test(s)) found.push({ id: "curve", label: "Curved / Angled Wall", reason: "Confirm straight-segment blockwork approximation." });
+          if (/(fence|gatehouse|bq|generator|pump|septic|outbuilding)/i.test(s)) found.push({ id: "outbuilding", label: "Attached / External Structure", reason: "Confirm if included in this block estimate." });
+        }
+        return found.slice(0, 5);
+      };
+
       const lastMsg = state.aiMessages[state.aiMessages.length - 1];
+      const lastBotRaw = (!state.aiStreamingText && !state.aiBusy && lastMsg && lastMsg.role !== "user") ? String(lastMsg.text || "") : "";
       const lastBotNeedsHeight = Boolean(
-        !state.aiStreamingText &&
-        !state.aiBusy &&
-        lastMsg &&
-        lastMsg.role !== "user" &&
-        (
-          String(lastMsg.text || "").includes("[[NEEDS_HEIGHT_INPUT]]") ||
-          /(missing|no|not shown|not specified|not visible|omitted).{0,45}(wall height|sill height|elevation|floor[- ]to[- ]floor)/i.test(String(lastMsg.text || ""))
+        lastBotRaw && (
+          lastBotRaw.includes("[[NEEDS_HEIGHT_INPUT]]") ||
+          /(missing|no|not shown|not specified|not visible|omitted).{0,45}(wall height|sill height|elevation|floor[- ]to[- ]floor)/i.test(lastBotRaw)
         )
       );
-      const heightCardKey = lastMsg ? `${state.activeConvId || "c"}_${state.aiMessages.length}` : "";
-      const showHeightCard = lastBotNeedsHeight && state.aiHeightPromptDismissedKey !== heightCardKey;
+      const zoneItems = lastBotRaw ? parseZonePromptItems(lastBotRaw) : [];
+      const cardKey = lastMsg ? `${state.activeConvId || "c"}_${state.aiMessages.length}` : "";
+      const showHeightCard = lastBotNeedsHeight && state.aiHeightPromptDismissedKey !== cardKey;
+      const showZoneCard = zoneItems.length > 0 && state.aiZonePromptDismissedKey !== cardKey;
+
+      if (showZoneCard) {
+        window.__activeAiZoneItems = zoneItems;
+        window.__activeAiZoneKey = cardKey;
+      }
+
+      const zoneCardHtml = showZoneCard ? `
+        <div class="ai-zone-card" id="aiZoneClarifyCard">
+          <div class="row-between" style="margin-bottom:4px;">
+            <strong style="font-size:12.5px;color:#F59E0B;">Clarify Unclear Parts of This Plan</strong>
+            <button type="button" onclick="dismissAiZoneCard('${escapeHtml(cardKey)}')" aria-label="Dismiss" style="background:none;border:none;color:var(--text-muted);font-size:16px;font-weight:700;cursor:pointer;padding:0 4px;">&times;</button>
+          </div>
+          <p style="font-size:11.5px;color:var(--text-muted);line-height:1.45;">
+            Pick how each area below should be handled (open with no blocks, dwarf wall, full wall, or your own note).
+          </p>
+          ${zoneItems.map((it) => {
+            const selKey = `${cardKey}_${it.id}`;
+            const sel = state.aiZoneSelections[selKey] || { mode: "exclude", heightM: "1.0", note: "" };
+            return `
+              <div class="ai-zone-item">
+                <div style="font-size:12px;font-weight:800;">${escapeHtml(it.label)}</div>
+                <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">${escapeHtml(it.reason)}</div>
+                <div class="ai-zone-choices">
+                  <button type="button" class="ai-zone-pill exclude ${sel.mode === "exclude" ? "active" : ""}" onclick="setAiZoneChoice('${escapeHtml(selKey)}', 'exclude')">No Blocks</button>
+                  <button type="button" class="ai-zone-pill ${sel.mode === "dwarf" ? "active" : ""}" onclick="setAiZoneChoice('${escapeHtml(selKey)}', 'dwarf')">Dwarf Wall</button>
+                  <button type="button" class="ai-zone-pill ${sel.mode === "full" ? "active" : ""}" onclick="setAiZoneChoice('${escapeHtml(selKey)}', 'full')">Full Wall</button>
+                  <button type="button" class="ai-zone-pill ${sel.mode === "custom" ? "active" : ""}" onclick="setAiZoneChoice('${escapeHtml(selKey)}', 'custom')">Custom</button>
+                </div>
+                ${sel.mode === "dwarf" ? `
+                  <div style="display:flex;align-items:center;gap:6px;margin-top:6px;">
+                    <label style="font-size:10.5px;color:var(--text-muted);font-weight:700;white-space:nowrap;">Dwarf H (m):</label>
+                    <input class="input" type="number" step="0.1" min="0.3" max="2.4" value="${escapeHtml(sel.heightM || "1.0")}" style="width:90px;min-height:32px;padding:4px 8px;font-size:12px;" oninput="setAiZoneField('${escapeHtml(selKey)}', 'heightM', this.value)" />
+                  </div>
+                ` : ""}
+                ${sel.mode === "custom" ? `
+                  <input class="input" type="text" value="${escapeHtml(sel.note || "")}" placeholder="e.g. Right side 1.2m dwarf wall, front open" style="margin-top:6px;min-height:34px;padding:6px 8px;font-size:11.5px;" oninput="setAiZoneField('${escapeHtml(selKey)}', 'note', this.value)" />
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+          <input id="aiZoneExtraNote" class="input" type="text" placeholder="Optional note (e.g. building is L-shaped, skip garage)" style="margin-top:8px;min-height:36px;padding:6px 9px;font-size:11.5px;" />
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn btn-primary" style="flex:1;min-height:38px;padding:7px 10px;font-size:11.5px;" onclick="submitAiZoneChoice(${showHeightCard ? "true" : "false"})">${showHeightCard ? "Apply Zones & Heights" : "Apply Zone Choices"}</button>
+            <button type="button" class="btn btn-subtle" style="flex:1;min-height:38px;padding:7px 10px;font-size:11.5px;" onclick="submitAiZoneDefaults(${showHeightCard ? "true" : "false"})">Use Smart Defaults</button>
+          </div>
+        </div>
+      ` : "";
 
       el.innerHTML = state.aiMessages.map((m) => `
-        <div class="msg-bubble ${m.role === "user" ? "msg-user" : "msg-bot"}">${escapeHtml(m.role === "user" ? m.text : stripHeightToken(m.text))}</div>
+        <div class="msg-bubble ${m.role === "user" ? "msg-user" : "msg-bot"}">${escapeHtml(m.role === "user" ? m.text : stripAiProtocolTokens(m.text))}</div>
       `).join("") +
       (showHeightCard ? `
         <div class="ai-height-card" id="aiMissingHeightCard">
           <div class="row-between" style="margin-bottom:4px;">
             <strong style="font-size:12.5px;color:var(--primary);">Missing Height / Sill Info Detected</strong>
-            <button type="button" onclick="dismissAiHeightCard('${escapeHtml(heightCardKey)}')" aria-label="Dismiss" style="background:none;border:none;color:var(--text-muted);font-size:16px;font-weight:700;cursor:pointer;padding:0 4px;">&times;</button>
+            <button type="button" onclick="dismissAiHeightCard('${escapeHtml(cardKey)}')" aria-label="Dismiss" style="background:none;border:none;color:var(--text-muted);font-size:16px;font-weight:700;cursor:pointer;padding:0 4px;">&times;</button>
           </div>
           <p style="font-size:11.5px;color:var(--text-muted);line-height:1.45;">
             Enter your preferred heights below, or let BlockMaster AI proceed with smart Nigerian architectural defaults.
@@ -4838,13 +5274,16 @@
             <div><label for="aiQuickWinSill">Std Sill (m)</label><input id="aiQuickWinSill" class="input" type="number" step="0.1" value="0.9" /></div>
             <div><label for="aiQuickWcSill">WC Sill (m)</label><input id="aiQuickWcSill" class="input" type="number" step="0.1" value="1.6" /></div>
           </div>
+          ${!showZoneCard ? `
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary" style="flex:1;min-height:38px;padding:7px 10px;font-size:11.5px;" onclick="submitAiHeightChoice(false)">Apply My Heights</button>
             <button type="button" class="btn btn-subtle" style="flex:1;min-height:38px;padding:7px 10px;font-size:11.5px;" onclick="submitAiHeightChoice(true)">Use Smart Defaults</button>
           </div>
+          ` : `<div style="font-size:10.5px;color:var(--text-muted);">Heights above will be sent together with your zone choices below.</div>`}
         </div>
       ` : "") +
-      (state.aiStreamingText ? `<div class="msg-bubble msg-bot">${escapeHtml(stripHeightToken(state.aiStreamingText))}</div>` : "");
+      zoneCardHtml +
+      (state.aiStreamingText ? `<div class="msg-bubble msg-bot">${escapeHtml(stripAiProtocolTokens(state.aiStreamingText))}</div>` : "");
       el.scrollTop = el.scrollHeight;
     }
 
@@ -4853,13 +5292,63 @@
       renderAiMessages();
     };
 
+    window.dismissAiZoneCard = function (key) {
+      state.aiZonePromptDismissedKey = key;
+      renderAiMessages();
+    };
+
+    window.setAiZoneChoice = function (selKey, mode) {
+      const prev = state.aiZoneSelections[selKey] || { mode: "exclude", heightM: "1.0", note: "" };
+      state.aiZoneSelections[selKey] = { ...prev, mode };
+      renderAiMessages();
+    };
+
+    window.setAiZoneField = function (selKey, field, val) {
+      const prev = state.aiZoneSelections[selKey] || { mode: "custom", heightM: "1.0", note: "" };
+      state.aiZoneSelections[selKey] = { ...prev, [field]: String(val || "") };
+    };
+
+    window.submitAiZoneChoice = function (includeHeights) {
+      const items = Array.isArray(window.__activeAiZoneItems) ? window.__activeAiZoneItems : [];
+      const cardKey = window.__activeAiZoneKey || `${state.activeConvId || "c"}_${state.aiMessages.length}`;
+      const lines = items.map((it) => {
+        const sel = state.aiZoneSelections[`${cardKey}_${it.id}`] || { mode: "exclude", heightM: "1.0", note: "" };
+        if (sel.mode === "exclude") return `- ${it.label}: EXCLUDE (open / no block walls — 0 blocks)`;
+        if (sel.mode === "dwarf") return `- ${it.label}: INCLUDE as low dwarf/parapet block wall (${(parseFloat(sel.heightM) || 1.0).toFixed(2)}m high)`;
+        if (sel.mode === "full") return `- ${it.label}: INCLUDE as full-height block wall`;
+        return `- ${it.label}: ${sel.note.trim() || "Use your best engineering judgment and state assumption clearly"}`;
+      });
+      const extra = (document.getElementById("aiZoneExtraNote")?.value || "").trim();
+      let heightLine = "";
+      if (includeHeights) {
+        const wH = parseFloat(document.getElementById("aiQuickWallH")?.value) || 3.0;
+        const stdSill = Math.max(0, parseFloat(document.getElementById("aiQuickWinSill")?.value) || 0.9);
+        const wcSill = Math.max(0, parseFloat(document.getElementById("aiQuickWcSill")?.value) || 1.6);
+        heightLine = `\nHeights: wall height = ${wH.toFixed(2)}m, standard window sill = ${stdSill.toFixed(2)}m, WC/bathroom high sill = ${wcSill.toFixed(2)}m (doors at 0.0m sill).`;
+      }
+      const msg = `Here are my choices for the unclear parts of the plan:\n${lines.join("\n")}${extra ? `\nExtra note: ${extra}` : ""}${heightLine}\nKeep the true building footprint shape (non-rectangular L/T/U/angled/curved walls — do NOT square it off) and exact opening positions along each wall. Now complete the storey-by-storey breakdown and NIS 87 block, cement, and sand quantities.`;
+      state.aiZonePromptDismissedKey = cardKey;
+      state.aiHeightPromptDismissedKey = cardKey;
+      const inp = document.getElementById("aiPromptInput");
+      if (inp) { inp.value = msg; sendAiPrompt(); }
+    };
+
+    window.submitAiZoneDefaults = function (includeHeights) {
+      const cardKey = window.__activeAiZoneKey || `${state.activeConvId || "c"}_${state.aiMessages.length}`;
+      const msg = `Please proceed with smart Nigerian architectural defaults for any unclear zones (open columned porches/carports excluded unless enclosed walls are clearly drawn, balcony dwarf walls ~1.0m if walled, curved/angled walls segmented into straight block runs)${includeHeights ? " and smart height defaults (3.0m wall, 0.9m std sill, 1.6m WC high sill)" : ""}. Preserve the true non-rectangular footprint shape and exact opening positions, clearly list every assumption, and calculate the storey-by-storey NIS 87 blocks, cement bags, and sharp sand tonnes.`;
+      state.aiZonePromptDismissedKey = cardKey;
+      state.aiHeightPromptDismissedKey = cardKey;
+      const inp = document.getElementById("aiPromptInput");
+      if (inp) { inp.value = msg; sendAiPrompt(); }
+    };
+
     window.submitAiHeightChoice = function (useDefaults) {
       const wH = useDefaults ? 3.0 : (parseFloat(document.getElementById("aiQuickWallH")?.value) || 3.0);
       const stdSill = useDefaults ? 0.9 : Math.max(0, parseFloat(document.getElementById("aiQuickWinSill")?.value) || 0.9);
       const wcSill = useDefaults ? 1.6 : Math.max(0, parseFloat(document.getElementById("aiQuickWcSill")?.value) || 1.6);
       const msg = useDefaults
-        ? `Please proceed using smart architectural defaults: wall height 3.0m, standard window sill 0.9m (aligned to 2.1m lintel), high WC/bathroom window sill 1.6m, full-height/staircase windows 0.0-0.3m, and keep each opening's exact horizontal position from the plan (do not center windows unless actually centered). Now complete the storey-by-storey breakdown, NIS 87 block/cement/sand quantities, and flag any assumed sill heights.`
-        : `Use these exact heights for the attached plan: wall height = ${wH.toFixed(2)}m, standard window sill height = ${stdSill.toFixed(2)}m, WC/bathroom high window sill height = ${wcSill.toFixed(2)}m (doors at 0.0m sill). Keep every window/door at its true horizontal offset from the wall corner on the drawing (not centered). Now complete the storey-by-storey breakdown and NIS 87 block/cement/sand quantities.`;
+        ? `Please proceed using smart architectural defaults: wall height 3.0m, standard window sill 0.9m (aligned to 2.1m lintel), high WC/bathroom window sill 1.6m, full-height/staircase windows 0.0-0.3m, and keep each opening's exact horizontal position from the plan (do not center windows unless actually centered) and true non-rectangular building footprint. Now complete the storey-by-storey breakdown, NIS 87 block/cement/sand quantities, and flag any assumed sill heights.`
+        : `Use these exact heights for the attached plan: wall height = ${wH.toFixed(2)}m, standard window sill height = ${stdSill.toFixed(2)}m, WC/bathroom high window sill height = ${wcSill.toFixed(2)}m (doors at 0.0m sill). Keep every window/door at its true horizontal offset from the wall corner on the drawing (not centered) and preserve the true non-rectangular footprint. Now complete the storey-by-storey breakdown and NIS 87 block/cement/sand quantities.`;
       state.aiHeightPromptDismissedKey = `${state.activeConvId || "c"}_${state.aiMessages.length}`;
       const inp = document.getElementById("aiPromptInput");
       if (inp) {
@@ -4998,9 +5487,36 @@
     function parseDxfTextSummary(text, fileName) {
       const rawLines = text.split(/\r?\n/).map((s) => s.trim());
       let section = "", curVar = "", insUnits = -1;
-      const dxfLines = [], dxfPolys = [], dxfLabels = [], dxfInserts = [];
+      const dxfLines = [], dxfPolys = [], dxfArcs = [], dxfLabels = [], dxfInserts = [];
       const layerCounts = {};
       let active = "", layer = "0", x1 = NaN, y1 = NaN, x2 = NaN, y2 = NaN, polyClosed = false, polyPts = [], pendX = NaN, lbl = "", ins = "";
+      let radius = NaN, startAng = NaN, endAng = NaN;
+
+      const sampleBulgeEdge = (p1, p2, bulge) => {
+        if (!bulge || Math.abs(bulge) < 1e-3) return [[p1, p2]];
+        const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+        const chord = Math.hypot(dx, dy);
+        if (chord < 1e-3) return [];
+        const theta = 4 * Math.atan(bulge);
+        const sinHalf = Math.sin(Math.abs(theta) / 2);
+        if (Math.abs(sinHalf) < 1e-4) return [[p1, p2]];
+        const r = chord / (2 * sinHalf);
+        const midX = (p1[0] + p2[0]) / 2, midY = (p1[1] + p2[1]) / 2;
+        const h = r * Math.cos(theta / 2) * (bulge >= 0 ? 1 : -1);
+        const ux = -dy / chord, uy = dx / chord;
+        const cx = midX + h * ux, cy = midY + h * uy;
+        const a1 = Math.atan2(p1[1] - cy, p1[0] - cx);
+        const steps = Math.max(3, Math.min(16, Math.round(Math.abs(theta) / (Math.PI / 10))));
+        const edges = [];
+        let prev = p1;
+        for (let st = 1; st <= steps; st++) {
+          const ang = a1 + (theta * st) / steps;
+          const next = (st === steps) ? p2 : [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+          edges.push([prev, next]);
+          prev = next;
+        }
+        return edges;
+      };
 
       const flush = () => {
         if (!active) return;
@@ -5009,13 +5525,18 @@
           dxfLines.push({ layer, x1, y1, x2, y2 });
         } else if ((active === "LWPOLYLINE" || active === "POLYLINE") && polyPts.length >= 2 && dxfPolys.length < 800) {
           dxfPolys.push({ layer, closed: polyClosed, pts: polyPts });
+        } else if ((active === "ARC" || active === "CIRCLE") && Number.isFinite(x1) && Number.isFinite(y1) && Number.isFinite(radius) && radius > 1e-2 && dxfArcs.length < 300) {
+          const sa = active === "CIRCLE" ? 0 : (Number.isFinite(startAng) ? startAng : 0);
+          let ea = active === "CIRCLE" ? 360 : (Number.isFinite(endAng) ? endAng : 360);
+          if (active === "ARC" && ea <= sa) ea += 360;
+          dxfArcs.push({ layer, kind: active, cx: x1, cy: y1, r: radius, sa, ea });
         } else if ((active === "TEXT" || active === "MTEXT") && lbl.trim() && Number.isFinite(x1) && Number.isFinite(y1) && dxfLabels.length < 600) {
           const clean = lbl.replace(/\\P/g, " ").replace(/\\[A-Za-z][^;]*;/g, "").replace(/[{}]/g, "").trim();
           if (clean) dxfLabels.push({ layer, text: clean.slice(0, 80), x: x1, y: y1 });
         } else if (active === "INSERT" && ins.trim() && Number.isFinite(x1) && Number.isFinite(y1) && dxfInserts.length < 600) {
           dxfInserts.push({ layer, name: ins.trim(), x: x1, y: y1 });
         }
-        active = ""; layer = "0"; x1 = y1 = x2 = y2 = pendX = NaN; polyClosed = false; polyPts = []; lbl = ""; ins = "";
+        active = ""; layer = "0"; x1 = y1 = x2 = y2 = pendX = radius = startAng = endAng = NaN; polyClosed = false; polyPts = []; lbl = ""; ins = "";
       };
 
       for (let i = 0; i + 1 < rawLines.length; i += 2) {
@@ -5035,9 +5556,13 @@
           if (code === 0) { flush(); active = val.toUpperCase(); }
           else if (code === 8) layer = val || "0";
           else if (code === 10) { const n = Number(val); if (Number.isFinite(n)) { if (active === "LWPOLYLINE") pendX = n; else x1 = n; } }
-          else if (code === 20) { const n = Number(val); if (Number.isFinite(n)) { if (active === "LWPOLYLINE") { if (Number.isFinite(pendX)) { polyPts.push([pendX, n]); pendX = NaN; } } else y1 = n; } }
+          else if (code === 20) { const n = Number(val); if (Number.isFinite(n)) { if (active === "LWPOLYLINE") { if (Number.isFinite(pendX)) { polyPts.push([pendX, n, 0]); pendX = NaN; } } else y1 = n; } }
+          else if (code === 42 && active === "LWPOLYLINE" && polyPts.length) { const b = Number(val); if (Number.isFinite(b)) polyPts[polyPts.length - 1][2] = b; }
           else if (code === 11) { const n = Number(val); if (Number.isFinite(n)) x2 = n; }
           else if (code === 21) { const n = Number(val); if (Number.isFinite(n)) y2 = n; }
+          else if (code === 40 && (active === "ARC" || active === "CIRCLE")) { const n = Number(val); if (Number.isFinite(n)) radius = n; }
+          else if (code === 50 && active === "ARC") { const n = Number(val); if (Number.isFinite(n)) startAng = n; }
+          else if (code === 51 && active === "ARC") { const n = Number(val); if (Number.isFinite(n)) endAng = n; }
           else if (code === 70 && active === "LWPOLYLINE") polyClosed = ((parseInt(val, 10) || 0) & 1) === 1;
           else if ((code === 1 || code === 3) && (active === "TEXT" || active === "MTEXT")) lbl += val;
           else if (code === 2 && active === "INSERT") ins = val;
@@ -5049,6 +5574,13 @@
       const track = (x, y) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
       dxfLines.forEach((s) => { track(s.x1, s.y1); track(s.x2, s.y2); });
       dxfPolys.forEach((p) => p.pts.forEach(([x, y]) => track(x, y)));
+      dxfArcs.forEach((a) => {
+        const steps = 8;
+        for (let k = 0; k <= steps; k++) {
+          const rad = ((a.sa + ((a.ea - a.sa) * k) / steps) * Math.PI) / 180;
+          track(a.cx + a.r * Math.cos(rad), a.cy + a.r * Math.sin(rad));
+        }
+      });
       if (!Number.isFinite(minX)) { minX = maxX = minY = maxY = 0; }
       const span = Math.max(maxX - minX, maxY - minY);
       let unitLabel = "Meters", toM = 1.0;
@@ -5061,18 +5593,50 @@
       else if (span > 150) { unitLabel = `Inferred Centimeters (span=${Math.round(span)})`; toM = 0.01; }
 
       const segs = [];
+      let curvedCount = 0;
+      let angledCount = 0;
       dxfLines.forEach((s) => {
         const ax = (s.x1 - minX) * toM, ay = (s.y1 - minY) * toM, bx = (s.x2 - minX) * toM, by = (s.y2 - minY) * toM;
         const len = Math.hypot(bx - ax, by - ay);
-        if (len >= 0.25) segs.push({ layer: s.layer, ax, ay, bx, by, len });
+        if (len >= 0.25) {
+          const isAng = Math.abs(bx - ax) > 0.08 && Math.abs(by - ay) > 0.08;
+          if (isAng) angledCount++;
+          segs.push({ layer: s.layer, ax, ay, bx, by, len, tag: isAng ? "ANGLED" : "" });
+        }
       });
       dxfPolys.forEach((p) => {
         const cnt = p.closed ? p.pts.length : p.pts.length - 1;
         for (let k = 0; k < cnt; k++) {
           const p1 = p.pts[k], p2 = p.pts[(k + 1) % p.pts.length];
-          const ax = (p1[0] - minX) * toM, ay = (p1[1] - minY) * toM, bx = (p2[0] - minX) * toM, by = (p2[1] - minY) * toM;
+          const bulge = Number(p1[2]) || 0;
+          const edges = sampleBulgeEdge(p1, p2, bulge);
+          if (bulge && Math.abs(bulge) >= 1e-3) curvedCount++;
+          edges.forEach(([ea, eb]) => {
+            const ax = (ea[0] - minX) * toM, ay = (ea[1] - minY) * toM, bx = (eb[0] - minX) * toM, by = (eb[1] - minY) * toM;
+            const len = Math.hypot(bx - ax, by - ay);
+            if (len >= 0.20) {
+              const isAng = Math.abs(bx - ax) > 0.08 && Math.abs(by - ay) > 0.08;
+              if (isAng && !bulge) angledCount++;
+              segs.push({ layer: p.layer, ax, ay, bx, by, len, tag: bulge && Math.abs(bulge) >= 1e-3 ? "BULGE-ARC" : (isAng ? "ANGLED" : "") });
+            }
+          });
+        }
+      });
+      dxfArcs.forEach((a) => {
+        const sweepDeg = a.ea - a.sa;
+        const arcLenM = ((sweepDeg * Math.PI) / 180) * a.r * toM;
+        if (arcLenM < 0.35) return;
+        curvedCount++;
+        const steps = Math.max(3, Math.min(18, Math.round(arcLenM / 0.8)));
+        for (let k = 0; k < steps; k++) {
+          const r1 = ((a.sa + (sweepDeg * k) / steps) * Math.PI) / 180;
+          const r2 = ((a.sa + (sweepDeg * (k + 1)) / steps) * Math.PI) / 180;
+          const ax = (a.cx + a.r * Math.cos(r1) - minX) * toM;
+          const ay = (a.cy + a.r * Math.sin(r1) - minY) * toM;
+          const bx = (a.cx + a.r * Math.cos(r2) - minX) * toM;
+          const by = (a.cy + a.r * Math.sin(r2) - minY) * toM;
           const len = Math.hypot(bx - ax, by - ay);
-          if (len >= 0.25) segs.push({ layer: p.layer, ax, ay, bx, by, len });
+          if (len >= 0.20) segs.push({ layer: a.layer, ax, ay, bx, by, len, tag: `${a.kind}->CHORD` });
         }
       });
       const wallRe = /(wall|block|masonry|part|arch|a-wall|s-wall|ext|int|grid|beam|0)/i;
@@ -5081,11 +5645,12 @@
       const out = [
         `=== ARCHITECTURAL / STRUCTURAL DXF CAD DIGEST: ${fileName} ===`,
         `Units: ${unitLabel} | Normalized Footprint: ${round2((maxX - minX) * toM)}m x ${round2((maxY - minY) * toM)}m`,
+        `Geometry Summary: ${segs.length} segments | Angled/Diagonal: ${angledCount} | Curved Arcs/Circles/Bulges: ${curvedCount}`,
         `Layers: ${Object.entries(layerCounts).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `${k}(${v})`).join(", ")}`,
         "",
         "Vector Segments Normalized to (0,0) in METERS:"
       ];
-      segs.slice(0, 360).forEach((s) => out.push(`[${s.layer}] (${round2(s.ax)},${round2(s.ay)}) -> (${round2(s.bx)},${round2(s.by)}) = ${round2(s.len)}m`));
+      segs.slice(0, 360).forEach((s) => out.push(`[${s.layer}${s.tag ? `:${s.tag}` : ""}] (${round2(s.ax)},${round2(s.ay)}) -> (${round2(s.bx)},${round2(s.by)}) = ${round2(s.len)}m`));
       if (dxfInserts.length) {
         out.push("", "CAD Block Inserts (Doors / Windows / Columns) in METERS:");
         const openingRe = /(door|win|wd|dr|glaz|sash|louv|open|\bd\d|\bw\d)/i;
@@ -5127,13 +5692,13 @@
     }
 
     function parseIfcTextSummary(text, fileName) {
-      const re = /^#\d+\s*=\s*(IFCSIUNIT|IFCUNITASSIGNMENT|IFCBUILDINGSTOREY|IFCRELCONTAINEDINSPATIALSTRUCTURE|IFCRELAGGREGATES|IFCRELVOIDSELEMENT|IFCRELFILLSELEMENT|IFCOPENINGELEMENT|IFCSPACE|IFCWALL|IFCWALLSTANDARDCASE|IFCCURTAINWALL|IFCDOOR|IFCWINDOW|IFCCOLUMN|IFCBEAM|IFCSLAB|IFCPROPERTYSINGLEVALUE|IFCQUANTITYLENGTH|IFCQUANTITYAREA)\s*\(/i;
+      const re = /^#\d+\s*=\s*(IFCSIUNIT|IFCUNITASSIGNMENT|IFCBUILDINGSTOREY|IFCRELCONTAINEDINSPATIALSTRUCTURE|IFCRELAGGREGATES|IFCRELVOIDSELEMENT|IFCRELFILLSELEMENT|IFCOPENINGELEMENT|IFCSPACE|IFCWALL|IFCWALLSTANDARDCASE|IFCCURTAINWALL|IFCDOOR|IFCWINDOW|IFCCOLUMN|IFCBEAM|IFCSLAB|IFCCOVERING|IFCROOF|IFCSTAIR|IFCRAILING|IFCPOLYGONALFACE|IFCPROPERTYSINGLEVALUE|IFCQUANTITYLENGTH|IFCQUANTITYAREA)\s*\(/i;
       const out = [`=== BIM IFC ARCHITECTURAL/STRUCTURAL MODEL DIGEST: ${fileName} ===`];
       let total = out[0].length;
       for (const raw of text.split(/\r?\n/)) {
         const line = raw.trim();
         if (re.test(line)) {
-          const item = line.slice(0, 260);
+          const item = line.slice(0, 280);
           out.push(item);
           total += item.length + 1;
           if (total >= MAX_STRUCTURAL_DIGEST_CHARS - 200) break;
@@ -5657,28 +6222,36 @@
 
     const AI_SYSTEM_PROMPT = [
       "You are BlockMaster AI, a Chartered Civil/Structural Engineer and Quantity Surveyor (COREN/NIQS) inside the Block Master app.",
-      "1. Complex Architectural & Structural Drawing Reading (Single & Multi-Storey):",
+      "1. Complex Architectural & Structural Drawing Reading (Single & Multi-Storey, ANY Building Shape):",
       "   - Read gridlines (A, B, C... / 1, 2, 3...), dimension chains, scale bars, notes, and units (convert mm e.g. 3600->3.60m, cm e.g. 360->3.60m, ft-in e.g. 12'-6\"->3.81m directly to meters and verify sub-dimensions sum to overall spans).",
       "   - Classify wall thicknesses: 9-inch (225mm) load-bearing exterior walls, 6-inch (150mm) internal partitions, 4-inch (100mm) light/WC walls.",
+      "   - NON-RECTANGULAR & COMPLEX FOOTPRINTS (CRITICAL — NEVER FORCE A BOX/RECTANGLE):",
+      "     * Real buildings are often L-shaped, T-shaped, U-shaped, H-shaped, stepped, courtyard/hollow-center, octagonal, chamfered, angled (30°/45°/60° wings), or have curved facades/bay windows.",
+      "     * Trace the TRUE perimeter and recesses exactly as drawn — never close off an open courtyard, porch, or recess into a rectangle.",
+      "     * Approximate curved walls, circular staircases, or rounded bay windows as short straight masonry chord segments (labelled clearly as curve segments).",
       "   - MULTI-STOREY PROTASTRUCTURE / CSC ORION / ARCHITECTURAL LOGIC:",
       "     * Identify EVERY floor/storey level independently (Ground Floor = floorIndex 0 / St01, 1st Floor = floorIndex 1 / St02, 2nd Floor = floorIndex 2 / St03, etc.).",
       "     * When a structural sheet marks 'Typical Floors' (e.g., 1st–3rd Floor Typical), expand each floor explicitly into its own floorIndex and sum blocks/materials accurately.",
       "     * Never mix walls across storeys, never omit upper-floor internal partitions or setbacks, and align all storeys onto a shared (0,0) grid datum.",
       "   - NEVER DOUBLE-COUNT SHARED PARTITIONS on the same storey: in multi-room floor plans, count each shared interior wall between adjacent rooms ONCE per floor.",
-      "   - Exclude non-masonry elements from blockwork walls (dashed roof eaves/overhangs, RC slabs/beams/columns, open veranda steps, stairs, furniture, gate gaps). Note RC columns, lintels, slabs, and beams separately.",
+      "   - Exclude non-masonry elements from blockwork walls (dashed roof eaves/overhangs, RC slabs/beams/columns, open veranda steps, furniture, gate gaps). Note RC columns, lintels, slabs, and beams separately.",
+      "   - AMBIGUOUS ZONES CHECK (ASK THE USER BEFORE GUESSING):",
+      "     * Whenever a plan contains a part whose blockwork is unclear — such as a front/rear porch, veranda, sit-out, carport, balcony, roof parapet, planter wall, curved bay/stair, gatehouse, BQ/outbuilding, fence wall, or faint/cropped area — DO NOT silently include or exclude it.",
+      "     * Briefly list what you see and ask the user whether each unclear area should be: Excluded (no blocks), Low dwarf/parapet wall (what height?), Full block wall, or Custom.",
+      "     * Whenever you ask about unclear zones, end your reply with a single-line JSON sentinel (hidden from the user; the app renders an interactive choice card): [[NEEDS_ZONE_INPUT:[{\"id\":\"porch\",\"label\":\"Front Porch\",\"reason\":\"Shows columns without clear wall lines\"}]]] (up to 5 items).",
       "   - CAD-EXACT OPENING PLACEMENT (CRITICAL — DO NOT CENTER WINDOWS BY DEFAULT):",
       "     * Read Door & Window Schedules (D1, D2, W1, W2, etc.) individually—never force one shared size onto all windows on the same wall.",
       "     * For every opening, observe and note its REAL horizontal distance from the wall's left/start corner (`offsetM` in meters, using dimension chains, DXF wall-snapped offsets, or visual proportion).",
       "     * For every window, note its vertical sill height from the floor slab (`sillM`) ONLY if shown on an elevation/section/note/IFC property. Clearly distinguish true heights from assumed architectural heights (0.9m std sill, 1.5–1.6m high WC/bath vent, 0.0–0.3m staircase/full-height).",
       "   - MISSING HEIGHT / ELEVATION CHECK (ASK THE USER FIRST):",
       "     * Whenever the user attaches a floor plan image, PDF, or file that does NOT explicitly show wall height, floor-to-floor height, OR vertical window sill/elevation heights (and the user has not already supplied them or told you to use defaults), DO NOT silently pretend they are exact.",
-      "     * Briefly summarize what you see (footprint, walls, rooms, horizontal door/window positions, and any schedule sizes found), explicitly list which heights are missing (wall height and/or window sill heights), and ask the user whether they want to enter their own heights OR have you proceed using smart Nigerian architectural defaults (3.0m wall height, 0.9m standard sill, 1.6m WC/bath high sill, 0.0–0.3m staircase/full-height).",
-      "     * Whenever you ask the user for missing wall/sill heights, end your reply with the exact token [[NEEDS_HEIGHT_INPUT]] on its own line (the app renders an interactive quick-input card for it).",
-      "   - STRUCTURAL & BIM SOFTWARE EXPORTS (ProtaStructure, CSC Orion, AutoCAD DXF/DWG, Revit/ArchiCAD IFC, ETABS, SAP2000, STAAD, Excel/CSV schedules): parse vector segments, grid axes, beam/column/wall spans, storey definitions, wall-snapped opening offsets, masonry infill runs, and member schedules accurately; distinguish RC beams/columns/slabs from infill masonry walls.",
+      "     * Briefly summarize what you see (true building shape, wings/recesses, walls, rooms, horizontal door/window positions, and any schedule sizes found), explicitly list which heights are missing (wall height and/or window sill heights), and ask the user whether they want to enter their own heights OR have you proceed using smart Nigerian architectural defaults (3.0m wall height, 0.9m standard sill, 1.6m WC/bath high sill, 0.0–0.3m staircase/full-height).",
+      "     * Whenever you ask the user for missing wall/sill heights, end your reply with the exact token [[NEEDS_HEIGHT_INPUT]] on its own line (you MAY include BOTH [[NEEDS_HEIGHT_INPUT]] and [[NEEDS_ZONE_INPUT:[...]]] on separate lines if both are unclear!).",
+      "   - STRUCTURAL & BIM SOFTWARE EXPORTS (ProtaStructure, CSC Orion, AutoCAD DXF/DWG, Revit/ArchiCAD IFC, ETABS, SAP2000, STAAD, Excel/CSV schedules): parse vector segments, angled/diagonal runs, chord-sampled curves/bulges, grid axes, beam/column/wall spans, storey definitions, wall-snapped opening offsets, masonry infill runs, spaces/slabs/railings, and member schedules accurately; distinguish RC beams/columns/slabs from infill masonry walls.",
       "   - Always present BOTH a Storey-by-Storey Breakdown AND a Combined Building Total in meters so measurements sync straight to the 3D Calculator.",
       "2. Exact Nigeria NIS 87 Block & Molding Math (ZERO mistakes):",
       "   - Block face area with 12.5mm mortar joint = ((BlockLengthMm + 12.5)/1000) * ((BlockHeightMm + 12.5)/1000). Standard 450x225mm = 0.4625 * 0.2375 = 0.10984375 m2/block (~9.104 blocks/m2).",
-      "   - Net Area = max(0, sum(L * H) - sum(individual opening widthM * heightM)).",
+      "   - Net Area = max(0, sum(L * H for INCLUDED walls only) - sum(individual opening widthM * heightM)).",
       "   - Required Blocks = ceil((NetArea / BlockFaceAreaWithMortar) * (1 + Wastage%/100)) (default 10%).",
       "   - Molding Materials (Nigeria NIS 87 Volume Method for making the blocks, default 1:6 volumetric mix or specified C:S):",
       "     * Solid fraction per hollow block: 9\" (225mm) = 67% (0.01526 m3/pc), 6\" (150mm) = 70% (0.01063 m3/pc), 4\" (100mm) = 75% (0.00759 m3/pc).",
@@ -5692,6 +6265,7 @@
       required: ["projectName", "storeyCount", "blockWidthInches", "walls"],
       properties: {
         projectName: { type: "STRING" },
+        footprintShape: { type: "STRING" },
         storeyCount: { type: "INTEGER" },
         blockWidthInches: { type: "NUMBER" },
         blockLengthMm: { type: "NUMBER" },
@@ -5700,11 +6274,32 @@
         mixSandParts: { type: "NUMBER" },
         wastageFactorPercent: { type: "NUMBER" },
         assumedHeightsNote: { type: "STRING" },
+        slabPolygons: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            required: ["floorIndex", "points"],
+            properties: {
+              floorIndex: { type: "INTEGER" },
+              points: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  required: ["xM", "yM"],
+                  properties: {
+                    xM: { type: "NUMBER" },
+                    yM: { type: "NUMBER" }
+                  }
+                }
+              }
+            }
+          }
+        },
         walls: {
           type: "ARRAY",
           items: {
             type: "OBJECT",
-            required: ["floorIndex", "label", "x1M", "y1M", "x2M", "y2M", "lengthM", "heightM", "isExterior", "doorCount", "doorWidthM", "doorHeightM", "windowCount", "windowWidthM", "windowHeightM", "doorPositions", "windowPositions", "openings"],
+            required: ["floorIndex", "label", "x1M", "y1M", "x2M", "y2M", "lengthM", "heightM", "isExterior", "zone", "included", "doorCount", "doorWidthM", "doorHeightM", "windowCount", "windowWidthM", "windowHeightM", "doorPositions", "windowPositions", "openings"],
             properties: {
               floorIndex: { type: "INTEGER" },
               label: { type: "STRING" },
@@ -5715,6 +6310,8 @@
               lengthM: { type: "NUMBER" },
               heightM: { type: "NUMBER" },
               isExterior: { type: "BOOLEAN" },
+              zone: { type: "STRING" },
+              included: { type: "BOOLEAN" },
               doorCount: { type: "INTEGER" },
               doorWidthM: { type: "NUMBER" },
               doorHeightM: { type: "NUMBER" },
@@ -5768,8 +6365,8 @@
         parts.push({ inlineData: { mimeType: state.aiImageMime || "image/jpeg", data: state.aiImageBase64 } });
       }
       const baseInstruction = raw || (state.aiDocSummaryText
-        ? `Thoroughly analyze this ${badge} structural/architectural export (${state.aiAttachName}). Identify EVERY storey/floor independently (Ground Floor, 1st Floor, etc.), parse walls, grid axes, member/partition schedules, and exact per-opening horizontal positions (offsetM from wall start, do NOT center windows unless actually centered). Check if wall height or window sill/elevation heights are present; if missing, briefly summarize what you found and ask whether I want to enter heights or proceed with smart defaults (ending with [[NEEDS_HEIGHT_INPUT]]). Otherwise compute storey-by-storey and combined NIS 87 blocks (+10%), cement bags, and sharp sand tonnes.`
-        : "Thoroughly inspect this architectural/structural drawing or PDF sheet (single or multi-storey). Identify EVERY storey/floor, read gridlines, dimension chains, wall thicknesses (9\" external vs 6\"/4\" partition), door/window schedules, and each opening's TRUE horizontal position along its wall (never center windows automatically!). First check if wall height or window sill/elevation heights are shown. If missing, list what is missing, ask whether I want to enter custom heights or proceed with smart Nigerian defaults (3.0m wall, 0.9m std sill, 1.6m WC sill), and end with [[NEEDS_HEIGHT_INPUT]]. If all heights are shown, compute storey-by-storey and combined NIS 87 blocks (+10%), cement bags, and sharp sand tonnes (1:6 mix).");
+        ? `Thoroughly analyze this ${badge} structural/architectural export (${state.aiAttachName}). Identify the TRUE building shape (L/T/U/courtyard/angled/curved — do NOT assume a rectangle!), EVERY storey/floor independently, curved/angled segments, walls, grid axes, member schedules, and exact per-opening horizontal positions (offsetM from wall start, do NOT center windows unless actually centered). Check for (a) ambiguous zones like porches, verandas, carports, balconies, parapets, curved bays, or outbuildings whose blockwork is unclear (end with [[NEEDS_ZONE_INPUT:[...]]]), and (b) missing wall height or window sill/elevation heights (end with [[NEEDS_HEIGHT_INPUT]]). If anything is unclear, briefly summarize what you see and ask before finalizing. Otherwise compute storey-by-storey and combined NIS 87 blocks (+10%), cement bags, and sharp sand tonnes.`
+        : "Thoroughly inspect this architectural/structural drawing or PDF sheet (single or multi-storey). Do NOT assume it is a square or rectangle — trace L-shape, T-shape, U-shape, stepped, angled, or curved walls faithfully. Identify EVERY storey/floor, gridlines, dimension chains, wall thicknesses (9\" external vs 6\"/4\" partition), door/window schedules, and each opening's TRUE horizontal position along its wall (never center windows automatically!). First check: (1) Are there unclear parts like a porch, veranda, carport, balcony, parapet, curved bay, fence, or outbuilding where it isn't clear whether block walls are built? If yes, ask the user and end with [[NEEDS_ZONE_INPUT:[{\"id\":\"...\",\"label\":\"...\",\"reason\":\"...\"}]]]. (2) Are wall height or window sill/elevation heights missing? If yes, ask whether I want custom heights or smart Nigerian defaults (3.0m wall, 0.9m std sill, 1.6m WC sill) and end with [[NEEDS_HEIGHT_INPUT]]. If everything is clear, compute storey-by-storey and combined NIS 87 blocks (+10%), cement bags, and sharp sand tonnes (1:6 mix).");
       const fullPrompt = state.aiDocSummaryText
         ? `${baseInstruction}\n\n[ATTACHED STRUCTURAL / CAD FILE: ${state.aiAttachName} (${badge})]\n${state.aiDocSummaryText}`
         : baseInstruction;
@@ -5950,7 +6547,7 @@
         return fwd || rev;
       };
 
-      const rawWalls = Array.isArray(parsed?.walls) ? parsed.walls.slice(0, 160) : [];
+      const rawWalls = Array.isArray(parsed?.walls) ? parsed.walls.slice(0, 200) : [];
       const extracted = [];
       for (let i = 0; i < rawWalls.length; i++) {
         const w = rawWalls[i] || {};
@@ -6032,20 +6629,27 @@
               ? w.windowPositions.map(Number).filter((v) => Number.isFinite(v) && v >= 0.04 && v <= 0.96).map(round2).slice(0, windowCount)
               : []);
 
+        const explicitZone = String(w.zone || "").trim();
+        const wallZone = explicitZone ? normalizeZoneType(explicitZone) : normalizeZoneType(wallLabel);
+        const wallIncluded = w.included !== false;
         let wallObj = { length, height, doorCount, windowCount, doorWidthM, doorHeightM, windowWidthM, windowHeightM, floorIndex: floorIdx };
         if (openings.length) wallObj = syncWallSummaryFromOpenings(wallObj, openings);
         const segObj = hasValidCoords ? {
           label: wallLabel,
           x1: round2(x1), y1: round2(y1), x2: round2(x2), y2: round2(y2),
           ext: w.isExterior !== false,
+          zone: wallZone,
+          included: wallIncluded,
           doors: doorPositions,
           wins: windowPositions,
           openings: openings.length ? openings : buildFallbackOpeningsForWall(wallObj, { label: wallLabel, doors: doorPositions, wins: windowPositions }),
           fl: floorIdx
-        } : (openings.length ? {
+        } : (openings.length || wallZone !== "main" || !wallIncluded ? {
           label: wallLabel,
           x1: 0, y1: round2(-i * 2.2), x2: round2(length), y2: round2(-i * 2.2),
           ext: w.isExterior !== false,
+          zone: wallZone,
+          included: wallIncluded,
           doors: doorPositions,
           wins: windowPositions,
           openings,
@@ -6069,18 +6673,21 @@
       const walls = extracted.map((x) => x.wall);
       const maxFloor = walls.reduce((mx, w) => Math.max(mx, w.floorIndex || 0), 0);
       const finalStoreyCount = Math.max(1, Math.min(20, Math.max(declaredStoreyCount, maxFloor + 1)));
-      const hasAnyCustomOpenings = extracted.some((x) => x.seg && Array.isArray(x.seg.openings) && x.seg.openings.length > 0);
+      const hasAnyMeta = extracted.some((x) => x.seg && ((Array.isArray(x.seg.openings) && x.seg.openings.length > 0) || normalizeZoneType(x.seg.zone) !== "main" || x.seg.included === false));
       let layoutJson = "";
+      let shiftMinX = 0, shiftMinY = 0;
       const rawLayouts = extracted.map((x) => x.seg).filter(Boolean);
       if (rawLayouts.length === walls.length && rawLayouts.length > 0) {
         let minX = Infinity, minY = Infinity;
         rawLayouts.forEach((s) => { minX = Math.min(minX, s.x1, s.x2); minY = Math.min(minY, s.y1, s.y2); });
+        shiftMinX = Number.isFinite(minX) ? minX : 0;
+        shiftMinY = Number.isFinite(minY) ? minY : 0;
         layoutJson = JSON.stringify(rawLayouts.map((s) => ({
           ...s,
-          x1: round2(s.x1 - minX), y1: round2(s.y1 - minY),
-          x2: round2(s.x2 - minX), y2: round2(s.y2 - minY)
+          x1: round2(s.x1 - shiftMinX), y1: round2(s.y1 - shiftMinY),
+          x2: round2(s.x2 - shiftMinX), y2: round2(s.y2 - shiftMinY)
         })));
-      } else if (hasAnyCustomOpenings) {
+      } else if (hasAnyMeta) {
         const byFloorLocal = {};
         const fallbackLayouts = extracted.map((x) => {
           const fl = x.wall.floorIndex || 0;
@@ -6090,17 +6697,27 @@
           const yPos = round2(-li * 2.2);
           return {
             label: `Wall ${li + 1}`, x1: 0, y1: yPos, x2: round2(x.wall.length), y2: yPos,
-            ext: true, fl, doors: [], wins: [],
+            ext: true, zone: "main", included: true, fl, doors: [], wins: [],
             openings: buildFallbackOpeningsForWall(x.wall, { label: `Wall ${li + 1}` })
           };
         });
         layoutJson = JSON.stringify(fallbackLayouts);
       }
 
+      const rawSlabPolys = Array.isArray(parsed?.slabPolygons) ? parsed.slabPolygons : [];
+      const cleanSlabPolys = rawSlabPolys.map((sp) => {
+        const fl = Math.max(0, Math.min(19, Math.round(Number(sp?.floorIndex) || 0)));
+        const pts = (Array.isArray(sp?.points) ? sp.points : [])
+          .map((pt) => [round2(Number(pt?.xM) - shiftMinX), round2(Number(pt?.yM) - shiftMinY)])
+          .filter((pair) => Number.isFinite(pair[0]) && Number.isFinite(pair[1]));
+        return pts.length >= 3 ? { fl, pts: pts.slice(0, 64) } : null;
+      }).filter(Boolean);
+
       const first = walls[0];
       return {
         ...createDefaultProject(uid),
         name: String(parsed?.projectName || "AI Extracted Floor Plan").trim().slice(0, 80) || "AI Extracted Floor Plan",
+        footprintShape: String(parsed?.footprintShape || "").trim().slice(0, 48),
         blockWidthInches: snappedInches,
         blockWidthMm: widthMm,
         blockHeightMm,
@@ -6119,7 +6736,8 @@
         mixCementParts,
         mixSandParts,
         wallDimensionsText: serializeWalls(walls),
-        wallLayoutJson: layoutJson
+        wallLayoutJson: layoutJson,
+        slabPolygonsJson: cleanSlabPolys.length ? JSON.stringify(cleanSlabPolys) : ""
       };
     }
 
@@ -6153,13 +6771,15 @@
             "- SHARED DATUM: Origin (0,0) = bottom-left of building footprint; +X right, +Y up. Align ALL storeys on the SAME (0,0) datum so upper floors stack directly above Ground Floor in 3D (do NOT shift 1st Floor side-by-side).",
             "- Connected corners MUST share identical (x, y) coordinates.",
             "- NEVER emit duplicate shared internal partition walls on the SAME storey (`floorIndex`). Expand typical floors into separate floorIndex entries.",
+            "- NON-RECTANGULAR FOOTPRINTS: Do NOT square off L-shape, T-shape, U-shape, courtyard, stepped, chamfered, angled (30/45/60 deg), or curved buildings. Emit exact `(x1M,y1M)->(x2M,y2M)` coordinates, approximate curved walls as short straight chord segments (`zone: \"curve\"`), and populate `footprintShape` and `slabPolygons` (true outer polygon per floorIndex in meters).",
+            "- ZONES & EXCLUDED PARTS: Populate `zone` (`\"main\"`, `\"porch\"`, `\"veranda\"`, `\"balcony\"`, `\"parapet\"`, `\"carport\"`, `\"curve\"`, `\"bay\"`, `\"wing\"`, `\"fence\"`, `\"outbuilding\"`, `\"stair\"`) and `included` (`false` if the user excluded an open porch/carport/zone so it still renders as a dashed ghost outline in 3D without adding blocks).",
             "- Ignore dashed roof eaves/overhangs, RC slabs/beams/columns, steps, furniture, and open archways.",
             "- Extract actual schedule sizes per opening AND exact 2D placement inside each wall's `openings` array: `{ type: \"door\"|\"window\", tag: \"D1\"|\"W1\"..., offsetM, widthM, heightM, sillM, inferred }`.",
             "- CRITICAL: `offsetM` is the exact horizontal distance in METERS from `(x1M, y1M)` to the LEFT edge of the opening (measured from dimension chains, DXF wall-snapped offsets, or visual corner spacing — NEVER center openings automatically!).",
             "- `sillM` is the vertical height in METERS from that floor slab to the bottom of the opening (0.0 for doors; for windows use elevation/section height if shown, or smart default 0.9m standard, 1.6m WC/bath vent, 0.0-0.3m staircase/full-height and set `inferred: true` when no elevation/height was provided).",
             "- Do NOT overlap openings on the same wall; keep `0 <= offsetM` and `offsetM + widthM <= lengthM`, and `0 <= sillM` and `sillM + heightM <= heightM`.",
             "- Also populate `doorWidthM/doorHeightM/windowWidthM/windowHeightM` and legacy `doorPositions/windowPositions` for backward compatibility, and set `assumedHeightsNote` if any wall/sill heights were inferred.",
-            "- Up to 160 unique masonry wall segments across all storeys.",
+            "- Up to 200 unique masonry wall segments across all storeys.",
             structBlock,
             "",
             "Conversation context:",
@@ -6168,7 +6788,7 @@
         });
         const jsonStr = await callGeminiRest({
           parts,
-          systemText: "You are a precision architectural CAD/BIM multi-storey digitizer. Return strict JSON wall geometry in meters with storeyCount, floorIndex per wall, shared building origin, exact per-opening offsetM/sillM/widthM/heightM/tag/inferred records (never defaulting windows to center), and zero duplicate partitions on any floor.",
+          systemText: "You are a precision architectural CAD/BIM multi-storey digitizer. Return strict JSON wall geometry in meters with footprintShape, slabPolygons, storeyCount, floorIndex/zone/included per wall, shared building origin (supporting L/T/U/courtyard/angled/curved buildings — never forcing a rectangle), exact per-opening offsetM/sillM/widthM/heightM/tag/inferred records (never defaulting windows to center), and zero duplicate partitions on any floor.",
           responseMimeType: "application/json",
           responseSchema: CALCULATOR_PLAN_RESPONSE_SCHEMA,
           maxOutputTokens: 8192,

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Block Master — Web App</title>
   <meta name="description" content="Block Master by AJO — 3D Sandcrete Block Calculator, Naira BOQ, PDF/Word Reports &amp; BlockMaster AI." />
   <meta name="theme-color" content="#090A0F" id="metaThemeColor" />
@@ -32,6 +32,8 @@
       --warning: #F59E0B;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
     }
 
     body.light {
@@ -51,6 +53,8 @@
     html, body {
       height: 100%;
       width: 100%;
+      overflow-x: clip;
+      -webkit-text-size-adjust: 100%;
       background: var(--bg);
       color: var(--text);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -71,12 +75,15 @@
       position: relative;
       width: 100%;
       max-width: 560px;
+      height: 100vh;
       height: 100dvh;
       max-height: 100dvh;
       display: flex;
       flex-direction: column;
       background: var(--bg);
       overflow: hidden;
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
     }
 
     @media (min-width: 600px) {
@@ -86,10 +93,31 @@
       body.light {
         background: #E2E8F0;
       }
+      #appShell, .ai-shell, .live-shell {
+        max-width: 760px;
+      }
       #appShell {
         border-left: 1px solid var(--border);
         border-right: 1px solid var(--border);
         box-shadow: 0 24px 64px rgba(0,0,0,0.45);
+      }
+      #dashFab {
+        right: max(18px, calc(50% - 360px));
+      }
+      .modal-card, .ios-sheet-card {
+        max-width: 520px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      #appShell, .ai-shell, .live-shell {
+        max-width: 960px;
+      }
+      #mainContent {
+        padding: 20px 24px 92px;
+      }
+      #dashFab {
+        right: max(22px, calc(50% - 456px));
       }
     }
 
@@ -252,6 +280,7 @@
     #mainContent {
       flex: 1;
       overflow-y: auto;
+      overflow-x: clip;
       padding: 16px 16px 86px;
       -webkit-overflow-scrolling: touch;
     }
@@ -404,9 +433,10 @@
       font-weight: 700;
     }
 
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .grid-3 > *, .grid-2 > *, .ai-height-grid > * { min-width: 0; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
     /* Presets & Project Items */
     .preset-card {
@@ -896,6 +926,41 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+    }
+
+    /* Responsive mobile/compact phone sizing & iOS auto-zoom prevention */
+    @media (max-width: 767px) and (pointer: coarse) {
+      .input,
+      input[type="text"],
+      input[type="email"],
+      input[type="password"],
+      input[type="number"],
+      input[type="search"],
+      input[type="tel"],
+      input[type="url"],
+      textarea,
+      select {
+        font-size: 16px !important;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .top-bar-inner { height: 52px; padding: 0 6px; }
+      .icon-btn { width: 40px; height: 40px; }
+      .top-brand { font-size: 14.5px; letter-spacing: 0.05em; gap: 6px; }
+      #mainContent { padding: 12px 12px 82px; }
+      .card { padding: 12px; margin-bottom: 12px; }
+      .card-soft { padding: 14px; margin-bottom: 12px; }
+      .btn { min-height: 42px; padding: 9px 11px; font-size: 12.5px; }
+      .input { min-height: 42px; padding: 8px 10px; }
+      .nav-item { min-height: 52px; padding: 7px 2px 8px; font-size: 10px; }
+      .nav-pill { padding: 3px 11px; }
+      .cad-canvas-wrap { height: 230px; }
+      .cad-pill { font-size: 10.5px; padding: 4px 8px; }
+      .voice-orb { width: 124px; height: 124px; }
+      .modal-backdrop { padding: 10px; }
+      .modal-card { padding: 15px; border-radius: 16px; }
+      #dashFab { width: 50px; height: 50px; right: 14px; bottom: calc(68px + var(--safe-bottom)); }
     }
 
     /* Toast */

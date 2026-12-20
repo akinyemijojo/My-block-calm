@@ -185,7 +185,7 @@ def build_download_html(apk_size_mb):
       <ol>
         <li><strong>Android Phone:</strong> Tap <strong>Download APK</strong>, open <code>BlockMaster.apk</code>, allow <em>Install from Unknown Sources</em> if prompted, and tap <strong>Install</strong>.</li>
         <li><strong>Laptop (PC/Mac):</strong> Download the file here and send <code>BlockMaster.apk</code> to your Android phone via WhatsApp or USB.</li>
-        <li><strong>iPhone / iPad:</strong> iOS cannot install Android <code>.apk</code> files directly — open this link on an Android phone or join the <a href="/#waitlist" style="color:#2563EB;font-weight:700;">Updates Waitlist</a> for future mobile releases.</li>
+        <li><strong>iPhone / iPad:</strong> iOS cannot install Android <code>.apk</code> files directly — <a href="/webapp/?install=1" style="color:#2563EB;font-weight:700;">open the Web App</a> right in Safari (Add to Home Screen) or subscribe to <a href="/#updates" style="color:#2563EB;font-weight:700;">Product Updates</a>.</li>
       </ol>
     </div>
     <a href="/" class="back-link">&larr; Back to Landing Page</a>

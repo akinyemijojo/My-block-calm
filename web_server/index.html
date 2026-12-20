@@ -96,12 +96,26 @@
       from { opacity: 0.45; transform: translateY(3px); }
       to   { opacity: 1; transform: translateY(0); }
     }
-    .demo-fade-in { animation: demoFade 0.18s ease-out; }
+    .demo-fade-in { animation: demoFade 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+
+    @keyframes voicePulse {
+      0%, 100% { transform: scaleY(0.55); opacity: 0.72; }
+      50%      { transform: scaleY(1); opacity: 1; }
+    }
+    .voice-wave-live span {
+      display: block;
+      transform-origin: center;
+      animation: voicePulse 1.1s ease-in-out infinite;
+    }
+    .voice-wave-live span:nth-child(2) { animation-delay: 0.14s; }
+    .voice-wave-live span:nth-child(3) { animation-delay: 0.28s; }
+    .voice-wave-live span:nth-child(4) { animation-delay: 0.1s; }
+    .voice-wave-live span:nth-child(5) { animation-delay: 0.34s; }
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       [data-reveal] { opacity: 1; transform: none; transition: none; }
-      .demo-fade-in { animation: none; }
+      .demo-fade-in, .voice-wave-live span { animation: none; }
       * { transition-duration: 0.01ms !important; }
     }
 
@@ -110,11 +124,17 @@
       position: sticky;
       top: 0;
       z-index: 80;
-      background: rgba(6, 8, 13, 0.86);
+      background: rgba(6, 8, 13, 0.84);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--border-dark);
       padding-top: env(safe-area-inset-top, 0px);
+      transition: background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .navbar.scrolled {
+      background: rgba(6, 8, 13, 0.94);
+      border-bottom-color: rgba(96, 165, 250, 0.22);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
     }
 
     .nav-inner {
@@ -370,11 +390,15 @@
 
     /* Interactive Demo Card */
     .demo-shell {
-      background: linear-gradient(160deg, var(--black-panel), var(--black-ink));
-      border: 1px solid rgba(96, 165, 250, 0.35);
+      background: linear-gradient(160deg, rgba(17, 23, 35, 0.98), rgba(11, 15, 23, 0.98));
+      border: 1px solid rgba(96, 165, 250, 0.36);
       border-radius: var(--radius-xl);
       padding: 20px;
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .demo-shell:hover {
+      border-color: rgba(96, 165, 250, 0.5);
     }
 
     .demo-top {
@@ -925,13 +949,14 @@
       margin-right: auto;
     }
 
-    /* Waitlist Section */
+    /* Newsletter & Updates Section */
     .waitlist-band {
       background: linear-gradient(180deg, var(--black-void) 0%, var(--black-ink) 100%);
       padding: 76px 0;
     }
 
     .waitlist-card {
+      position: relative;
       background: var(--white);
       color: var(--black-void);
       border-radius: var(--radius-xl);
@@ -939,6 +964,22 @@
       max-width: 680px;
       margin: 0 auto;
       box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .newsletter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--blue-50);
+      border: 1px solid var(--blue-100);
+      color: var(--blue-700);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
     }
 
     .waitlist-card h2 { font-size: clamp(24px, 3vw, 32px); margin-bottom: 8px; }
@@ -1369,6 +1410,10 @@
       .form-grid.two-col { grid-template-columns: 1fr 1fr; }
       .contact-grid { grid-template-columns: 1.1fr 0.9fr; }
     }
+
+    @media (min-width: 1020px) {
+      .features-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    }
   </style>
 </head>
 <body>
@@ -1425,13 +1470,13 @@
         <div>
           <div class="eyebrow">
             <span class="pulse-dot" aria-hidden="true"></span>
-            Free Android APK &bull; Pro Plans from &#8358;500
+            Android APK &amp; Web App &bull; Pro from &#8358;500
           </div>
           <h1>
-            Calculate Blocks, View 3D Plans &amp; <span class="accent-blue">Price Site BOQs</span> in 30 Seconds
+            Calculate Blocks, View 2D/3D Plans &amp; <span class="accent-blue">Price Site BOQs</span> in 30 Seconds
           </h1>
           <p class="hero-sub">
-            Built for site engineers, contractors, and builders. Download the free Android APK for instant masonry takeoffs, 3D walls, and Naira BOQs, or upgrade inside the app for <strong>Pro AI</strong>.
+            Built for site engineers, contractors, and builders. Estimate <strong>9&quot;, 6&quot; &amp; 4&quot; blocks</strong>, <strong>NIS 87 cement &amp; sand mix</strong>, multi-storey &amp; L-shape plans, and Naira BOQs &mdash; free on Android, iPhone, and Desktop.
           </p>
           <div class="hero-cta-row">
             <button type="button" class="btn btn-blue js-apk-download" onclick="handleApkDownload(event)">
@@ -1455,9 +1500,9 @@
             Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <a href="./webapp/?install=1">Open Web App (iPhone &amp; Other Devices)</a> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.
           </p>
           <div class="trust-strip">
-            <span class="trust-item"><span class="trust-check">&#10003;</span>Free 9&quot;, 6&quot; &amp; 4&quot; Calculator</span>
-            <span class="trust-item"><span class="trust-check">&#10003;</span>2D Drawing-to-3D Wall Sync (Pro)</span>
-            <span class="trust-item"><span class="trust-check">&#10003;</span>Easy Transfer From Any Bank</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>Free 9&quot;, 6&quot; &amp; 4&quot; + NIS 87 Mix</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>Multi-Storey 2D &amp; 3D Plans</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>PDF &amp; Word BOQ Exports</span>
           </div>
         </div>
 
@@ -1466,9 +1511,9 @@
           <div class="demo-top">
             <span class="demo-badge">Live App Preview</span>
             <div class="demo-tabs" role="tablist" aria-label="App preview tabs">
-              <button class="demo-tab active" type="button" onclick="setDemoStep(0, this)">1. 3D View</button>
-              <button class="demo-tab" type="button" onclick="setDemoStep(1, this)">2. &#8358; BOQ &amp; Docs</button>
-              <button class="demo-tab" type="button" onclick="setDemoStep(2, this)">3. AI &amp; Voice Note</button>
+              <button class="demo-tab active" type="button" onclick="setDemoStep(0, this)">1. 2D / 3D View</button>
+              <button class="demo-tab" type="button" onclick="setDemoStep(1, this)">2. Mix &amp; &#8358; BOQ</button>
+              <button class="demo-tab" type="button" onclick="setDemoStep(2, this)">3. AI Plan &amp; Voice</button>
               <button class="demo-tab" type="button" onclick="setDemoStep(3, this)">4. Live Voice</button>
             </div>
           </div>
@@ -1483,7 +1528,7 @@
         <div class="section-head" data-reveal="true">
           <div class="section-kicker">Simple &amp; Practical</div>
           <h2>Everything Needed on Site — Nothing Extra</h2>
-          <p>Start immediately with the free block calculator in the Android APK, and upgrade with an easy transfer from any bank whenever your site projects need full Pro speed.</p>
+          <p>Start immediately with the free block &amp; mix calculator on Android APK or Web App, and upgrade anytime your site projects need Pro AI plan tools.</p>
         </div>
 
         <div class="features-grid">
@@ -1494,8 +1539,19 @@
               </span>
               <span class="feature-tag tag-free">Free Forever</span>
             </div>
-            <h3>9&quot;, 6&quot; &amp; 4&quot; Block + Mortar Calculator</h3>
-            <p>Auto-deduct doors &amp; windows, include 5%&ndash;10% wastage buffer, see cement bags &amp; sharp sand tonnage, and view live 3D wall block layouts.</p>
+            <h3>Blocks, Cement &amp; Sand Mix (NIS 87)</h3>
+            <p>Calculate 9&quot;, 6&quot; &amp; 4&quot; sandcrete blocks with opening deductions, 5%&ndash;10% wastage, and 1:5&ndash;1:8 or custom molding mix for exact cement bags and sharp sand tonnes.</p>
+          </article>
+
+          <article class="feature-card" data-reveal="true">
+            <div class="feature-head-row">
+              <span class="feature-icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+              </span>
+              <span class="feature-tag tag-free">New &bull; All Shapes</span>
+            </div>
+            <h3>Multi-Storey &amp; Non-Rect Plans</h3>
+            <p>Stack ground and upper floors in 3D, handle L, T, U, or angled wall layouts, and include or exclude porch, veranda, and carport zones before counting.</p>
           </article>
 
           <article class="feature-card" data-reveal="true">
@@ -1505,8 +1561,19 @@
               </span>
               <span class="feature-tag tag-pro">Pro Feature</span>
             </div>
-            <h3>2D Architectural Plan to 3D Sync</h3>
-            <p>Snap or upload a floor plan in BlockMaster AI, then send the exact wall layout, room partitions, doors, and windows straight into the 3D Visualizer.</p>
+            <h3>2D Plan Check &amp; Elevation Editor</h3>
+            <p>Verify wall lengths, room labels, and doors/windows in a crisp 2D Plan view, then switch to 3D or fine-tune exact off-center door and window positions on each wall.</p>
+          </article>
+
+          <article class="feature-card" data-reveal="true">
+            <div class="feature-head-row">
+              <span class="feature-icon-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </span>
+              <span class="feature-tag tag-pro">Pro Feature</span>
+            </div>
+            <h3>AI Plan, PDF &amp; CAD Reader</h3>
+            <p>Upload floor plan photos, PDFs, AutoCAD (DXF), Revit/IFC, Excel, or Word schedules. AI runs a two-step geometry scan and asks when porches or heights need input.</p>
           </article>
 
           <article class="feature-card" data-reveal="true">
@@ -1514,10 +1581,10 @@
               <span class="feature-icon-badge" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
               </span>
-              <span class="feature-tag tag-free">Voice Notes &bull; Fast Live AI</span>
+              <span class="feature-tag tag-free">Voice &bull; Live AI</span>
             </div>
-            <h3>BlockMaster AI, Voice Notes &amp; Live Voice</h3>
-            <p>Send WhatsApp-style voice notes right inside AI chat, or launch fast hands-free Live Voice on scaffolding with your choice of Male or Female natural AI voice.</p>
+            <h3>Voice Notes &amp; Hands-Free Live AI</h3>
+            <p>Send WhatsApp-style voice notes right inside AI chat, or talk hands-free on site with fast Live Voice in your choice of Male or Female natural AI voice.</p>
           </article>
 
           <article class="feature-card" data-reveal="true">
@@ -1525,10 +1592,10 @@
               <span class="feature-icon-badge" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
               </span>
-              <span class="feature-tag tag-free">PDF &bull; Word &bull; Email &bull; WhatsApp</span>
+              <span class="feature-tag tag-free">PDF &bull; Word &bull; Share</span>
             </div>
             <h3>Shareable &#8358; BOQ, PDF &amp; Word Reports</h3>
-            <p>Send neat, itemized masonry and Naira BOQ statements directly to WhatsApp, Email, or X, or save/share polished PDF (<code>.pdf</code>) and Word (<code>.docx</code>) reports in one tap.</p>
+            <p>Export clean, itemized masonry and Naira BOQ statements as PDF or Word documents, or send them straight to WhatsApp, Email, or X in one tap.</p>
           </article>
         </div>
       </div>
@@ -1540,7 +1607,7 @@
         <div class="section-head" data-reveal="true">
           <div class="section-kicker">Subscription Plans</div>
           <h2>Start Free. Upgrade Weekly, Monthly, or Yearly.</h2>
-          <p>Download the APK and start free right away. Upgrade anytime via easy transfer from any bank or wallet to unlock Pro features on your account.</p>
+          <p>Start free on Android APK or Web App. Upgrade anytime via Naira transfer (OPay) or USD card / Apple Pay (Paystack).</p>
         </div>
 
         <div class="pricing-grid">
@@ -1549,16 +1616,19 @@
               <span class="price-pill">Free Tier</span>
               <h3 style="font-size:23px;">Site Essential</h3>
               <div class="price-amount">&#8358;0 <span class="price-period">/ forever</span></div>
-              <p style="font-size:14px;color:var(--grey-600);">Great for quick block estimates, BOQ exports, and trying BlockMaster AI.</p>
+              <p style="font-size:14px;color:var(--grey-600);">Great for quick block &amp; mix estimates, BOQ exports, and trying BlockMaster AI.</p>
               <ul class="price-list">
-                <li><span class="check-dot">&#10003;</span>Full 9&quot;, 6&quot; &amp; 4&quot; block calculator + &#8358; BOQ</li>
+                <li><span class="check-dot">&#10003;</span>9&quot;, 6&quot; &amp; 4&quot; calculator + NIS 87 cement/sand mix</li>
+                <li><span class="check-dot">&#10003;</span>Multi-storey &#8358; BOQ, PDF &amp; Word exports</li>
                 <li><span class="check-dot">&#10003;</span>Up to <strong>3 BlockMaster AI chats per day</strong></li>
-                <li><span class="check-dot">&#10003;</span>Save up to <strong>2 projects</strong></li>
-                <li><span style="color:var(--grey-400);font-weight:800;">&times;</span><span style="color:var(--grey-500);">2D Drawing-to-3D Sync (Pro)</span></li>
-                <li><span style="color:var(--grey-400);font-weight:800;">&times;</span><span style="color:var(--grey-500);">Live Voice AI Chat (Pro)</span></li>
+                <li><span class="check-dot">&#10003;</span>Save up to <strong>2 projects</strong> (Android + Web)</li>
+                <li><span style="color:var(--grey-400);font-weight:800;">&times;</span><span style="color:var(--grey-500);">AI Plan/CAD to 2D/3D Sync &amp; Live Voice (Pro)</span></li>
               </ul>
             </div>
-            <button type="button" class="btn btn-white js-apk-download" style="width:100%;" onclick="handleApkDownload(event)">Download Free APK</button>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button type="button" class="btn btn-white js-apk-download" style="width:100%;" onclick="handleApkDownload(event)">Download Free APK</button>
+              <a href="./webapp/?install=1" class="btn" style="width:100%;background:var(--grey-100);color:var(--grey-800);border:1px solid var(--grey-200);font-size:13px;padding:10px 14px;">Or Open Web App Free</a>
+            </div>
           </div>
 
           <div class="price-card featured" data-reveal="true">
@@ -1580,9 +1650,10 @@
 
               <ul class="price-list" style="color:var(--grey-100);">
                 <li><span class="check-dot">&#10003;</span><strong>Unlimited</strong> BlockMaster AI chats every day</li>
-                <li><span class="check-dot">&#10003;</span><strong>2D Drawing to Exact 3D Model Sync</strong></li>
-                <li><span class="check-dot">&#10003;</span><strong>Hands-Free Live Voice AI Chat</strong></li>
-                <li><span class="check-dot">&#10003;</span><strong>Unlimited saved projects</strong> &amp; cloud sync</li>
+                <li><span class="check-dot">&#10003;</span><strong>AI Plan/PDF/CAD &rarr; 2D Plan &amp; 3D Model Sync</strong></li>
+                <li><span class="check-dot">&#10003;</span><strong>Multi-storey, L-shape &amp; Elevation Editor</strong></li>
+                <li><span class="check-dot">&#10003;</span><strong>Hands-Free Live Voice AI Chat</strong> (Male &amp; Female)</li>
+                <li><span class="check-dot">&#10003;</span><strong>Unlimited saved projects</strong> &amp; Android/Web cloud sync</li>
               </ul>
             </div>
             <button type="button" id="subscribeProBtn" class="btn btn-blue" style="width:100%;" onclick="openSubscriptionModal()">
@@ -1592,26 +1663,32 @@
         </div>
 
         <p class="transfer-note">
-          Pay in <strong>Naira (&#8358;)</strong> via encrypted OPay transfer inside the signed-in app (<strong>Settings &rarr; Upgrade to Block Master Pro</strong>), or pay in <strong>US Dollars ($ USD)</strong> from anywhere worldwide via <strong>Paystack</strong> (Visa, Mastercard, Apple Pay) for instant automatic activation.
+          Pay in <strong>Naira (&#8358;)</strong> via encrypted OPay transfer inside the app, or <strong>$ USD</strong> worldwide via <strong>Paystack</strong> (card &amp; Apple Pay) for instant activation.
         </p>
       </div>
     </section>
 
-    <!-- Waitlist -->
-    <section id="waitlist" class="waitlist-band">
-      <div class="container">
+    <!-- Newsletter & Product Updates -->
+    <section id="updates" class="waitlist-band">
+      <div id="waitlist" class="container" style="scroll-margin-top:84px;">
         <div class="waitlist-card" data-reveal="true">
-          <h2>Join Early Access &amp; Updates</h2>
+          <div class="newsletter-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <path d="M4 4h16v16H4z" rx="2"/><polyline points="22,6 12,13 2,6"/>
+            </svg>
+            Newsletter &amp; Release Alerts
+          </div>
+          <h2>Product Updates &amp; Newsletter</h2>
           <p>
-            Leave your WhatsApp or email to get APK updates, new Naira material rate templates, and launch news.
+            The app is live and ready to use above. Subscribe via email or WhatsApp for new APK releases, updated Naira material rates, BOQ tips, and feature announcements.
           </p>
 
-          <div class="contact-toggle" role="group" aria-label="Preferred contact method">
+          <div class="contact-toggle" role="group" aria-label="Preferred update channel">
             <button type="button" id="toggle-email" class="toggle-btn active" aria-pressed="true" onclick="setContactType('email')">Email Address</button>
             <button type="button" id="toggle-whatsapp" class="toggle-btn" aria-pressed="false" onclick="setContactType('whatsapp')">WhatsApp Number</button>
           </div>
 
-          <form id="waitlist-form" novalidate>
+          <form id="updates-form" novalidate>
             <div class="form-grid two-col">
               <div class="field">
                 <label for="fullName">Full Name</label>
@@ -1635,7 +1712,7 @@
                 <input id="contact" name="contact" type="email" placeholder="e.g. engineer@company.com" required minlength="5" maxlength="150" />
               </div>
               <button id="submitBtn" type="submit" class="btn btn-blue" style="width:100%;padding:14px;">
-                Join Updates Waitlist
+                Subscribe for Updates
               </button>
             </div>
           </form>
@@ -1657,12 +1734,36 @@
         <div class="faq-list">
           <div class="faq-item open">
             <button type="button" class="faq-trigger" aria-expanded="true" onclick="toggleFaq(this)">
-              What is free vs Pro after I download the APK?
+              What is free vs Pro after I download or open the app?
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                All downloaded users get the full block &amp; Naira BOQ calculator for free, plus 3 AI chats/day and up to 2 saved projects. Upgrading to Pro (&#8358;500/$1.00 wk, &#8358;1,500/$2.00 mo, or &#8358;15,000/$15.00 yr) unlocks unlimited AI chats, 2D Drawing-to-3D Sync, Live Voice AI, and unlimited saved projects.
+                All users get the full block, NIS 87 cement/sand mix &amp; Naira BOQ calculator for free, plus multi-storey calculations, PDF/Word exports, 3 AI chats/day, and up to 2 saved projects. Upgrading to Pro (&#8358;500/$1.00 wk, &#8358;1,500/$2.00 mo, or &#8358;15,000/$15.00 yr) unlocks unlimited AI chats, AI Plan/CAD-to-2D/3D Sync, the Elevation Editor, Live Voice AI, and unlimited saved projects.
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
+              Does it support multi-storey, L-shape, or porch plans?
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-body-wrap">
+              <div class="faq-body">
+                Yes. Block Master stacks ground and upper floors in 3D, supports L/T/U and angled wall layouts, lets you include or exclude porch/veranda zones, and allows exact off-center door and window placement in the Wall Elevation Editor.
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
+              Can I use Block Master on iPhone, iPad, Mac, or Windows?
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-body-wrap">
+              <div class="faq-body">
+                Yes! Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to run the full workspace right in your browser or add it to your Home Screen for a full-screen icon with cloud sync across all your devices.
               </div>
             </div>
           </div>
@@ -1820,12 +1921,15 @@
     let demoWallLength = 10;
     let demoBlockSize = 9;
     let demo3dMode = "frame"; // "frame" | "wall" | "block"
+    let demoStoreys = 1; // 1 | 2
+    let demoShape = "rect"; // "rect" | "lshape"
+    let demoMixRatio = 6; // 5 | 6 | 7 | 8 (1:N cement:sand)
     let demoVoiceGender = "female";
     let cadYaw = 35;
     let cadPitch = 32;
     let cadZoom = 1.0;
     let cadAutoRotate = true;
-    let cadPreset = "iso"; // "iso" | "top" | "front" | "custom"
+    let cadPreset = "iso"; // "iso" | "top" | "front" | "plan2d" | "custom"
     let isDemoVisible = true;
     let cadRafId = 0;
 
@@ -1960,7 +2064,7 @@
         }
         actionsEl.innerHTML = `
           <button type="button" class="btn btn-blue" style="flex:1;" onclick="closeApkModal()">Got It</button>
-          <a href="#waitlist" onclick="closeApkModal()" class="btn btn-white" style="flex:1;">Join Updates Waitlist</a>
+          <a href="#updates" onclick="closeApkModal()" class="btn btn-white" style="flex:1;">Get Product Updates</a>
         `;
         return;
       }
@@ -2202,10 +2306,14 @@
 
     /* Interactive App-Accurate 3D CAD Visualizer & Demo Tabs */
     function computeWallMetrics(lengthM, blockIn) {
-      const wallFactor = demo3dMode === "frame" ? 3.2 : 1.0;
+      const shapeFactor = (demo3dMode === "frame" && demoShape === "lshape") ? 1.18 : 1.0;
+      const storeyFactor = (demo3dMode === "frame") ? demoStoreys : 1;
+      const wallFactor = (demo3dMode === "frame" ? 3.2 * shapeFactor : 1.0) * storeyFactor;
       const effLength = lengthM * wallFactor;
       const grossArea = effLength * 3.0;
-      const openingDeduction = demo3dMode === "frame" ? (3 * 0.9 * 2.1 + 5 * 1.2 * 1.2) : (0.9 * 2.1 + 1.2 * 1.2);
+      const openingDeduction = demo3dMode === "frame"
+        ? ((3 * 0.9 * 2.1 + 5 * 1.2 * 1.2) * storeyFactor * (demoShape === "lshape" ? 1.1 : 1.0))
+        : (0.9 * 2.1 + 1.2 * 1.2);
       const netArea = Math.max(2, grossArea - openingDeduction);
       const blockAreaWithMortar = ((450 + 12.5) / 1000) * ((225 + 12.5) / 1000);
       const rawBlocks = netArea / blockAreaWithMortar;
@@ -2215,12 +2323,13 @@
       const solidFraction = mmNum >= 210 ? 0.67 : (mmNum >= 140 ? 0.70 : 0.75);
       const solidVolPerBlockM3 = 0.45 * 0.225 * (mmNum / 1000) * solidFraction;
       const dryMixVolM3 = blocks * solidVolPerBlockM3 * 1.25;
-      const cementVolM3 = dryMixVolM3 * (1 / 7);
+      const ratioTotal = 1 + demoMixRatio;
+      const cementVolM3 = dryMixVolM3 * (1 / ratioTotal);
       const cementBags = Math.max(1, Math.ceil((cementVolM3 / (50 / 1440)) - 1e-9));
-      const sandVolM3 = dryMixVolM3 * (6 / 7);
+      const sandVolM3 = dryMixVolM3 * (demoMixRatio / ratioTotal);
       const sandTonnes = (sandVolM3 * 1.60).toFixed(2);
       const boqBlocksCost = blocks * unitRate;
-      const logistics = 25000;
+      const logistics = 25000 * (storeyFactor > 1 ? 1.4 : 1);
       return {
         lengthStr: lengthM.toFixed(1),
         netAreaStr: netArea.toFixed(2),
@@ -2232,6 +2341,7 @@
         logistics,
         mmNum,
         mmLabel: mmNum + "mm",
+        mixLabel: `1:${demoMixRatio}`,
         grandTotal: boqBlocksCost + logistics
       };
     }
@@ -2352,25 +2462,130 @@
         return;
       }
 
-      // Full 3D Wall / Building Visualizer matching WallBlockVisualizer.kt
+      // Build base floor wall list (shared by 3D & 2D Plan)
       const len = Math.max(5, demoWallLength);
       const halfX = len / 2;
-      const halfY = demo3dMode === "frame" ? Math.max(2.2, len * 0.28) : 1.0;
+      const halfY = demo3dMode === "frame" ? Math.max(2.4, len * 0.30) : 1.0;
       const wallH = 3.0;
       const blockT = m.mmNum / 1000;
+      const isL = demo3dMode === "frame" && demoShape === "lshape";
+      const notchX = halfX * 0.12;
+      const notchY = -halfY * 0.08;
 
-      const walls = demo3dMode === "frame" ? [
-        { label: "Front Wall", x1: -halfX, y1: -halfY, x2: halfX, y2: -halfY, h: wallH, ext: true, doors: [0.32], wins: [0.72] },
-        { label: "Back Wall",  x1: halfX, y1: halfY, x2: -halfX, y2: halfY, h: wallH, ext: true, doors: [], wins: [0.3, 0.7] },
-        { label: "Left Wall",  x1: -halfX, y1: halfY, x2: -halfX, y2: -halfY, h: wallH, ext: true, doors: [], wins: [0.5] },
-        { label: "Right Wall", x1: halfX, y1: -halfY, x2: halfX, y2: halfY, h: wallH, ext: true, doors: [], wins: [0.5] },
-        { label: "Partition",  x1: -halfX * 0.1, y1: -halfY, x2: -halfX * 0.1, y2: halfY, h: wallH, ext: false, doors: [0.5], wins: [] }
-      ] : [
-        { label: "Wall 1", x1: -halfX, y1: 0, x2: halfX, y2: 0, h: wallH, ext: true, doors: [0.28], wins: [0.7] }
-      ];
+      const baseWalls = demo3dMode === "frame"
+        ? (isL ? [
+            { label: "Front Main",  x1: -halfX, y1: -halfY, x2: notchX, y2: -halfY, h: wallH, ext: true, doors: [0.5], wins: [] },
+            { label: "Porch Return",x1: notchX, y1: -halfY, x2: notchX, y2: notchY, h: wallH, ext: true, doors: [], wins: [0.5] },
+            { label: "Wing Front",  x1: notchX, y1: notchY, x2: halfX,  y2: notchY, h: wallH, ext: true, doors: [], wins: [0.52] },
+            { label: "Right Wall",  x1: halfX,  y1: notchY, x2: halfX,  y2: halfY,  h: wallH, ext: true, doors: [], wins: [0.5] },
+            { label: "Back Wall",   x1: halfX,  y1: halfY,  x2: -halfX, y2: halfY,  h: wallH, ext: true, doors: [], wins: [0.3, 0.72] },
+            { label: "Left Wall",   x1: -halfX, y1: halfY,  x2: -halfX, y2: -halfY, h: wallH, ext: true, doors: [], wins: [0.5] },
+            { label: "Partition",   x1: notchX, y1: notchY, x2: notchX, y2: halfY,  h: wallH, ext: false, doors: [0.48], wins: [] }
+          ] : [
+            { label: "Front Wall", x1: -halfX, y1: -halfY, x2: halfX, y2: -halfY, h: wallH, ext: true, doors: [0.32], wins: [0.72] },
+            { label: "Back Wall",  x1: halfX, y1: halfY, x2: -halfX, y2: halfY, h: wallH, ext: true, doors: [], wins: [0.3, 0.7] },
+            { label: "Left Wall",  x1: -halfX, y1: halfY, x2: -halfX, y2: -halfY, h: wallH, ext: true, doors: [], wins: [0.5] },
+            { label: "Right Wall", x1: halfX, y1: -halfY, x2: halfX, y2: halfY, h: wallH, ext: true, doors: [], wins: [0.5] },
+            { label: "Partition",  x1: -halfX * 0.1, y1: -halfY, x2: -halfX * 0.1, y2: halfY, h: wallH, ext: false, doors: [0.5], wins: [] }
+          ])
+        : [
+            { label: "Wall 1", x1: -halfX, y1: 0, x2: halfX, y2: 0, h: wallH, ext: true, doors: [0.28], wins: [0.7] }
+          ];
 
-      const maxSpan = Math.max(halfX * 1.45, halfY * 1.45, wallH);
-      const scale = ((Math.min(cw, ch * 1.15) * 0.42) / maxSpan) * cadZoom;
+      // 2D Blueprint Plan Mode (mirrors real PWA 2D Plan Check)
+      if (cadPreset === "plan2d") {
+        const pad = 42;
+        const planW = Math.max(len, 4);
+        const planH = Math.max(halfY * 2, 2.2);
+        const pScale = Math.min((cw - pad * 2) / planW, (ch - pad * 2) / planH) * Math.min(1.45, Math.max(0.7, cadZoom));
+        const px = (wx) => cx + wx * pScale;
+        const py = (wy) => (ch / 2) - wy * pScale;
+
+        // Blueprint grid
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= cw; gx += 20) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, ch); ctx.stroke();
+        }
+        for (let gy = 0; gy <= ch; gy += 20) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(cw, gy); ctx.stroke();
+        }
+
+        // Dashed excluded porch zone in L-Shape mode
+        if (isL) {
+          const rx = px(notchX), ry = py(notchY), rw = px(halfX) - rx, rh = py(-halfY) - ry;
+          ctx.save();
+          ctx.fillStyle = "rgba(245, 158, 11, 0.08)";
+          ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([5, 4]);
+          ctx.fillRect(rx, ry, rw, rh);
+          ctx.strokeRect(rx, ry, rw, rh);
+          ctx.restore();
+          ctx.fillStyle = "#FCD34D";
+          ctx.font = "700 9.5px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("Porch (Excluded)", rx + rw / 2, ry + rh / 2 + 3);
+        }
+
+        // Draw walls, doors, windows & lengths
+        baseWalls.forEach((wc) => {
+          const ax = px(wc.x1), ay = py(wc.y1), bx = px(wc.x2), by = py(wc.y2);
+          ctx.strokeStyle = wc.ext ? "#38BDF8" : "#94A3B8";
+          ctx.lineWidth = wc.ext ? Math.max(4, Math.min(7, blockT * pScale)) : 3;
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+
+          wc.doors.forEach((dt) => {
+            const ox = ax + (bx - ax) * dt, oy = ay + (by - ay) * dt;
+            ctx.fillStyle = "#FBBF24";
+            ctx.beginPath(); ctx.arc(ox, oy, 4, 0, Math.PI * 2); ctx.fill();
+          });
+          wc.wins.forEach((wt) => {
+            const ox = ax + (bx - ax) * wt, oy = ay + (by - ay) * wt;
+            ctx.strokeStyle = "#F59E0B";
+            ctx.lineWidth = 2.5;
+            const ang = Math.atan2(by - ay, bx - ax);
+            ctx.beginPath();
+            ctx.moveTo(ox - Math.cos(ang) * 7, oy - Math.sin(ang) * 7);
+            ctx.lineTo(ox + Math.cos(ang) * 7, oy + Math.sin(ang) * 7);
+            ctx.stroke();
+          });
+        });
+
+        // Room labels
+        ctx.fillStyle = "rgba(226, 232, 240, 0.86)";
+        ctx.font = "700 10px Inter, sans-serif";
+        ctx.textAlign = "center";
+        if (demo3dMode === "frame") {
+          if (isL) {
+            ctx.fillText("Living", px((-halfX + notchX) / 2), py(0));
+            ctx.fillText("Room", px((notchX + halfX) / 2), py((notchY + halfY) / 2));
+          } else {
+            ctx.fillText("Living", px(-halfX * 0.55), py(0));
+            ctx.fillText("Bedroom", px(halfX * 0.45), py(0));
+          }
+        } else {
+          ctx.fillText(`${len.toFixed(1)}m Wall Elevation Plan`, cx, ch / 2 - 16);
+        }
+
+        // Overall dimension footer
+        ctx.fillStyle = "#93C5FD";
+        ctx.font = "700 10.5px Inter, sans-serif";
+        ctx.fillText(
+          `${len.toFixed(1)}m × ${(halfY * 2).toFixed(1)}m • ${demo3dMode === "frame" ? (demoStoreys + "F " + (isL ? "L-Shape" : "Rect")) : "Single Wall"}`,
+          cx,
+          ch - 12
+        );
+        return;
+      }
+
+      // Full 3D Wall / Building Visualizer matching WallBlockVisualizer.kt
+      const totalStoreys = demo3dMode === "frame" ? demoStoreys : 1;
+      const totalH = wallH * totalStoreys;
+      const maxSpan = Math.max(halfX * 1.45, halfY * 1.45, totalH * 0.9);
+      const scale = ((Math.min(cw, ch * 1.15) * 0.41) / maxSpan) * cadZoom;
+      const cyShift = totalStoreys > 1 ? cy + Math.round(totalH * scale * 0.22) : cy;
 
       // CAD Floor Grid (#0EA5E9)
       const gridSize = Math.max(halfX * 1.32, halfY * 1.32, 5);
@@ -2378,150 +2593,195 @@
       ctx.strokeStyle = "rgba(14, 165, 233, 0.10)";
       ctx.lineWidth = 1;
       for (let g = -gridSize; g <= gridSize + 0.01; g += step) {
-        const a = project3DPoint(g, -gridSize, 0, cadYaw, cadPitch, scale, cx, cy);
-        const b = project3DPoint(g, gridSize, 0, cadYaw, cadPitch, scale, cx, cy);
-        const c = project3DPoint(-gridSize, g, 0, cadYaw, cadPitch, scale, cx, cy);
-        const d = project3DPoint(gridSize, g, 0, cadYaw, cadPitch, scale, cx, cy);
+        const a = project3DPoint(g, -gridSize, 0, cadYaw, cadPitch, scale, cx, cyShift);
+        const b = project3DPoint(g, gridSize, 0, cadYaw, cadPitch, scale, cx, cyShift);
+        const c = project3DPoint(-gridSize, g, 0, cadYaw, cadPitch, scale, cx, cyShift);
+        const d = project3DPoint(gridSize, g, 0, cadYaw, cadPitch, scale, cx, cyShift);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
       }
 
-      // Floor Concrete Slab Footprint
-      const sm = 0.25;
-      const slab = [
-        project3DPoint(-halfX - sm, -halfY - sm, 0, cadYaw, cadPitch, scale, cx, cy),
-        project3DPoint(halfX + sm, -halfY - sm, 0, cadYaw, cadPitch, scale, cx, cy),
-        project3DPoint(halfX + sm, halfY + sm, 0, cadYaw, cadPitch, scale, cx, cy),
-        project3DPoint(-halfX - sm, halfY + sm, 0, cadYaw, cadPitch, scale, cx, cy)
-      ];
-      fillQuad(ctx, slab, "rgba(56, 189, 248, 0.05)", "rgba(2, 132, 199, 0.30)", 1.3);
-
-      // Emerald structural corner columns in enclosed frame mode
-      if (demo3dMode === "frame") {
-        const pillars = [[-halfX, -halfY], [halfX, -halfY], [halfX, halfY], [-halfX, halfY]];
-        pillars.forEach(([px, py]) => {
-          const cwCol = 0.15;
-          const b0 = project3DPoint(px - cwCol, py - cwCol, 0, cadYaw, cadPitch, scale, cx, cy);
-          const b1 = project3DPoint(px + cwCol, py - cwCol, 0, cadYaw, cadPitch, scale, cx, cy);
-          const b2 = project3DPoint(px + cwCol, py + cwCol, 0, cadYaw, cadPitch, scale, cx, cy);
-          const b3 = project3DPoint(px - cwCol, py + cwCol, 0, cadYaw, cadPitch, scale, cx, cy);
-          const t0 = project3DPoint(px - cwCol, py - cwCol, wallH, cadYaw, cadPitch, scale, cx, cy);
-          const t1 = project3DPoint(px + cwCol, py - cwCol, wallH, cadYaw, cadPitch, scale, cx, cy);
-          const t2 = project3DPoint(px + cwCol, py + cwCol, wallH, cadYaw, cadPitch, scale, cx, cy);
-          const t3 = project3DPoint(px - cwCol, py + cwCol, wallH, cadYaw, cadPitch, scale, cx, cy);
-          ctx.strokeStyle = "#10B981";
-          ctx.lineWidth = 1.6;
+      function drawSlabAtZ(zVal, fillCol, strokeCol) {
+        const sm = 0.22;
+        if (isL) {
+          const poly = [
+            [-halfX - sm, -halfY - sm],
+            [notchX + sm, -halfY - sm],
+            [notchX + sm, notchY - sm],
+            [halfX + sm, notchY - sm],
+            [halfX + sm, halfY + sm],
+            [-halfX - sm, halfY + sm]
+          ].map(([x, y]) => project3DPoint(x, y, zVal, cadYaw, cadPitch, scale, cx, cyShift));
           ctx.beginPath();
-          ctx.moveTo(b0.x, b0.y); ctx.lineTo(t0.x, t0.y);
-          ctx.moveTo(b1.x, b1.y); ctx.lineTo(t1.x, t1.y);
-          ctx.moveTo(b2.x, b2.y); ctx.lineTo(t2.x, t2.y);
-          ctx.moveTo(b3.x, b3.y); ctx.lineTo(t3.x, t3.y);
-          ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t3.x, t3.y); ctx.closePath();
+          poly.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+          ctx.closePath();
+          ctx.fillStyle = fillCol;
+          ctx.fill();
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = 1.3;
           ctx.stroke();
-        });
+        } else {
+          const slab = [
+            project3DPoint(-halfX - sm, -halfY - sm, zVal, cadYaw, cadPitch, scale, cx, cyShift),
+            project3DPoint(halfX + sm, -halfY - sm, zVal, cadYaw, cadPitch, scale, cx, cyShift),
+            project3DPoint(halfX + sm, halfY + sm, zVal, cadYaw, cadPitch, scale, cx, cyShift),
+            project3DPoint(-halfX - sm, halfY + sm, zVal, cadYaw, cadPitch, scale, cx, cyShift)
+          ];
+          fillQuad(ctx, slab, fillCol, strokeCol, 1.3);
+        }
       }
 
-      // Depth-sort walls far to near
-      const sortedWalls = walls.slice().sort((a, b) => {
-        const ax = (a.x1 + a.x2) / 2, ay = (a.y1 + a.y2) / 2;
-        const bx = (b.x1 + b.x2) / 2, by = (b.y1 + b.y2) / 2;
-        return (bx * sinY + by * cosY) - (ax * sinY + ay * cosY);
-      });
+      // Ground concrete slab
+      drawSlabAtZ(0, "rgba(56, 189, 248, 0.06)", "rgba(2, 132, 199, 0.34)");
+
+      // Optional excluded porch dashed outline in L-Shape mode
+      if (isL) {
+        const pPts = [
+          project3DPoint(notchX, -halfY, 0.02, cadYaw, cadPitch, scale, cx, cyShift),
+          project3DPoint(halfX, -halfY, 0.02, cadYaw, cadPitch, scale, cx, cyShift),
+          project3DPoint(halfX, notchY, 0.02, cadYaw, cadPitch, scale, cx, cyShift),
+          project3DPoint(notchX, notchY, 0.02, cadYaw, cadPitch, scale, cx, cyShift)
+        ];
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        fillQuad(ctx, pPts, "rgba(245, 158, 11, 0.08)", "rgba(251, 191, 36, 0.65)", 1.3);
+        ctx.restore();
+      }
 
       const doorW = 0.9, doorH = 2.1, winW = 1.2, winH = 1.2, sillH = 0.9;
 
-      sortedWalls.forEach((wc) => {
-        const dx = wc.x2 - wc.x1;
-        const dy = wc.y2 - wc.y1;
-        const wLen = Math.hypot(dx, dy);
-        const angle = Math.atan2(dy, dx);
-        const cosTh = Math.cos(angle);
-        const sinTh = Math.sin(angle);
-        const ht = (wc.ext ? blockT : Math.min(blockT, 0.15)) / 2;
-
-        // Visible camera-facing broad & cap faces along this wall
-        const nFrontDot = sinTh * sinY - cosTh * cosY;
-        const nRightDot = cosTh * sinY + sinTh * cosY;
-        const broadIdx = nFrontDot <= 0 ? [0, 1, 5, 4] : [2, 3, 7, 6];
-        const capIdx   = nRightDot <= 0 ? [1, 2, 6, 5] : [3, 0, 4, 7];
-
-        const cols = Math.max(6, Math.min(20, Math.round(wLen / 0.45)));
-        const rows = 9;
-        const bLen = wLen / cols;
-        const bH = wc.h / rows;
-        const halfDoorT = (doorW / wLen) / 2;
-        const halfWinT = (winW / wLen) / 2;
-
-        const solidFill = wc.ext ? "#1E293B" : "#334155";
-        const sideFill = wc.ext ? "#162030" : "#273345";
-        const topFill = wc.ext ? "#2C3B52" : "#445369";
-        const edgeCol = wc.ext ? "#38BDF8" : "#94A3B8";
-
-        const reverseCols = (dx * sinY + dy * cosY) > 0;
-
-        for (let r = 0; r < rows; r++) {
-          const isOdd = r % 2 === 1;
-          const activeCols = isOdd ? cols + 1 : cols;
-          const bz = (r + 0.5) * bH;
-
-          for (let stepIdx = 0; stepIdx < activeCols; stepIdx++) {
-            const c = reverseCols ? (activeCols - 1 - stepIdx) : stepIdx;
-            const tNorm = isOdd
-              ? (c === 0 ? 0.25 / cols : (c === cols ? (cols - 0.25) / cols : c / cols))
-              : (c + 0.5) / cols;
-
-            const inDoor = wc.doors.some((dt) => Math.abs(tNorm - dt) <= halfDoorT && bz <= doorH);
-            const inWin = wc.wins.some((wt) => Math.abs(tNorm - wt) <= halfWinT && bz >= sillH && bz <= sillH + winH);
-            if (inDoor || inWin) continue;
-
-            const bx = wc.x1 + tNorm * dx;
-            const by = wc.y1 + tNorm * dy;
-            const hw = ((isOdd && (c === 0 || c === cols)) ? bLen / 4 : bLen / 2) - 0.008;
-            const hh = bH / 2 - 0.008;
-
-            const c3d = [
-              project3DPoint(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cy),
-              project3DPoint(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cy),
-              project3DPoint(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cy),
-              project3DPoint(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cy),
-              project3DPoint(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cy),
-              project3DPoint(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cy),
-              project3DPoint(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cy),
-              project3DPoint(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cy)
-            ];
-
-            fillQuad(ctx, capIdx.map((i) => c3d[i]), sideFill, edgeCol, 0.7);
-            fillQuad(ctx, broadIdx.map((i) => c3d[i]), solidFill, edgeCol, 0.8);
-            fillQuad(ctx, [c3d[4], c3d[5], c3d[6], c3d[7]], topFill, edgeCol, 0.65);
-          }
+      for (let fl = 0; fl < totalStoreys; fl++) {
+        const zBase = fl * wallH;
+        if (fl > 0) {
+          drawSlabAtZ(zBase, "rgba(148, 163, 184, 0.16)", "rgba(148, 163, 184, 0.52)");
         }
 
-        // Amber Door & Window Frames (#FBBF24)
-        wc.doors.forEach((dt) => {
-          const ox = wc.x1 + dt * dx, oy = wc.y1 + dt * dy;
-          const pBL = project3DPoint(ox - (doorW / 2) * cosTh, oy - (doorW / 2) * sinTh, 0, cadYaw, cadPitch, scale, cx, cy);
-          const pBR = project3DPoint(ox + (doorW / 2) * cosTh, oy + (doorW / 2) * sinTh, 0, cadYaw, cadPitch, scale, cx, cy);
-          const pTL = project3DPoint(ox - (doorW / 2) * cosTh, oy - (doorW / 2) * sinTh, doorH, cadYaw, cadPitch, scale, cx, cy);
-          const pTR = project3DPoint(ox + (doorW / 2) * cosTh, oy + (doorW / 2) * sinTh, doorH, cadYaw, cadPitch, scale, cx, cy);
-          ctx.strokeStyle = "#FBBF24";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
-          ctx.stroke();
+        // Emerald structural corner columns
+        if (demo3dMode === "frame") {
+          const pillars = isL
+            ? [[-halfX, -halfY], [notchX, -halfY], [notchX, notchY], [halfX, notchY], [halfX, halfY], [-halfX, halfY]]
+            : [[-halfX, -halfY], [halfX, -halfY], [halfX, halfY], [-halfX, halfY]];
+          pillars.forEach(([px, py]) => {
+            const cwCol = 0.15;
+            const b0 = project3DPoint(px - cwCol, py - cwCol, zBase, cadYaw, cadPitch, scale, cx, cyShift);
+            const b1 = project3DPoint(px + cwCol, py - cwCol, zBase, cadYaw, cadPitch, scale, cx, cyShift);
+            const b2 = project3DPoint(px + cwCol, py + cwCol, zBase, cadYaw, cadPitch, scale, cx, cyShift);
+            const b3 = project3DPoint(px - cwCol, py + cwCol, zBase, cadYaw, cadPitch, scale, cx, cyShift);
+            const t0 = project3DPoint(px - cwCol, py - cwCol, zBase + wallH, cadYaw, cadPitch, scale, cx, cyShift);
+            const t1 = project3DPoint(px + cwCol, py - cwCol, zBase + wallH, cadYaw, cadPitch, scale, cx, cyShift);
+            const t2 = project3DPoint(px + cwCol, py + cwCol, zBase + wallH, cadYaw, cadPitch, scale, cx, cyShift);
+            const t3 = project3DPoint(px - cwCol, py + cwCol, zBase + wallH, cadYaw, cadPitch, scale, cx, cyShift);
+            ctx.strokeStyle = "#10B981";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(b0.x, b0.y); ctx.lineTo(t0.x, t0.y);
+            ctx.moveTo(b1.x, b1.y); ctx.lineTo(t1.x, t1.y);
+            ctx.moveTo(b2.x, b2.y); ctx.lineTo(t2.x, t2.y);
+            ctx.moveTo(b3.x, b3.y); ctx.lineTo(t3.x, t3.y);
+            ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t3.x, t3.y); ctx.closePath();
+            ctx.stroke();
+          });
+        }
+
+        // Depth-sort walls far to near
+        const sortedWalls = baseWalls.slice().sort((a, b) => {
+          const ax = (a.x1 + a.x2) / 2, ay = (a.y1 + a.y2) / 2;
+          const bx = (b.x1 + b.x2) / 2, by = (b.y1 + b.y2) / 2;
+          return (bx * sinY + by * cosY) - (ax * sinY + ay * cosY);
         });
 
-        wc.wins.forEach((wt) => {
-          const ox = wc.x1 + wt * dx, oy = wc.y1 + wt * dy;
-          const pBL = project3DPoint(ox - (winW / 2) * cosTh, oy - (winW / 2) * sinTh, sillH, cadYaw, cadPitch, scale, cx, cy);
-          const pBR = project3DPoint(ox + (winW / 2) * cosTh, oy + (winW / 2) * sinTh, sillH, cadYaw, cadPitch, scale, cx, cy);
-          const pTL = project3DPoint(ox - (winW / 2) * cosTh, oy - (winW / 2) * sinTh, sillH + winH, cadYaw, cadPitch, scale, cx, cy);
-          const pTR = project3DPoint(ox + (winW / 2) * cosTh, oy + (winW / 2) * sinTh, sillH + winH, cadYaw, cadPitch, scale, cx, cy);
-          ctx.strokeStyle = "#F59E0B";
-          ctx.lineWidth = 1.9;
-          ctx.beginPath();
-          ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y); ctx.closePath();
-          ctx.stroke();
+        sortedWalls.forEach((wc) => {
+          const dx = wc.x2 - wc.x1;
+          const dy = wc.y2 - wc.y1;
+          const wLen = Math.hypot(dx, dy);
+          const angle = Math.atan2(dy, dx);
+          const cosTh = Math.cos(angle);
+          const sinTh = Math.sin(angle);
+          const ht = (wc.ext ? blockT : Math.min(blockT, 0.15)) / 2;
+
+          const nFrontDot = sinTh * sinY - cosTh * cosY;
+          const nRightDot = cosTh * sinY + sinTh * cosY;
+          const broadIdx = nFrontDot <= 0 ? [0, 1, 5, 4] : [2, 3, 7, 6];
+          const capIdx   = nRightDot <= 0 ? [1, 2, 6, 5] : [3, 0, 4, 7];
+
+          const cols = Math.max(5, Math.min(totalStoreys > 1 ? 14 : 20, Math.round(wLen / (totalStoreys > 1 ? 0.62 : 0.45))));
+          const rows = totalStoreys > 1 ? 6 : 9;
+          const bLen = wLen / cols;
+          const bH = wc.h / rows;
+          const halfDoorT = (doorW / wLen) / 2;
+          const halfWinT = (winW / wLen) / 2;
+
+          const solidFill = fl > 0 ? (wc.ext ? "#24344D" : "#38485E") : (wc.ext ? "#1E293B" : "#334155");
+          const sideFill = wc.ext ? "#162030" : "#273345";
+          const topFill = wc.ext ? "#2C3B52" : "#445369";
+          const edgeCol = fl > 0 ? (wc.ext ? "#60A5FA" : "#CBD5E1") : (wc.ext ? "#38BDF8" : "#94A3B8");
+          const reverseCols = (dx * sinY + dy * cosY) > 0;
+
+          for (let r = 0; r < rows; r++) {
+            const isOdd = r % 2 === 1;
+            const activeCols = isOdd ? cols + 1 : cols;
+            const bzLocal = (r + 0.5) * bH;
+            const bz = zBase + bzLocal;
+
+            for (let stepIdx = 0; stepIdx < activeCols; stepIdx++) {
+              const c = reverseCols ? (activeCols - 1 - stepIdx) : stepIdx;
+              const tNorm = isOdd
+                ? (c === 0 ? 0.25 / cols : (c === cols ? (cols - 0.25) / cols : c / cols))
+                : (c + 0.5) / cols;
+
+              const inDoor = wc.doors.some((dt) => Math.abs(tNorm - dt) <= halfDoorT && bzLocal <= doorH);
+              const inWin = wc.wins.some((wt) => Math.abs(tNorm - wt) <= halfWinT && bzLocal >= sillH && bzLocal <= sillH + winH);
+              if (inDoor || inWin) continue;
+
+              const bx = wc.x1 + tNorm * dx;
+              const by = wc.y1 + tNorm * dy;
+              const hw = ((isOdd && (c === 0 || c === cols)) ? bLen / 4 : bLen / 2) - 0.008;
+              const hh = bH / 2 - 0.008;
+
+              const c3d = [
+                project3DPoint(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cyShift),
+                project3DPoint(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cyShift),
+                project3DPoint(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cyShift),
+                project3DPoint(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz - hh, cadYaw, cadPitch, scale, cx, cyShift),
+                project3DPoint(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cyShift),
+                project3DPoint(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cyShift),
+                project3DPoint(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cyShift),
+                project3DPoint(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cyShift)
+              ];
+
+              fillQuad(ctx, capIdx.map((i) => c3d[i]), sideFill, edgeCol, 0.65);
+              fillQuad(ctx, broadIdx.map((i) => c3d[i]), solidFill, edgeCol, 0.78);
+              fillQuad(ctx, [c3d[4], c3d[5], c3d[6], c3d[7]], topFill, edgeCol, 0.6);
+            }
+          }
+
+          // Amber Door & Window Frames (#FBBF24)
+          wc.doors.forEach((dt) => {
+            const ox = wc.x1 + dt * dx, oy = wc.y1 + dt * dy;
+            const pBL = project3DPoint(ox - (doorW / 2) * cosTh, oy - (doorW / 2) * sinTh, zBase, cadYaw, cadPitch, scale, cx, cyShift);
+            const pBR = project3DPoint(ox + (doorW / 2) * cosTh, oy + (doorW / 2) * sinTh, zBase, cadYaw, cadPitch, scale, cx, cyShift);
+            const pTL = project3DPoint(ox - (doorW / 2) * cosTh, oy - (doorW / 2) * sinTh, zBase + doorH, cadYaw, cadPitch, scale, cx, cyShift);
+            const pTR = project3DPoint(ox + (doorW / 2) * cosTh, oy + (doorW / 2) * sinTh, zBase + doorH, cadYaw, cadPitch, scale, cx, cyShift);
+            ctx.strokeStyle = "#FBBF24";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y);
+            ctx.stroke();
+          });
+
+          wc.wins.forEach((wt) => {
+            const ox = wc.x1 + wt * dx, oy = wc.y1 + wt * dy;
+            const pBL = project3DPoint(ox - (winW / 2) * cosTh, oy - (winW / 2) * sinTh, zBase + sillH, cadYaw, cadPitch, scale, cx, cyShift);
+            const pBR = project3DPoint(ox + (winW / 2) * cosTh, oy + (winW / 2) * sinTh, zBase + sillH, cadYaw, cadPitch, scale, cx, cyShift);
+            const pTL = project3DPoint(ox - (winW / 2) * cosTh, oy - (winW / 2) * sinTh, zBase + sillH + winH, cadYaw, cadPitch, scale, cx, cyShift);
+            const pTR = project3DPoint(ox + (winW / 2) * cosTh, oy + (winW / 2) * sinTh, zBase + sillH + winH, cadYaw, cadPitch, scale, cx, cyShift);
+            ctx.strokeStyle = "#F59E0B";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(pBL.x, pBL.y); ctx.lineTo(pTL.x, pTL.y); ctx.lineTo(pTR.x, pTR.y); ctx.lineTo(pBR.x, pBR.y); ctx.closePath();
+            ctx.stroke();
+          });
         });
-      });
+      }
 
       // Bottom-left AutoCAD X / Y / Z Axis Compass
       const ox = 28, oy = ch - 26, cs = 17;
@@ -2655,6 +2915,7 @@
     }
 
     function toggleCadSpin() {
+      if (cadPreset === "plan2d") cadPreset = "iso";
       cadAutoRotate = !cadAutoRotate;
       if (cadAutoRotate) cadPreset = "custom";
       updateCadToolbarUI();
@@ -2679,7 +2940,23 @@
 
     function setDemo3dMode(mode) {
       demo3dMode = mode;
+      if (mode === "block" && cadPreset === "plan2d") cadPreset = "iso";
       renderCurrentDemoStep(0, false);
+    }
+
+    function setDemoStoreys(n) {
+      demoStoreys = n === 2 ? 2 : 1;
+      renderCurrentDemoStep(0, false);
+    }
+
+    function setDemoShape(shape) {
+      demoShape = shape === "lshape" ? "lshape" : "rect";
+      renderCurrentDemoStep(0, false);
+    }
+
+    function setDemoMixRatio(ratio) {
+      demoMixRatio = ratio;
+      renderCurrentDemoStep(1, false);
     }
 
     function setDemoBlockSize(inches) {
@@ -2728,14 +3005,22 @@
           <div class="cad-toolbar">
             <div class="cad-btn-group">
               <button type="button" data-preset="iso" class="cad-btn ${cadPreset === "iso" && !cadAutoRotate ? "active" : ""}" onclick="setCadPreset('iso')">3D Iso</button>
-              <button type="button" data-preset="top" class="cad-btn ${cadPreset === "top" && !cadAutoRotate ? "active" : ""}" onclick="setCadPreset('top')">Top Plan</button>
+              <button type="button" data-preset="top" class="cad-btn ${cadPreset === "top" && !cadAutoRotate ? "active" : ""}" onclick="setCadPreset('top')">Top</button>
               <button type="button" data-preset="front" class="cad-btn ${cadPreset === "front" && !cadAutoRotate ? "active" : ""}" onclick="setCadPreset('front')">Front</button>
+              ${demo3dMode !== "block" ? `<button type="button" data-preset="plan2d" class="cad-btn ${cadPreset === "plan2d" ? "active" : ""}" onclick="setCadPreset('plan2d')">2D Plan</button>` : ""}
             </div>
-            <button type="button" id="cadSpinBtn" class="cad-btn ${cadAutoRotate ? "active" : ""}" onclick="toggleCadSpin()">${cadAutoRotate ? "Spinning" : "Paused"}</button>
+            <div class="cad-btn-group">
+              ${demo3dMode === "frame" ? `
+                <button type="button" class="cad-btn ${demoStoreys === 1 ? "active" : ""}" onclick="setDemoStoreys(1)">1F</button>
+                <button type="button" class="cad-btn ${demoStoreys === 2 ? "active" : ""}" onclick="setDemoStoreys(2)">2F</button>
+                <button type="button" class="cad-btn ${demoShape === "lshape" ? "active" : ""}" onclick="setDemoShape(demoShape === 'lshape' ? 'rect' : 'lshape')">${demoShape === "lshape" ? "L-Shape" : "Rect"}</button>
+              ` : ""}
+              <button type="button" id="cadSpinBtn" class="cad-btn ${cadAutoRotate ? "active" : ""}" onclick="toggleCadSpin()">${cadAutoRotate ? "Spinning" : "Paused"}</button>
+            </div>
           </div>
           <div class="cad-viewport" id="cadViewport">
             <canvas id="cad3dCanvas"></canvas>
-            <div class="cad-hint">Drag or pinch 3D &bull; ${demoBlockSize}&quot; (${m.mmLabel})</div>
+            <div class="cad-hint">${cadPreset === "plan2d" ? "2D Plan Check" : "Drag or pinch 3D"} &bull; ${demoBlockSize}&quot; (${m.mmLabel})${demo3dMode === "frame" ? ` &bull; ${demoStoreys}F` : ""}</div>
             <div class="cad-zoom-stack">
               <button type="button" class="cad-zoom-btn" aria-label="Zoom in 3D view" onclick="zoomCad(0.18)">+</button>
               <button type="button" class="cad-zoom-btn" aria-label="Zoom out 3D view" onclick="zoomCad(-0.18)">&minus;</button>
@@ -2743,8 +3028,8 @@
             </div>
           </div>
           <div class="cad-legend">
-            <span class="cad-legend-item"><span class="cad-dot" style="background:#38BDF8;"></span>Blocks (${m.blocks} pcs)</span>
-            <span class="cad-legend-item"><span class="cad-dot" style="background:#FBBF24;"></span>Doors / Windows</span>
+            <span class="cad-legend-item"><span class="cad-dot" style="background:#38BDF8;"></span>Blocks (${m.blocks.toLocaleString("en-NG")} pcs)</span>
+            <span class="cad-legend-item"><span class="cad-dot" style="background:#FBBF24;"></span>${demoShape === "lshape" && demo3dMode === "frame" ? "Openings / Porch" : "Doors / Windows"}</span>
             <span class="cad-legend-item"><span class="cad-dot" style="background:#10B981;"></span>Columns</span>
           </div>
           <div class="mini-slider-box">
@@ -2755,31 +3040,37 @@
       }
       if (stepIndex === 1) {
         return `
+          <div class="demo-controls-bar" aria-label="NIS 87 molding mix ratio">
+            <span style="font-size:11px;font-weight:700;color:#93C5FD;">NIS 87 Mix Ratio:</span>
+            <div class="demo-chip-row">
+              ${[5, 6, 7, 8].map((r) => `<button type="button" class="demo-mini-chip ${demoMixRatio === r ? "active" : ""}" onclick="setDemoMixRatio(${r})">1:${r}</button>`).join("")}
+            </div>
+          </div>
           <div class="wall-blueprint">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <strong style="font-size:12.5px;color:#fff;">Complete Naira BOQ Summary</strong>
+              <strong style="font-size:12.5px;color:#fff;">Complete Naira BOQ (${demo3dMode === "frame" ? demoStoreys + "F" : "Wall"})</strong>
               <span style="font-size:11px;color:#93C5FD;font-weight:700;">${m.netAreaStr} m&sup2; Net</span>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:#CBD5E1;margin-bottom:5px;">
-              <span>${m.blocks} &times; ${demoBlockSize}&quot; Blocks (@ ${formatNaira(m.unitRate)})</span><strong style="color:#fff;">${formatNaira(m.boqBlocksCost)}</strong>
+              <span>${m.blocks.toLocaleString("en-NG")} &times; ${demoBlockSize}&quot; Blocks (@ ${formatNaira(m.unitRate)})</span><strong style="color:#fff;">${formatNaira(m.boqBlocksCost)}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:#CBD5E1;margin-bottom:5px;">
-              <span>Block Mix (1:6)</span><strong style="color:#fff;">${m.cementBags} Cement Bags / ${m.sandTonnes}t Sand</strong>
+              <span>Molding Mix (${m.mixLabel})</span><strong style="color:#fff;">${m.cementBags} Bags / ${m.sandTonnes}t Sand</strong>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:#CBD5E1;">
               <span>Logistics &amp; Delivery</span><strong style="color:#fff;">${formatNaira(m.logistics)}</strong>
             </div>
             <div class="export-pill-row">
+              <span class="export-pill" style="background:#DC2626;">PDF</span>
+              <span class="export-pill" style="background:#1D4ED8;">Word</span>
               <span class="export-pill" style="background:#16A34A;">WhatsApp</span>
               <span class="export-pill" style="background:#2563EB;">Email</span>
               <span class="export-pill" style="background:#0F172A;">X</span>
-              <span class="export-pill" style="background:#DC2626;">PDF (.pdf)</span>
-              <span class="export-pill" style="background:#1D4ED8;">Word (.docx)</span>
             </div>
           </div>
           <div class="metric-row">
             <div class="metric-box"><div class="metric-label">Grand Total Quote</div><div class="metric-value blue">${formatNaira(m.grandTotal)}</div></div>
-            <div class="metric-box"><div class="metric-label">One-Tap Document Save</div><div class="metric-value" style="font-size:13.5px;">PDF &amp; Word Ready</div></div>
+            <div class="metric-box"><div class="metric-label">Mix Breakdown</div><div class="metric-value" style="font-size:13.5px;">${m.cementBags} Bags &bull; ${m.sandTonnes}t</div></div>
           </div>
         `;
       }
@@ -2787,7 +3078,7 @@
         return `
           <div style="display:flex;flex-direction:column;gap:9px;">
             <div class="ai-bubble-user">
-              <div>&#128206; <strong>2-Bedroom_Plan.jpg</strong> &bull; Voice Note</div>
+              <div>&#128206; <strong>Duplex_Plan.dxf / .pdf</strong> &bull; Voice Note</div>
               <div class="voice-note-pill">
                 <span style="font-weight:800;">&#9654;</span>
                 <span class="voice-bars" aria-hidden="true">
@@ -2795,16 +3086,16 @@
                   <span style="height:14px;"></span><span style="height:10px;"></span><span style="height:13px;"></span>
                   <span style="height:7px;"></span><span style="height:11px;"></span>
                 </span>
-                <span>0:07 &bull; Tap Mic to Send</span>
+                <span>0:07 &bull; DXF / IFC / Photo</span>
               </div>
             </div>
             <div class="ai-bubble-bot">
-              <strong style="color:#fff;">BlockMaster AI:</strong> Heard your voice note &amp; scanned plan: 7 walls (48m total), 4 doors, 5 windows. Ready with ~24 cement bags &amp; 5.8 tonnes sand.
+              <strong style="color:#fff;">BlockMaster AI (2-Step Scan):</strong> Found an L-shape ground floor (7 walls) &amp; front porch. <em>Should we include the porch parapet walls in the block count, or exclude them?</em>
             </div>
           </div>
           <div class="metric-row">
-            <div class="metric-box"><div class="metric-label">Chat Voice Notes</div><div class="metric-value blue" style="font-size:13.5px;">WhatsApp-Style Mic</div></div>
-            <div class="metric-box"><div class="metric-label">Plan Action</div><div class="metric-value" style="font-size:13.5px;">Send to 3D View</div></div>
+            <div class="metric-box"><div class="metric-label">Supported Inputs</div><div class="metric-value blue" style="font-size:13px;">Photo &bull; PDF &bull; DXF &bull; IFC</div></div>
+            <div class="metric-box"><div class="metric-label">After Verify</div><div class="metric-value" style="font-size:13px;">2D Plan &rarr; 3D Sync</div></div>
           </div>
         `;
       }
@@ -2818,15 +3109,15 @@
           <div style="font-size:11.5px;color:#93C5FD;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">
             Instant Live Voice (${isFemale ? "Female" : "Male"} Voice Active)
           </div>
-          <div style="display:flex;justify-content:center;align-items:center;gap:4px;height:28px;margin:10px 0;">
-            <span style="width:4px;height:10px;background:#60A5FA;border-radius:3px;"></span>
-            <span style="width:4px;height:22px;background:#3B82F6;border-radius:3px;"></span>
-            <span style="width:4px;height:16px;background:#93C5FD;border-radius:3px;"></span>
-            <span style="width:4px;height:26px;background:#3B82F6;border-radius:3px;"></span>
+          <div class="voice-wave-live" style="display:flex;justify-content:center;align-items:center;gap:4px;height:28px;margin:10px 0;">
             <span style="width:4px;height:14px;background:#60A5FA;border-radius:3px;"></span>
+            <span style="width:4px;height:24px;background:#3B82F6;border-radius:3px;"></span>
+            <span style="width:4px;height:18px;background:#93C5FD;border-radius:3px;"></span>
+            <span style="width:4px;height:26px;background:#3B82F6;border-radius:3px;"></span>
+            <span style="width:4px;height:16px;background:#60A5FA;border-radius:3px;"></span>
           </div>
           <div style="font-size:12px;color:#E2E8F0;line-height:1.45;">
-            &ldquo;For a ${m.lengthStr}m wall using ${demoBlockSize}&quot; blocks, budget <strong>${m.blocks} blocks</strong>, <strong>${m.cementBags} bags of cement</strong>, and 10% wastage.&rdquo;
+            &ldquo;For a ${m.lengthStr}m wall using ${demoBlockSize}&quot; blocks at ${m.mixLabel} mix, budget <strong>${m.blocks.toLocaleString("en-NG")} blocks</strong>, <strong>${m.cementBags} cement bags</strong>, and 10% wastage.&rdquo;
           </div>
         </div>
         <div class="metric-row">
@@ -2843,7 +3134,7 @@
       if (valSpan) valSpan.textContent = m.lengthStr + "m";
       const firstLegend = document.querySelector(".cad-legend .cad-legend-item");
       if (firstLegend) {
-        firstLegend.innerHTML = `<span class="cad-dot" style="background:#38BDF8;"></span>Blocks (${m.blocks} pcs)`;
+        firstLegend.innerHTML = `<span class="cad-dot" style="background:#38BDF8;"></span>Blocks (${m.blocks.toLocaleString("en-NG")} pcs)`;
       }
       drawCadScene();
     }
@@ -2859,7 +3150,7 @@
       privacy: {
         title: "Privacy Policy — Block Master (AJO)",
         html: `
-          <p><strong>1. Account &amp; Waitlist Data:</strong> We only store your sign-in info, saved projects, transfer verification submissions, and waitlist details you submit.</p>
+          <p><strong>1. Account &amp; Updates Data:</strong> We only store your sign-in info, saved projects, transfer verification submissions, and newsletter/update details you submit.</p>
           <p><strong>2. Drawings &amp; AI Chats:</strong> Architectural photos and voice prompts are processed solely to return block calculations and 3D layouts.</p>
           <p><strong>3. Contact:</strong> Email <a href="mailto:${SUPPORT_EMAIL}" style="color:#2563EB;font-weight:700;">${SUPPORT_EMAIL}</a> for support or deletion requests.</p>
         `
@@ -2890,7 +3181,7 @@
       document.getElementById("legalModal").classList.remove("open");
     }
 
-    /* Waitlist Form Logic */
+    /* Newsletter & Product Updates Form Logic */
     function setContactType(type) {
       selectedContactType = type;
       const input = document.getElementById("contact");
@@ -2959,15 +3250,20 @@
       `;
     }
 
-    async function submitWaitlist(event) {
+    async function submitUpdatesSignup(event) {
       event.preventDefault();
       const fullName = document.getElementById("fullName").value.trim();
       const contact = document.getElementById("contact").value.trim();
       const role = document.getElementById("role").value.trim();
       const submitBtn = document.getElementById("submitBtn");
 
-      if (fullName.length < 2) {
-        showStatus("error", "Please enter your full name.");
+      if (fullName.length < 2 || fullName.length > 100) {
+        showStatus("error", "Please enter your full name (2–100 characters).");
+        return;
+      }
+
+      if (role.length < 2 || role.length > 80) {
+        showStatus("error", "Please select your role.");
         return;
       }
 
@@ -2980,11 +3276,17 @@
         showStatus("error", "Please enter a valid WhatsApp phone number.");
         return;
       }
+      if (contact.length < 5 || contact.length > 150) {
+        showStatus("error", "Please enter a valid email address or WhatsApp number (5–150 characters).");
+        return;
+      }
 
       submitBtn.disabled = true;
-      submitBtn.textContent = "Saving...";
+      submitBtn.textContent = "Subscribing...";
       showStatus("", "");
 
+      // Keep writing to the deployed Firestore /waitlist collection so rules stay valid
+      // and all previous & new signups remain in one unified backend list.
       const entryId = "wl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
       const docPath = `projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents/waitlist/${entryId}`;
       const commitUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents:commit?key=${FIREBASE_WEB_API_KEY}`;
@@ -3011,14 +3313,17 @@
           })
         });
 
-        if (!res.ok) throw new Error("Unable to save right now. Please try again.");
-        document.getElementById("waitlist-form").reset();
-        showStatus("success", `<strong>You&apos;re on the list, ${escapeHtml(fullName)}!</strong> You can also <button type="button" onclick="handleApkDownload(event)" style="background:none;border:none;padding:0;color:#1D4ED8;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;">download the APK now</button>.`);
+        if (!res.ok) {
+          console.warn("Updates signup failed:", res.status);
+          throw new Error("Unable to subscribe right now. Please try again shortly.");
+        }
+        document.getElementById("updates-form").reset();
+        showStatus("success", `<strong>You&apos;re subscribed, ${escapeHtml(fullName)}!</strong> We&apos;ll send new releases and material rate updates straight to you. Ready to start? <button type="button" onclick="handleApkDownload(event)" style="background:none;border:none;padding:0;color:#1D4ED8;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;">Download the APK</button> or <a href="./webapp/?install=1" style="color:#1D4ED8;font-weight:700;text-decoration:underline;">open the Web App</a>.`);
       } catch (err) {
         showStatus("error", escapeHtml(err.message || "Network error."));
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = "Join Updates Waitlist";
+        submitBtn.textContent = "Subscribe for Updates";
       }
     }
 
@@ -3081,7 +3386,12 @@
       if (activeDemoStep === 0) drawCadScene();
     });
 
-    document.getElementById("waitlist-form").addEventListener("submit", submitWaitlist);
+    window.addEventListener("scroll", () => {
+      const nav = document.querySelector(".navbar");
+      if (nav) nav.classList.toggle("scrolled", window.scrollY > 12);
+    }, { passive: true });
+
+    document.getElementById("updates-form").addEventListener("submit", submitUpdatesSignup);
     document.getElementById("globalShareButtons").innerHTML = buildShareButtonsMarkup();
     setDemoStep(0);
     initReveal();

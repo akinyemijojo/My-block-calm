@@ -280,21 +280,21 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 9px;
       font-weight: 700;
       font-size: 14px;
-      padding: 11px 18px;
-      border-radius: 12px;
+      padding: 12px 20px;
+      border-radius: 999px;
       border: 1px solid transparent;
       cursor: pointer;
       white-space: nowrap;
-      transition: transform 0.2s var(--ease-out), box-shadow 0.2s ease, background 0.2s ease;
+      transition: transform 0.2s var(--ease-out), box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
     }
 
     .btn-blue {
       background: linear-gradient(135deg, var(--blue-600), var(--blue-500));
       color: var(--white);
-      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.34);
+      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.36);
     }
     .btn-blue:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(59, 130, 246, 0.45); }
 
@@ -312,50 +312,34 @@
     }
     .btn-white:hover { background: var(--grey-100); transform: translateY(-2px); }
 
-    /* Hero */
+    /* Hero — Centered Modern Layout with BIG Live App Preview */
     .hero {
       position: relative;
-      padding: 58px 0 76px;
+      padding: 54px 0 74px;
       background-color: var(--black-void);
       background-image:
-        radial-gradient(circle at 78% 20%, rgba(37, 99, 235, 0.22), transparent 44%),
+        radial-gradient(circle at 50% 18%, rgba(37, 99, 235, 0.24), transparent 52%),
         linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
         linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
       background-size: 100% 100%, 44px 44px, 44px 44px;
     }
 
     .hero-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 40px;
+      display: flex;
+      flex-direction: column;
       align-items: center;
+      gap: 38px;
     }
 
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      background: rgba(37, 99, 235, 0.14);
-      border: 1px solid rgba(96, 165, 250, 0.35);
-      color: var(--grey-100);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 14px;
-      border-radius: 999px;
-      margin-bottom: 18px;
-    }
-
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--blue-400);
-      box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.25);
+    .hero-copy {
+      max-width: 820px;
+      margin: 0 auto;
+      text-align: center;
     }
 
     .hero h1 {
-      font-size: clamp(32px, 4.5vw, 50px);
-      line-height: 1.09;
+      font-size: clamp(32px, 4.8vw, 54px);
+      line-height: 1.08;
       font-weight: 700;
       color: var(--white);
       margin-bottom: 18px;
@@ -369,10 +353,10 @@
     }
 
     .hero-sub {
-      font-size: clamp(15.5px, 1.75vw, 17.5px);
+      font-size: clamp(15.5px, 1.8vw, 18px);
       color: var(--grey-300);
-      margin-bottom: 26px;
-      max-width: 570px;
+      margin: 0 auto 28px;
+      max-width: 650px;
     }
 
     .hero-sub strong { color: var(--white); }
@@ -380,30 +364,38 @@
     .hero-cta-row {
       display: flex;
       flex-wrap: wrap;
+      justify-content: center;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 20px;
     }
 
-    .hero-cta-row .btn { padding: 14px 22px; font-size: 14.5px; }
-
-    .device-support-note {
-      font-size: 12.5px;
-      color: var(--grey-400);
-      margin-bottom: 18px;
-      line-height: 1.5;
+    .hero-cta-row .btn {
+      padding: 14px 26px;
+      font-size: 15px;
+      border-radius: 999px;
     }
 
-    .device-support-note a {
+    .hero-cta-row .btn-icon-chip {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.18);
+      flex-shrink: 0;
+    }
+
+    .hero-cta-row .btn-outline-dark .btn-icon-chip {
+      background: rgba(96, 165, 250, 0.16);
       color: var(--blue-400);
-      text-decoration: underline;
-      font-weight: 600;
-      cursor: pointer;
     }
 
     .trust-strip {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px 20px;
+      justify-content: center;
+      gap: 10px 22px;
       font-size: 13px;
       color: var(--grey-400);
     }
@@ -419,17 +411,20 @@
       font-weight: 800;
     }
 
-    /* Interactive Demo Card */
+    /* Interactive Demo Card — BIG & CENTERED */
     .demo-shell {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
       background: linear-gradient(160deg, rgba(17, 23, 35, 0.98), rgba(11, 15, 23, 0.98));
-      border: 1px solid rgba(96, 165, 250, 0.36);
-      border-radius: var(--radius-xl);
-      padding: 20px;
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(96, 165, 250, 0.38);
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: 0 34px 80px rgba(0, 0, 0, 0.68), 0 0 60px rgba(37, 99, 235, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .demo-shell:hover {
-      border-color: rgba(96, 165, 250, 0.5);
+      border-color: rgba(96, 165, 250, 0.56);
     }
 
     .demo-top {
@@ -573,10 +568,10 @@
     .cad-viewport {
       position: relative;
       width: 100%;
-      height: 240px;
+      height: 360px;
       background: #0F172A;
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 14px;
       overflow: hidden;
       cursor: grab;
       touch-action: none;
@@ -792,24 +787,57 @@
 
     .white-band .section-head p { color: var(--grey-600); font-size: 15.5px; }
 
-    .features-grid {
-      display: grid;
-      grid-template-columns: 1fr;
+    .carousel-shell {
+      position: relative;
+      margin: 0 auto;
+    }
+
+    .features-carousel {
+      display: flex;
       gap: 18px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      padding: 10px 4px 18px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .features-carousel::-webkit-scrollbar {
+      display: none;
     }
 
     .feature-card {
+      flex: 0 0 84%;
+      min-width: 0;
+      scroll-snap-align: start;
       background: var(--grey-50);
-      border: 1px solid var(--border-light);
+      border: 1.5px solid var(--border-light);
       border-radius: var(--radius-lg);
       padding: 26px 22px;
-      transition: transform 0.18s var(--ease-out), border-color 0.18s ease, box-shadow 0.18s ease;
+      transition: transform 0.28s var(--ease-out), border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+    }
+
+    @media (min-width: 680px) {
+      .feature-card { flex: 0 0 calc(50% - 9px); }
+    }
+
+    @media (min-width: 1020px) {
+      .feature-card { flex: 0 0 calc(33.333% - 12px); }
+    }
+
+    .feature-card.is-active {
+      background: var(--white);
+      border-color: var(--blue-500);
+      box-shadow: 0 14px 32px rgba(37, 99, 235, 0.11);
+      transform: translateY(-2px);
     }
 
     .feature-card:hover {
-      transform: translateY(-2px);
+      transform: translateY(-3px);
       border-color: var(--blue-500);
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
     }
 
     .feature-head-row {
@@ -821,9 +849,9 @@
     }
 
     .feature-icon-badge {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
       background: var(--white);
       border: 1px solid var(--border-light);
       color: var(--blue-600);
@@ -831,6 +859,7 @@
       align-items: center;
       justify-content: center;
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      flex-shrink: 0;
     }
 
     .feature-tag {
@@ -855,6 +884,74 @@
     .feature-card p {
       font-size: 14px;
       color: var(--grey-600);
+      line-height: 1.55;
+    }
+
+    .carousel-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .carousel-arrow {
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1px solid var(--border-light);
+      background: var(--white);
+      color: var(--black-void);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+    }
+
+    .carousel-arrow:hover {
+      border-color: var(--blue-500);
+      background: var(--blue-50, #EFF6FF);
+      color: var(--blue-600);
+      transform: translateY(-1px);
+    }
+
+    .carousel-arrow:active {
+      transform: scale(0.95);
+    }
+
+    .carousel-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 6px;
+    }
+
+    .carousel-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      border: none;
+      padding: 0;
+      background: var(--grey-300, #CBD5E1);
+      cursor: pointer;
+      transition: width 0.24s var(--ease-out), background 0.2s ease;
+    }
+
+    .carousel-dot:hover {
+      background: var(--blue-400, #60A5FA);
+    }
+
+    .carousel-dot.active {
+      width: 26px;
+      background: var(--blue-600);
+    }
+
+    .features-pricing-cta {
+      display: flex;
+      justify-content: center;
+      margin-top: 32px;
     }
 
     /* Pricing Section — distinct dark black/blue/white/grey contrast band */
@@ -1431,9 +1528,9 @@
       .white-band, .pricing-band, .faq-band, .contact-band { padding: 48px 0; }
       .section-head h2 { font-size: clamp(22px, 6vw, 28px); }
       .feature-card, .price-card, .contact-card { padding: 20px 16px; border-radius: 18px; }
-      .demo-shell { padding: 14px; }
+      .demo-shell { padding: 14px; border-radius: 22px; }
       .demo-card { padding: 12px; min-height: 0; }
-      .cad-viewport { height: 220px; }
+      .cad-viewport { height: 270px; }
       .footer { padding: 32px 0 calc(24px + env(safe-area-inset-bottom, 0px)); }
       .modal-backdrop { padding: 12px; }
       .modal-box { padding: 18px 16px; border-radius: 18px; }
@@ -1442,32 +1539,23 @@
 
     @media (max-width: 480px) {
       .hero-cta-row { flex-direction: column; gap: 10px; }
-      .hero-cta-row .btn { width: 100%; white-space: normal; text-align: center; padding: 12px 14px; font-size: 13.5px; line-height: 1.3; }
+      .hero-cta-row .btn { width: 100%; white-space: normal; text-align: center; padding: 13px 18px; font-size: 14.5px; line-height: 1.3; }
       .demo-shell .btn, .contact-link-pill { white-space: normal; word-break: break-word; }
-      .cad-viewport { height: 200px; }
+      .cad-viewport { height: 240px; }
       .wall-grid { gap: 3px; }
-      .billing-cycle-switch { gap: 4px; padding: 4px; }
-      .cycle-btn { font-size: 11.5px; padding: 8px 4px; }
       .metric-value { font-size: 14px; }
     }
 
     @media (max-width: 360px) {
       .brand-name { font-size: 13px; letter-spacing: 0.02em; }
       .nav-actions .btn { padding: 7px 9px; font-size: 11.5px; }
-      .hero h1 { font-size: 23px; }
+      .hero h1 { font-size: 24px; }
     }
 
     @media (min-width: 760px) {
       .nav-links { display: flex; }
-      .hero-grid { grid-template-columns: 1.05fr 0.95fr; gap: 48px; }
-      .features-grid { grid-template-columns: repeat(2, 1fr); }
-      .pricing-grid { grid-template-columns: repeat(2, 1fr); }
       .form-grid.two-col { grid-template-columns: 1fr 1fr; }
       .contact-grid { grid-template-columns: 1.1fr 0.9fr; }
-    }
-
-    @media (min-width: 1020px) {
-      .features-grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
     }
   </style>
 </head>
@@ -1489,7 +1577,7 @@
 
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#features">Features</a>
-        <a href="#pricing">Pricing</a>
+        <a href="./pricing">Pricing</a>
         <a href="#faq">FAQ</a>
         <a href="#contact">Contact</a>
       </nav>
@@ -1511,22 +1599,22 @@
         <span>Log In / Create Account</span>
         <span aria-hidden="true">&rarr;</span>
       </a>
-      <button type="button" class="drawer-btn js-get-app" onclick="closeMobileMenu(); handleGetApp(event);" style="background:var(--blue-600);color:#fff;border-color:var(--blue-500);font-weight:700;">
-        <span>Get App</span>
-        <span aria-hidden="true">&darr;</span>
+      <button type="button" class="drawer-btn js-open-app" onclick="closeMobileMenu(); handleGetApp(event);" style="background:var(--blue-600);color:#fff;border-color:var(--blue-500);font-weight:700;">
+        <span>Open App</span>
+        <span aria-hidden="true">&rarr;</span>
       </button>
-      <a href="#features" onclick="closeMobileMenu()">Features (Free vs Pro)</a>
-      <a href="#pricing" onclick="closeMobileMenu()">Subscription Plans</a>
+      <a href="#features" onclick="closeMobileMenu()">Features</a>
+      <a href="./pricing" onclick="closeMobileMenu()">Pricing</a>
       <a href="#faq" onclick="closeMobileMenu()">FAQ</a>
       <a href="#contact" onclick="closeMobileMenu()">Contact Support</a>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero -->
+    <!-- Hero (Centered + BIG Live App Preview) -->
     <section class="hero">
       <div class="container hero-grid">
-        <div>
+        <div class="hero-copy">
           <h1>
             Calculate Blocks, View 2D/3D Plans &amp; <span class="accent-blue">Price Site BOQs</span> in 30 Seconds
           </h1>
@@ -1534,19 +1622,30 @@
             Built for site engineers, contractors, and builders. Estimate <strong>9&quot;, 6&quot; &amp; 4&quot; blocks</strong>, <strong>NIS 87 cement &amp; sand mix</strong>, multi-storey &amp; L-shape plans, and Naira BOQs &mdash; free on Android, iPhone, and Desktop.
           </p>
           <div class="hero-cta-row">
-            <button type="button" class="btn btn-blue js-get-app" onclick="handleGetApp(event)">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              Get App
+            <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
+              <span class="btn-icon-chip" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="7" y1="17" x2="17" y2="7" />
+                  <polyline points="7 7 17 7 17 17" />
+                </svg>
+              </span>
+              Open App
             </button>
-            <a href="#features" class="btn btn-outline-dark">View Features</a>
+            <a href="#features" class="btn btn-outline-dark">
+              <span class="btn-icon-chip" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+              </span>
+              Features
+            </a>
+            <a href="./pricing" class="btn btn-outline-dark">
+              View Pricing &rarr;
+            </a>
           </div>
-          <p class="device-support-note">
-            Android users: tap <a href="./app-debug.apk" onclick="handleApkDownload(event)">Download Android APK</a>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <a href="./webapp/?install=1">Open Web App (iPhone &amp; Other Devices)</a> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.
-          </p>
           <div class="trust-strip">
             <span class="trust-item"><span class="trust-check">&#10003;</span>Free 9&quot;, 6&quot; &amp; 4&quot; + NIS 87 Mix</span>
             <span class="trust-item"><span class="trust-check">&#10003;</span>Multi-Storey 2D &amp; 3D Plans</span>
@@ -1554,7 +1653,7 @@
           </div>
         </div>
 
-        <!-- Interactive Live App Preview -->
+        <!-- BIG Centered Interactive Live App Preview -->
         <div class="demo-shell">
           <div class="demo-top">
             <span class="demo-badge">Live App Preview</span>
@@ -1570,149 +1669,98 @@
       </div>
     </section>
 
-    <!-- Core Features -->
+    <!-- Sliding Core Features Carousel -->
     <section id="features" class="white-band">
       <div class="container">
         <div class="section-head" data-reveal="true">
           <div class="section-kicker">Simple &amp; Practical</div>
           <h2>Everything Needed on Site — Nothing Extra</h2>
-          <p>Start immediately with the free block &amp; mix calculator on Android APK or Web App, and upgrade anytime your site projects need Pro AI plan tools.</p>
+          <p>Swipe or slide through what Block Master brings to your phone and browser.</p>
         </div>
 
-        <div class="features-grid">
-          <article class="feature-card" data-reveal="true">
-            <div class="feature-head-row">
-              <span class="feature-icon-badge" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 20 6.5v11L12 22 4 17.5v-11z"/><path d="M12 22V12"/><path d="m20 6.5-8 5.5-8-5.5"/></svg>
-              </span>
-              <span class="feature-tag tag-free">Free Forever</span>
-            </div>
-            <h3>Blocks, Cement &amp; Sand Mix (NIS 87)</h3>
-            <p>Calculate 9&quot;, 6&quot; &amp; 4&quot; sandcrete blocks with opening deductions, 5%&ndash;10% wastage, and 1:5&ndash;1:8 or custom molding mix for exact cement bags and sharp sand tonnes.</p>
-          </article>
+        <div class="carousel-shell" id="featuresCarouselWrap">
+          <div class="features-carousel" id="featuresCarousel" role="region" aria-label="Block Master features carousel">
+            <article class="feature-card is-active">
+              <div class="feature-head-row">
+                <span class="feature-icon-badge" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 20 6.5v11L12 22 4 17.5v-11z"/><path d="M12 22V12"/><path d="m20 6.5-8 5.5-8-5.5"/></svg>
+                </span>
+                <span class="feature-tag tag-free">Free Forever</span>
+              </div>
+              <h3>Blocks, Cement &amp; Sand Mix (NIS 87)</h3>
+              <p>Calculate 9&quot;, 6&quot; &amp; 4&quot; sandcrete blocks with opening deductions, 5%&ndash;10% wastage, and 1:5&ndash;1:8 or custom molding mix for exact cement bags and sharp sand tonnes.</p>
+            </article>
 
-          <article class="feature-card" data-reveal="true">
-            <div class="feature-head-row">
-              <span class="feature-icon-badge" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
-              </span>
-              <span class="feature-tag tag-free">New &bull; All Shapes</span>
-            </div>
-            <h3>Multi-Storey &amp; Non-Rect Plans</h3>
-            <p>Stack ground and upper floors in 3D, handle L, T, U, or angled wall layouts, and include or exclude porch, veranda, and carport zones before counting.</p>
-          </article>
+            <article class="feature-card">
+              <div class="feature-head-row">
+                <span class="feature-icon-badge" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+                </span>
+                <span class="feature-tag tag-free">New &bull; All Shapes</span>
+              </div>
+              <h3>Multi-Storey &amp; Non-Rect Plans</h3>
+              <p>Stack ground and upper floors in 3D, handle L, T, U, or angled wall layouts, and include or exclude porch, veranda, and carport zones before counting.</p>
+            </article>
 
-          <article class="feature-card" data-reveal="true">
-            <div class="feature-head-row">
-              <span class="feature-icon-badge" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-              </span>
-              <span class="feature-tag tag-pro">Pro Feature</span>
-            </div>
-            <h3>2D Plan Check &amp; Elevation Editor</h3>
-            <p>Verify wall lengths, room labels, and doors/windows in a crisp 2D Plan view, then switch to 3D or fine-tune exact off-center door and window positions on each wall.</p>
-          </article>
+            <article class="feature-card">
+              <div class="feature-head-row">
+                <span class="feature-icon-badge" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+                </span>
+                <span class="feature-tag tag-pro">Pro Feature</span>
+              </div>
+              <h3>2D Plan Check &amp; Elevation Editor</h3>
+              <p>Verify wall lengths, room labels, and doors/windows in a crisp 2D Plan view, then switch to 3D or fine-tune exact off-center door and window positions on each wall.</p>
+            </article>
 
-          <article class="feature-card" data-reveal="true">
-            <div class="feature-head-row">
-              <span class="feature-icon-badge" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              </span>
-              <span class="feature-tag tag-pro">Pro Feature</span>
-            </div>
-            <h3>AI Plan, PDF &amp; CAD Reader</h3>
-            <p>Upload floor plan photos, PDFs, AutoCAD (DXF), Revit/IFC, Excel, or Word schedules. AI runs a two-step geometry scan and asks when porches or heights need input.</p>
-          </article>
+            <article class="feature-card">
+              <div class="feature-head-row">
+                <span class="feature-icon-badge" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </span>
+                <span class="feature-tag tag-pro">Pro Feature</span>
+              </div>
+              <h3>AI Plan, PDF &amp; CAD Reader</h3>
+              <p>Upload floor plan photos, PDFs, AutoCAD (DXF), Revit/IFC, Excel, or Word schedules. AI runs a two-step geometry scan and asks when porches or heights need input.</p>
+            </article>
 
-          <article class="feature-card" data-reveal="true">
-            <div class="feature-head-row">
-              <span class="feature-icon-badge" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-              </span>
-              <span class="feature-tag tag-free">Voice &bull; Live AI</span>
-            </div>
-            <h3>Voice Notes &amp; Hands-Free Live AI</h3>
-            <p>Send WhatsApp-style voice notes right inside AI chat, or talk hands-free on site with fast Live Voice in your choice of Male or Female natural AI voice.</p>
-          </article>
+            <article class="feature-card">
+              <div class="feature-head-row">
+                <span class="feature-icon-badge" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                </span>
+                <span class="feature-tag tag-free">Voice &bull; Live AI</span>
+              </div>
+              <h3>Voice Notes &amp; Hands-Free Live AI</h3>
+              <p>Send WhatsApp-style voice notes right inside AI chat, or talk hands-free on site with fast Live Voice in your choice of Male or Female natural AI voice.</p>
+            </article>
 
-          <article class="feature-card" data-reveal="true">
-            <div class="feature-head-row">
-              <span class="feature-icon-badge" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-              </span>
-              <span class="feature-tag tag-free">PDF &bull; Word &bull; Share</span>
-            </div>
-            <h3>Shareable &#8358; BOQ, PDF &amp; Word Reports</h3>
-            <p>Export clean, itemized masonry and Naira BOQ statements as PDF or Word documents, or send them straight to WhatsApp, Email, or X in one tap.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Subscription Plans -->
-    <section id="pricing" class="pricing-band">
-      <div class="container">
-        <div class="section-head" data-reveal="true">
-          <div class="section-kicker">Subscription Plans</div>
-          <h2>Start Free. Upgrade Weekly, Monthly, or Yearly.</h2>
-          <p>Start free on Android APK or Web App. Upgrade anytime via Naira transfer (OPay) or USD card / Apple Pay (Paystack).</p>
-        </div>
-
-        <div class="pricing-grid">
-          <div class="price-card" data-reveal="true">
-            <div>
-              <span class="price-pill">Free Tier</span>
-              <h3 style="font-size:23px;">Site Essential</h3>
-              <div class="price-amount">&#8358;0 <span class="price-period">/ forever</span></div>
-              <p style="font-size:14px;color:var(--grey-600);">Great for quick block &amp; mix estimates, BOQ exports, and trying BlockMaster AI.</p>
-              <ul class="price-list">
-                <li><span class="check-dot">&#10003;</span>9&quot;, 6&quot; &amp; 4&quot; calculator + NIS 87 cement/sand mix</li>
-                <li><span class="check-dot">&#10003;</span>Multi-storey &#8358; BOQ, PDF &amp; Word exports</li>
-                <li><span class="check-dot">&#10003;</span>Up to <strong>3 BlockMaster AI chats per day</strong></li>
-                <li><span class="check-dot">&#10003;</span>Save up to <strong>2 projects</strong> (Android + Web)</li>
-                <li><span style="color:var(--grey-400);font-weight:800;">&times;</span><span style="color:var(--grey-500);">AI Plan/CAD to 2D/3D Sync &amp; Live Voice (Pro)</span></li>
-              </ul>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
-              <button type="button" class="btn btn-white js-apk-download" style="width:100%;" onclick="handleApkDownload(event)">Download Free APK</button>
-              <a href="./webapp/?install=1" class="btn" style="width:100%;background:var(--grey-100);color:var(--grey-800);border:1px solid var(--grey-200);font-size:13px;padding:10px 14px;">Or Open Web App Free</a>
-            </div>
+            <article class="feature-card">
+              <div class="feature-head-row">
+                <span class="feature-icon-badge" aria-hidden="true">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                </span>
+                <span class="feature-tag tag-free">PDF &bull; Word &bull; Share</span>
+              </div>
+              <h3>Shareable &#8358; BOQ, PDF &amp; Word Reports</h3>
+              <p>Export clean, itemized masonry and Naira BOQ statements as PDF or Word documents, or send them straight to WhatsApp, Email, or X in one tap.</p>
+            </article>
           </div>
 
-          <div class="price-card featured" data-reveal="true">
-            <div>
-              <span class="price-pill">OPay (&#8358; Naira) &bull; Paystack ($ USD)</span>
-              <h3 style="font-size:23px;color:var(--white);">Block Master Pro</h3>
-
-              <div class="billing-cycle-switch" role="group" aria-label="Select Pro billing cycle">
-                <button type="button" class="cycle-btn" data-plan="weekly" onclick="selectBillingPlan('weekly', this)">Weekly</button>
-                <button type="button" class="cycle-btn active" data-plan="monthly" onclick="selectBillingPlan('monthly', this)">Monthly</button>
-                <button type="button" class="cycle-btn" data-plan="yearly" onclick="selectBillingPlan('yearly', this)">Yearly</button>
-              </div>
-
-              <div class="price-amount" style="color:var(--white);">
-                <span id="proPriceDisplay">&#8358;1,500</span>
-                <span class="price-period" id="proPeriodDisplay">/ month (30 days) &bull; $2.00 USD</span>
-              </div>
-              <p style="font-size:14px;color:var(--grey-300);" id="proTagline">Popular plan for active site engineers &amp; contractors.</p>
-
-              <ul class="price-list" style="color:var(--grey-100);">
-                <li><span class="check-dot">&#10003;</span><strong>Unlimited</strong> BlockMaster AI chats every day</li>
-                <li><span class="check-dot">&#10003;</span><strong>AI Plan/PDF/CAD &rarr; 2D Plan &amp; 3D Model Sync</strong></li>
-                <li><span class="check-dot">&#10003;</span><strong>Multi-storey, L-shape &amp; Elevation Editor</strong></li>
-                <li><span class="check-dot">&#10003;</span><strong>Hands-Free Live Voice AI Chat</strong> (Male &amp; Female)</li>
-                <li><span class="check-dot">&#10003;</span><strong>Unlimited saved projects</strong> &amp; Android/Web cloud sync</li>
-              </ul>
-            </div>
-            <button type="button" id="subscribeProBtn" class="btn btn-blue" style="width:100%;" onclick="openSubscriptionModal()">
-              Subscribe to Pro (&#8358;1,500 / $2.00 USD)
+          <div class="carousel-controls">
+            <button type="button" class="carousel-arrow" id="featPrevBtn" aria-label="Previous feature" onclick="slideFeatures(-1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div class="carousel-dots" id="featDots" role="tablist" aria-label="Feature slides"></div>
+            <button type="button" class="carousel-arrow" id="featNextBtn" aria-label="Next feature" onclick="slideFeatures(1)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
           </div>
         </div>
 
-        <p class="transfer-note">
-          Pay in <strong>Naira (&#8358;)</strong> via encrypted OPay transfer inside the app, or <strong>$ USD</strong> worldwide via <strong>Paystack</strong> (card &amp; Apple Pay) for instant activation.
-        </p>
+        <div class="features-pricing-cta">
+          <a href="./pricing" class="btn btn-blue">View Pricing (&#8358; Naira &amp; $ USD) &rarr;</a>
+        </div>
       </div>
     </section>
 
@@ -2072,8 +2120,8 @@
       const actionsEl = document.getElementById("apkModalActions");
 
       if (device === "ios") {
-        titleEl.textContent = "Get Block Master on iPhone & iPad";
-        msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone or iPad</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.";
+        titleEl.textContent = "Open Block Master on iPhone & iPad";
+        msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.";
         stepsEl.innerHTML = `
           <ol>
             <li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below to launch Block Master in Safari.</li>
@@ -2086,8 +2134,8 @@
           <button type="button" onclick="closeApkModal()" class="btn btn-white" style="flex:0.45;">Close</button>
         `;
       } else {
-        titleEl.textContent = "Get Block Master on Your Device";
-        msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using a <strong>Mac, Windows PC, or other device</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen or desktop and run full-screen with all features &amp; cloud sync.";
+        titleEl.textContent = "Open Block Master on Your Device";
+        msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.";
         stepsEl.innerHTML = `
           <ol>
             <li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below to launch Block Master right in your browser.</li>
@@ -2218,10 +2266,14 @@
       document.querySelectorAll(".cycle-btn").forEach((b) => b.classList.remove("active"));
       if (btn) btn.classList.add("active");
       const plan = PRO_PLANS[planKey];
-      document.getElementById("proPriceDisplay").textContent = plan.priceText;
-      document.getElementById("proPeriodDisplay").textContent = `${plan.period} • ${plan.usdText} USD`;
-      document.getElementById("proTagline").textContent = plan.tagline;
-      document.getElementById("subscribeProBtn").textContent = `Subscribe to Pro (${plan.priceText} / ${plan.usdText} USD)`;
+      const p = document.getElementById("proPriceDisplay");
+      const per = document.getElementById("proPeriodDisplay");
+      const tag = document.getElementById("proTagline");
+      const sub = document.getElementById("subscribeProBtn");
+      if (p) p.textContent = plan.priceText;
+      if (per) per.textContent = `${plan.period} • ${plan.usdText} USD`;
+      if (tag) tag.textContent = plan.tagline;
+      if (sub) sub.textContent = `Subscribe to Pro (${plan.priceText} / ${plan.usdText} USD)`;
     }
 
     function copyTextToClipboard(val, feedback) {
@@ -3493,11 +3545,89 @@
       if (nav) nav.classList.toggle("scrolled", window.scrollY > 12);
     }, { passive: true });
 
+    /* Sliding Features Carousel */
+    let featActiveIdx = 0;
+    let featAutoTimer = 0;
+    let featPaused = false;
+
+    function getFeatureCards() {
+      const track = document.getElementById("featuresCarousel");
+      return track ? Array.from(track.querySelectorAll(".feature-card")) : [];
+    }
+
+    function updateFeatureDots(idx) {
+      const cards = getFeatureCards();
+      cards.forEach((c, i) => c.classList.toggle("is-active", i === idx));
+      document.querySelectorAll("#featDots .carousel-dot").forEach((d, i) => {
+        d.classList.toggle("active", i === idx);
+        d.setAttribute("aria-selected", i === idx ? "true" : "false");
+      });
+    }
+
+    function goToFeature(idx) {
+      const track = document.getElementById("featuresCarousel");
+      const cards = getFeatureCards();
+      if (!track || !cards.length) return;
+      featActiveIdx = ((idx % cards.length) + cards.length) % cards.length;
+      const target = cards[featActiveIdx];
+      const leftPos = Math.max(0, target.offsetLeft - track.offsetLeft);
+      track.scrollTo({ left: leftPos, behavior: "smooth" });
+      updateFeatureDots(featActiveIdx);
+    }
+
+    function slideFeatures(dir) {
+      goToFeature(featActiveIdx + dir);
+    }
+
+    function initFeaturesCarousel() {
+      const track = document.getElementById("featuresCarousel");
+      const dotsWrap = document.getElementById("featDots");
+      const shell = document.getElementById("featuresCarouselWrap");
+      const cards = getFeatureCards();
+      if (!track || !dotsWrap || !cards.length) return;
+
+      dotsWrap.innerHTML = cards.map((_, i) =>
+        `<button type="button" class="carousel-dot${i === 0 ? " active" : ""}" role="tab" aria-selected="${i === 0 ? "true" : "false"}" aria-label="Show feature ${i + 1}" onclick="goToFeature(${i})"></button>`
+      ).join("");
+
+      let scrollSyncTimer = 0;
+      track.addEventListener("scroll", () => {
+        clearTimeout(scrollSyncTimer);
+        scrollSyncTimer = setTimeout(() => {
+          const sl = track.scrollLeft;
+          let nearest = 0;
+          let bestDist = Infinity;
+          cards.forEach((c, i) => {
+            const dist = Math.abs((c.offsetLeft - track.offsetLeft) - sl);
+            if (dist < bestDist) { bestDist = dist; nearest = i; }
+          });
+          featActiveIdx = nearest;
+          updateFeatureDots(nearest);
+        }, 70);
+      }, { passive: true });
+
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!reduceMotion) {
+        featAutoTimer = setInterval(() => {
+          if (!featPaused && !document.hidden) slideFeatures(1);
+        }, 4400);
+        if (shell) {
+          shell.addEventListener("mouseenter", () => { featPaused = true; });
+          shell.addEventListener("mouseleave", () => { featPaused = false; });
+          shell.addEventListener("touchstart", () => { featPaused = true; }, { passive: true });
+          shell.addEventListener("touchend", () => { setTimeout(() => { featPaused = false; }, 3500); }, { passive: true });
+          shell.addEventListener("focusin", () => { featPaused = true; });
+          shell.addEventListener("focusout", () => { featPaused = false; });
+        }
+      }
+    }
+
     document.getElementById("updates-form").addEventListener("submit", submitUpdatesSignup);
     document.getElementById("globalShareButtons").innerHTML = buildShareButtonsMarkup();
     setDemoStep(0);
     initReveal();
     initDemoVisibilityObserver();
+    initFeaturesCarousel();
   </script>
 </body>
 </html>

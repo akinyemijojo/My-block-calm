@@ -11,6 +11,7 @@ PORT = int(os.environ.get('PORT', 3000))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INDEX_FILE = os.path.join(BASE_DIR, 'index.html')
 LOGIN_FILE = os.path.join(BASE_DIR, 'login', 'index.html')
+PRICING_FILE = os.path.join(BASE_DIR, 'pricing', 'index.html')
 LOCAL_APK_FILE = os.path.join(BASE_DIR, 'app-debug.apk')
 APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', 'APK_DOWNLOAD', 'app-debug.apk'))
 FALLBACK_APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', '.build-outputs', 'app-debug.apk'))
@@ -371,6 +372,11 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self._send_html_headers(os.path.getsize(LOGIN_FILE))
                 else:
                     self.send_error(404, 'Login Page Not Found')
+            elif req_path in ('/pricing', '/pricing/', '/pricing/index.html'):
+                if os.path.exists(PRICING_FILE):
+                    self._send_html_headers(os.path.getsize(PRICING_FILE))
+                else:
+                    self.send_error(404, 'Pricing Page Not Found')
             elif req_path in ('/signup', '/signup/'):
                 self.send_response(302)
                 self.send_header('Location', '/login?mode=signup')
@@ -413,6 +419,14 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self.wfile.write(content)
                 else:
                     self.send_error(404, 'Login Page Not Found')
+            elif req_path in ('/pricing', '/pricing/', '/pricing/index.html'):
+                if os.path.exists(PRICING_FILE):
+                    with open(PRICING_FILE, 'rb') as f:
+                        content = f.read()
+                    self._send_html_headers(len(content))
+                    self.wfile.write(content)
+                else:
+                    self.send_error(404, 'Pricing Page Not Found')
             elif req_path in ('/signup', '/signup/'):
                 self.send_response(302)
                 self.send_header('Location', '/login?mode=signup')

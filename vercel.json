@@ -82,6 +82,14 @@
     {
       "source": "/login/",
       "destination": "/login/index.html"
+    },
+    {
+      "source": "/pricing",
+      "destination": "/pricing/index.html"
+    },
+    {
+      "source": "/pricing/",
+      "destination": "/pricing/index.html"
     }
   ]
 }

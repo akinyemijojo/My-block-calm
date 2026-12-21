@@ -394,6 +394,48 @@
       background-clip: text;
     }
 
+    .hero-rotator {
+      display: inline-grid;
+      justify-items: center;
+      align-items: center;
+      overflow: hidden;
+      vertical-align: bottom;
+      padding: 0.04em 0.06em;
+    }
+
+    .hero-rotator-word {
+      grid-area: 1 / 1;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateY(46%);
+      filter: blur(6px);
+      pointer-events: none;
+      transition:
+        opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.54s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.44s ease;
+    }
+
+    .hero-rotator-word.is-active {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    .hero-rotator-word.is-exiting {
+      opacity: 0;
+      transform: translateY(-46%);
+      filter: blur(6px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hero-rotator-word {
+        transition: none;
+        transform: none;
+        filter: none;
+      }
+    }
+
     .hero-sub {
       font-size: clamp(15.5px, 1.8vw, 18px);
       color: var(--grey-300);
@@ -1687,7 +1729,14 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <h1>
-            Calculate Blocks, View 2D/3D Plans &amp; <span class="accent-blue">Price Site BOQs</span> in 30 Seconds
+            <span class="hero-rotator" aria-live="polite" aria-atomic="true">
+              <span class="hero-rotator-word accent-blue is-active">Calculate Blocks</span>
+              <span class="hero-rotator-word accent-blue" aria-hidden="true">View 2D/3D Plans</span>
+              <span class="hero-rotator-word accent-blue" aria-hidden="true">Price Site BOQs</span>
+              <span class="hero-rotator-word accent-blue" aria-hidden="true">Export PDF BOQs</span>
+            </span>
+            <br />
+            in 30 Seconds
           </h1>
           <p class="hero-sub">
             Built for site engineers, contractors, and builders. Estimate <strong>9&quot;, 6&quot; &amp; 4&quot; blocks</strong>, <strong>NIS 87 cement &amp; sand mix</strong>, multi-storey &amp; L-shape plans, and Naira BOQs &mdash; free on Android, iPhone, and Desktop.
@@ -1983,31 +2032,6 @@
       </div>
     </section>
 
-    <!-- Newsletter & Release Updates Link Strip -->
-    <section id="updates" class="newsletter-cta-band">
-      <div id="waitlist" class="container" style="scroll-margin-top:84px;">
-        <div class="newsletter-cta-inner" data-reveal="true">
-          <span class="newsletter-cta-badge">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-            Stay Informed
-          </span>
-          <h2>Get Release Alerts &amp; Material Rate Updates</h2>
-          <p>Want new APK builds, updated Naira block and cement prices, and BOQ tips? Open our dedicated updates page to subscribe by email or WhatsApp.</p>
-          <a href="./newsletter" class="btn btn-newsletter">
-            <span class="btn-icon-chip" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="4" width="20" height="16" rx="2" />
-                <polyline points="22,6 12,13 2,6" />
-              </svg>
-            </span>
-            Newsletter &amp; Release Updates
-          </a>
-        </div>
-      </div>
-    </section>
-
     <!-- Closing Accountability CTA -->
     <section id="accountability" class="accountability-band">
       <div class="container">
@@ -2031,6 +2055,31 @@
               View Pricing &rarr;
             </a>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Newsletter & Release Updates Link Strip -->
+    <section id="updates" class="newsletter-cta-band">
+      <div id="waitlist" class="container" style="scroll-margin-top:84px;">
+        <div class="newsletter-cta-inner" data-reveal="true">
+          <span class="newsletter-cta-badge">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            Stay Informed
+          </span>
+          <h2>Get Release Alerts &amp; Material Rate Updates</h2>
+          <p>Want new APK builds, updated Naira block and cement prices, and BOQ tips? Open our dedicated updates page to subscribe by email or WhatsApp.</p>
+          <a href="./newsletter" class="btn btn-newsletter">
+            <span class="btn-icon-chip" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <polyline points="22,6 12,13 2,6" />
+              </svg>
+            </span>
+            Newsletter &amp; Release Updates
+          </a>
         </div>
       </div>
     </section>
@@ -3827,9 +3876,40 @@
     const shareWrapEl = document.getElementById("globalShareButtons");
     if (shareWrapEl) shareWrapEl.innerHTML = buildShareButtonsMarkup();
     setDemoStep(0);
+    function initHeroRotator() {
+      const words = Array.from(document.querySelectorAll(".hero-rotator-word"));
+      if (words.length < 2) return;
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduceMotion) return;
+
+      let activeIdx = 0;
+      setInterval(() => {
+        if (document.hidden) return;
+        const prev = words[activeIdx];
+        const nextIdx = (activeIdx + 1) % words.length;
+        const next = words[nextIdx];
+
+        prev.classList.remove("is-active");
+        prev.classList.add("is-exiting");
+        prev.setAttribute("aria-hidden", "true");
+
+        next.classList.remove("is-exiting");
+        next.removeAttribute("aria-hidden");
+        void next.offsetWidth;
+        next.classList.add("is-active");
+
+        setTimeout(() => {
+          prev.classList.remove("is-exiting");
+        }, 560);
+
+        activeIdx = nextIdx;
+      }, 2800);
+    }
+
     initReveal();
     initDemoVisibilityObserver();
     initFeaturesCarousel();
+    initHeroRotator();
   </script>
 </body>
 </html>

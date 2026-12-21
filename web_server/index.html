@@ -996,6 +996,7 @@
 
     .tag-free { background: #DCFCE7; color: #166534; }
     .tag-pro { background: var(--blue-100); color: var(--blue-700); }
+    .tag-hybrid { background: #E0F2FE; color: #075985; }
 
     .feature-card h3 {
       font-size: 18.5px;
@@ -1112,15 +1113,15 @@
     .share-btn.tg { background: #0088CC; color: #fff; border-color: #0088CC; }
     .share-btn.em { background: var(--blue-600); color: #fff; border-color: var(--blue-600); }
 
-    /* Newsletter & Release Updates Link Band */
+    /* Newsletter & Release Updates Link Band (light soft-blue to break dark sections cleanly) */
     .newsletter-cta-band {
       background:
-        radial-gradient(circle at 50% 50%, rgba(37, 99, 235, 0.22) 0%, rgba(37, 99, 235, 0) 62%),
-        linear-gradient(180deg, #070B13 0%, #0D1424 100%);
-      color: var(--white);
-      padding: 58px 0;
-      border-top: 1px solid rgba(96, 165, 250, 0.22);
-      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.10) 0%, rgba(37, 99, 235, 0) 60%),
+        linear-gradient(180deg, #EFF6FF 0%, #F8FAFC 100%);
+      color: var(--black-void);
+      padding: 62px 0;
+      border-top: 1px solid #DBEAFE;
+      border-bottom: 1px solid #E2E8F0;
     }
 
     .newsletter-cta-inner {
@@ -1137,9 +1138,9 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      background: rgba(37, 99, 235, 0.18);
-      border: 1px solid rgba(96, 165, 250, 0.38);
-      color: var(--blue-400);
+      background: #DBEAFE;
+      border: 1px solid #93C5FD;
+      color: var(--blue-700);
       font-size: 11.5px;
       font-weight: 800;
       text-transform: uppercase;
@@ -1151,31 +1152,48 @@
     .newsletter-cta-inner h2 {
       font-size: clamp(23px, 3vw, 31px);
       line-height: 1.18;
-      color: var(--white);
+      color: var(--black-void);
     }
 
     .newsletter-cta-inner p {
       font-size: 15px;
-      color: var(--grey-300);
+      color: var(--grey-600);
       max-width: 560px;
     }
 
+    .newsletter-perks {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #1E3A8A;
+      margin-top: -2px;
+    }
+
+    .newsletter-perks span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .btn-newsletter {
-      background: var(--white);
-      color: var(--black-void);
-      border: 1.5px solid var(--grey-200);
+      background: var(--black-void);
+      color: var(--white);
+      border: 1.5px solid var(--black-void);
       padding: 13px 24px;
       font-size: 14.5px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+      box-shadow: 0 12px 26px rgba(15, 23, 42, 0.16);
     }
     .btn-newsletter:hover {
-      background: var(--blue-50);
-      border-color: var(--blue-400);
-      color: var(--blue-700);
+      background: var(--blue-600);
+      border-color: var(--blue-600);
+      color: var(--white);
       transform: translateY(-2px);
     }
     .btn-newsletter .btn-icon-chip {
-      background: var(--blue-600);
+      background: rgba(255, 255, 255, 0.18);
       color: var(--white);
     }
 
@@ -1273,6 +1291,160 @@
       line-height: 1.55;
     }
 
+    .step-chip {
+      margin-top: auto;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--grey-600);
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    /* Platform & Formats Micro-Strip under Hero Preview */
+    .platform-format-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 22px;
+      margin-top: 14px;
+      padding: 11px 18px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 12px;
+      color: var(--grey-300);
+    }
+
+    .pf-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .pf-label {
+      color: var(--grey-400);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
+    }
+
+    .pf-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      color: #E2E8F0;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    /* Sample Output Snapshot Band */
+    .sample-band {
+      background: var(--white);
+      color: var(--black-void);
+      padding: 68px 0;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .sample-card {
+      max-width: 920px;
+      margin: 0 auto;
+      background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
+      border: 1px solid #CBD5E1;
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.06);
+    }
+
+    .sample-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .sample-head h3 {
+      font-size: 20px;
+      color: var(--black-void);
+    }
+
+    .sample-badge {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--blue-700);
+      background: #DBEAFE;
+      border: 1px solid #BFDBFE;
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .sample-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 720px) {
+      .sample-stats {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .sample-stat {
+      background: var(--white);
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 16px 14px;
+      text-align: center;
+    }
+
+    .sample-stat-val {
+      font-size: clamp(20px, 2.6vw, 26px);
+      font-weight: 900;
+      color: var(--blue-700);
+      line-height: 1.15;
+    }
+
+    .sample-stat-lbl {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--grey-600);
+      margin-top: 4px;
+    }
+
+    .sample-note {
+      font-size: 12px;
+      color: var(--grey-500);
+      text-align: center;
+    }
+
+    .accountability-price-cue {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: var(--grey-300);
+    }
+
+    .accountability-price-cue strong {
+      color: #93C5FD;
+    }
+
     /* Post-FAQ Accountability CTA Band */
     .accountability-band {
       background:
@@ -1336,7 +1508,7 @@
 
     /* FAQ Section */
     .faq-band {
-      background: var(--white);
+      background: #F4F7FB;
       color: var(--black-void);
       padding: 72px 0;
     }
@@ -1695,11 +1867,12 @@
       .eyebrow { font-size: 11px; padding: 5px 11px; margin-bottom: 14px; max-width: 100%; }
       .hero h1 { font-size: clamp(25px, 6.8vw, 34px); line-height: 1.12; margin-bottom: 14px; }
       .hero-sub { font-size: 14px; margin-bottom: 20px; }
-      .white-band, .steps-band, .pricing-band, .faq-band, .accountability-band { padding: 48px 0; }
-      .newsletter-cta-band { padding: 40px 0; }
+      .white-band, .steps-band, .sample-band, .faq-band, .accountability-band { padding: 48px 0; }
+      .newsletter-cta-band { padding: 44px 0; }
       .accountability-card { padding: 30px 18px; border-radius: 22px; }
+      .sample-card { padding: 20px 16px; border-radius: 18px; }
       .section-head h2 { font-size: clamp(22px, 6vw, 28px); }
-      .feature-card, .step-card, .price-card { padding: 20px 16px; border-radius: 18px; }
+      .feature-card, .step-card { padding: 20px 16px; border-radius: 18px; }
       .demo-shell { padding: 14px; border-radius: 22px; }
       .demo-card { padding: 12px; min-height: 0; }
       .cad-viewport { height: 270px; }
@@ -1803,7 +1976,7 @@
             in 30 Seconds
           </h1>
           <p class="hero-sub">
-            Built for site engineers, contractors, and builders. Estimate <strong>9&quot;, 6&quot; &amp; 4&quot; blocks</strong>, <strong>NIS 87 cement &amp; sand mix</strong>, multi-storey &amp; L-shape plans, and Naira BOQs &mdash; free on Android, iPhone, and Desktop.
+            Estimate <strong>9&quot;, 6&quot; &amp; 4&quot; hollow blocks</strong>, <strong>NIS 87 cement &amp; sand mixes</strong>, multi-storey 2D/3D plans, and <strong>&#8358; Naira or $ USD BOQs</strong> &mdash; free on any device.
           </p>
           <div class="hero-cta-row">
             <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
@@ -1828,9 +2001,9 @@
             </a>
           </div>
           <div class="trust-strip">
-            <span class="trust-item"><span class="trust-check">&#10003;</span>Free 9&quot;, 6&quot; &amp; 4&quot; + NIS 87 Mix</span>
-            <span class="trust-item"><span class="trust-check">&#10003;</span>Multi-Storey 2D &amp; 3D Plans</span>
-            <span class="trust-item"><span class="trust-check">&#10003;</span>PDF &amp; Word BOQ Exports</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>Free Core Calculator</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>&#8358; Naira &amp; $ USD BOQs</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>Cloud Sync &amp; Offline PWA</span>
           </div>
         </div>
 
@@ -1846,6 +2019,25 @@
             </div>
           </div>
           <div id="demo-screen" class="demo-screen"></div>
+        </div>
+
+        <div class="platform-format-bar" aria-label="Supported platforms and file formats">
+          <div class="pf-group">
+            <span class="pf-label">Platforms:</span>
+            <span class="pf-pill">Android APK</span>
+            <span class="pf-pill">iPhone / iPad</span>
+            <span class="pf-pill">Mac</span>
+            <span class="pf-pill">Windows</span>
+          </div>
+          <div class="pf-group">
+            <span class="pf-label">Reads:</span>
+            <span class="pf-pill">Photo</span>
+            <span class="pf-pill">PDF</span>
+            <span class="pf-pill">DXF</span>
+            <span class="pf-pill">IFC</span>
+            <span class="pf-pill">Excel</span>
+            <span class="pf-pill">Word</span>
+          </div>
         </div>
       </div>
     </section>
@@ -1869,7 +2061,7 @@
                 <span class="feature-tag tag-free">Free Forever</span>
               </div>
               <h3>Blocks, Cement &amp; Sand Mix (NIS 87)</h3>
-              <p>Calculate 9&quot;, 6&quot; &amp; 4&quot; sandcrete blocks with opening deductions, 5%&ndash;10% wastage, and 1:5&ndash;1:8 or custom molding mix for exact cement bags and sharp sand tonnes.</p>
+              <p>Rotate an interactive 3D hollow block and calculate 9&quot;, 6&quot; &amp; 4&quot; wall counts with opening deductions, 5%&ndash;10% wastage, and 1:5&ndash;1:8 or custom mix ratios.</p>
             </article>
 
             <article class="feature-card">
@@ -1877,10 +2069,10 @@
                 <span class="feature-icon-badge" aria-hidden="true">
                   <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
                 </span>
-                <span class="feature-tag tag-free">New &bull; All Shapes</span>
+                <span class="feature-tag tag-free">Free &bull; All Shapes</span>
               </div>
               <h3>Multi-Storey &amp; Non-Rect Plans</h3>
-              <p>Stack ground and upper floors in 3D, handle L, T, U, or angled wall layouts, and include or exclude porch, veranda, and carport zones before counting.</p>
+              <p>Inspect ground and upper floors in 3D with visible block courses and hollow core holes, handling L, T, U, angled walls, and porch exclusions.</p>
             </article>
 
             <article class="feature-card">
@@ -1888,10 +2080,10 @@
                 <span class="feature-icon-badge" aria-hidden="true">
                   <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
                 </span>
-                <span class="feature-tag tag-pro">Pro Feature</span>
+                <span class="feature-tag tag-hybrid">2D Free &bull; Pro Sync</span>
               </div>
               <h3>2D Plan Check &amp; Elevation Editor</h3>
-              <p>Verify wall lengths, room labels, and doors/windows in a crisp 2D Plan view, then switch to 3D or fine-tune exact off-center door and window positions on each wall.</p>
+              <p>Check wall lengths and openings in crisp 2D Plan view, then fine-tune exact off-center door and window positions in the Wall Elevation Editor.</p>
             </article>
 
             <article class="feature-card">
@@ -1899,10 +2091,10 @@
                 <span class="feature-icon-badge" aria-hidden="true">
                   <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                 </span>
-                <span class="feature-tag tag-pro">Pro Feature</span>
+                <span class="feature-tag tag-pro">3/Day Free &bull; Pro Scan</span>
               </div>
               <h3>AI Plan, PDF &amp; CAD Reader</h3>
-              <p>Upload floor plan photos, PDFs, AutoCAD (DXF), Revit/IFC, Excel, or Word schedules. AI runs a two-step geometry scan and asks when porches or heights need input.</p>
+              <p>Ask 3 AI questions/day free, or upgrade for unlimited chats and two-step Photo, PDF, AutoCAD (DXF), Revit/IFC, Excel, and Word plan-to-3D sync.</p>
             </article>
 
             <article class="feature-card">
@@ -1910,10 +2102,10 @@
                 <span class="feature-icon-badge" aria-hidden="true">
                   <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
                 </span>
-                <span class="feature-tag tag-free">Voice &bull; Live AI</span>
+                <span class="feature-tag tag-pro">Pro Feature</span>
               </div>
               <h3>Voice Notes &amp; Hands-Free Live AI</h3>
-              <p>Send WhatsApp-style voice notes right inside AI chat, or talk hands-free on site with fast Live Voice in your choice of Male or Female natural AI voice.</p>
+              <p>Send voice notes right inside AI chat (counts toward daily limit on Free), or go hands-free on site with Pro Live Voice AI in Male or Female voice.</p>
             </article>
 
             <article class="feature-card">
@@ -1921,10 +2113,10 @@
                 <span class="feature-icon-badge" aria-hidden="true">
                   <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                 </span>
-                <span class="feature-tag tag-free">PDF &bull; Word &bull; Share</span>
+                <span class="feature-tag tag-free">Free &bull; PDF / Word</span>
               </div>
-              <h3>Shareable &#8358; BOQ, PDF &amp; Word Reports</h3>
-              <p>Export clean, itemized masonry and Naira BOQ statements as PDF or Word documents, or send them straight to WhatsApp, Email, or X in one tap.</p>
+              <h3>&#8358; / $ BOQ, Text Preview &amp; Exports</h3>
+              <p>Preview a neat text report first, save polished Word (.docx) or PDF (.pdf) documents, and share straight to Email, WhatsApp, X, or Instagram.</p>
             </article>
           </div>
 
@@ -1941,15 +2133,9 @@
         </div>
 
         <div class="features-pricing-cta">
-          <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
-            <span class="btn-icon-chip" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="7" y1="17" x2="17" y2="7" />
-                <polyline points="7 7 17 7 17 17" />
-              </svg>
-            </span>
-            Open App
-          </button>
+          <a href="./pricing" class="btn btn-outline-light" style="border:1.5px solid #CBD5E1;color:#0F172A;background:#FFFFFF;padding:13px 24px;border-radius:999px;font-weight:700;">
+            See What&rsquo;s Free vs Pro &rarr;
+          </a>
         </div>
       </div>
     </section>
@@ -1977,6 +2163,7 @@
             </div>
             <h3>Enter Sizes or Upload Plan</h3>
             <p>Type your wall lengths and heights, or upload a photo, PDF, DXF, or IFC floor plan.</p>
+            <span class="step-chip">Photo &bull; PDF &bull; DXF &bull; IFC</span>
           </div>
 
           <div class="step-card" data-reveal="true">
@@ -1991,6 +2178,7 @@
             </div>
             <h3>Set Openings &amp; Mix Ratio</h3>
             <p>Deduct doors and windows, pick 9&quot;, 6&quot; or 4&quot; blocks, add wastage, and choose your 1:5&ndash;1:8 mix.</p>
+            <span class="step-chip">9&quot; / 6&quot; / 4&quot; &bull; 1:6 Mix</span>
           </div>
 
           <div class="step-card" data-reveal="true">
@@ -2004,7 +2192,8 @@
               </svg>
             </div>
             <h3>Get Exact Project Totals</h3>
-            <p>Instantly view total blocks, cement bags, sharp sand tonnes, and itemized Naira BOQ costs.</p>
+            <p>Instantly view total blocks, cement bags, sharp sand tonnes, and itemized &#8358; or $ BOQ costs.</p>
+            <span class="step-chip">Blocks &bull; Cement &bull; Sand</span>
           </div>
 
           <div class="step-card" data-reveal="true">
@@ -2018,8 +2207,45 @@
               </svg>
             </div>
             <h3>Export &amp; Share Results</h3>
-            <p>Save a clean PDF or Word report and share it straight to WhatsApp, Email, or your site team.</p>
+            <p>Preview a neat text report, save Word or PDF files, and share straight to Email or WhatsApp.</p>
+            <span class="step-chip">Preview &bull; Word &bull; PDF</span>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Illustrative Sample Output Snapshot -->
+    <section id="sample-output" class="sample-band">
+      <div class="container">
+        <div class="sample-card" data-reveal="true">
+          <div class="sample-head">
+            <div>
+              <div class="section-kicker" style="text-align:left;margin-bottom:4px;">Sample Result Preview</div>
+              <h3>Typical 3-Bedroom Bungalow (9&quot; Hollow Blocks)</h3>
+            </div>
+            <span class="sample-badge">1:6 Mix &bull; 10% Wastage</span>
+          </div>
+          <div class="sample-stats">
+            <div class="sample-stat">
+              <div class="sample-stat-val">~245 m&sup2;</div>
+              <div class="sample-stat-lbl">Net Wall Area</div>
+            </div>
+            <div class="sample-stat">
+              <div class="sample-stat-val">~2,700 pcs</div>
+              <div class="sample-stat-lbl">9&quot; Hollow Blocks</div>
+            </div>
+            <div class="sample-stat">
+              <div class="sample-stat-val">~52 bags</div>
+              <div class="sample-stat-lbl">Cement (50 kg)</div>
+            </div>
+            <div class="sample-stat">
+              <div class="sample-stat-val">~17 tonnes</div>
+              <div class="sample-stat-lbl">Sharp Sand</div>
+            </div>
+          </div>
+          <p class="sample-note">
+            Illustrative example only &mdash; open the app to enter your exact room dimensions, openings, and local <strong>&#8358; Naira</strong> or <strong>$ USD</strong> rates.
+          </p>
         </div>
       </div>
     </section>
@@ -2064,7 +2290,7 @@
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                Yes! Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to run the full workspace right in your browser or add it to your Home Screen for a full-screen icon with cloud sync across all your devices.
+                Yes! Tap <strong>Open App</strong> anywhere on this page to launch the full workspace right in your browser or add it to your Home Screen for a full-screen icon with cloud sync across all your devices.
               </div>
             </div>
           </div>
@@ -2088,7 +2314,7 @@
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                Tapping Download Android APK downloads <code>BlockMaster.apk</code> straight to your Android device. Open the downloaded file, allow Install from Unknown Sources if prompted, and tap Install.
+                Tapping <strong>Open App</strong> on Android downloads <code>BlockMaster.apk</code> straight to your device. Open the downloaded file, allow Install from Unknown Sources if prompted, and tap Install.
               </div>
             </div>
           </div>
@@ -2119,11 +2345,16 @@
               View Pricing &rarr;
             </a>
           </div>
+          <div class="accountability-price-cue">
+            <span>Core calculator: <strong>Free Forever</strong></span>
+            <span>&bull;</span>
+            <span>Pro plans from <strong>&#8358;500 / $1.00</strong></span>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Newsletter & Release Updates Link Strip -->
+    <!-- Newsletter & Release Updates Link Strip (light contrast between dark Accountability & dark Footer) -->
     <section id="updates" class="newsletter-cta-band">
       <div id="waitlist" class="container" style="scroll-margin-top:84px;">
         <div class="newsletter-cta-inner" data-reveal="true">
@@ -2134,7 +2365,12 @@
             Stay Informed
           </span>
           <h2>Get Release Alerts &amp; Material Rate Updates</h2>
-          <p>Want new APK builds, updated Naira block and cement prices, and BOQ tips? Open our dedicated updates page to subscribe by email or WhatsApp.</p>
+          <p>Open our dedicated updates page to subscribe by email or WhatsApp — unsubscribe anytime.</p>
+          <div class="newsletter-perks">
+            <span>&#10003; New APK &amp; PWA releases</span>
+            <span>&#10003; Updated &#8358; &amp; $ rate benchmarks</span>
+            <span>&#10003; Practical BOQ tips</span>
+          </div>
           <a href="./newsletter" class="btn btn-newsletter">
             <span class="btn-icon-chip" aria-hidden="true">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
@@ -2308,7 +2544,6 @@
     let selectedBillingPlan = "monthly";
     let selectedModalMethod = "usd";
     let lastLandingPaystackRef = "";
-    let selectedContactType = "email";
     let activeDemoStep = 0;
     let demoWallLength = 10;
     let demoBlockSize = 9;
@@ -2883,8 +3118,8 @@
           fillQuad(ctx, f.idx.map((i) => corners[i]), f.fill, f.stroke, f.lw);
         });
 
-        // Top face & two hollow cores
-        fillQuad(ctx, [corners[4], corners[5], corners[6], corners[7]], "#475569", "#94A3B8", 1.4);
+        // Top face & two realistic recessed hollow sandcrete cores
+        fillQuad(ctx, [corners[4], corners[5], corners[6], corners[7]], "#64748B", "#CBD5E1", 1.4);
 
         [[-0.5, 0], [0.5, 0]].forEach(([bx]) => {
           const chL = 0.34, chW = hw * 0.56;
@@ -2894,7 +3129,26 @@
             project3DPoint(bx + chL, chW, hh, cadYaw, cadPitch, scale, cx, cy),
             project3DPoint(bx - chL, chW, hh, cadYaw, cadPitch, scale, cx, cy)
           ];
-          fillQuad(ctx, core, "#0B1120", "#38BDF8", 1.1);
+          const coreIn = [
+            project3DPoint(bx - chL, -chW, -hh * 0.55, cadYaw, cadPitch, scale, cx, cy),
+            project3DPoint(bx + chL, -chW, -hh * 0.55, cadYaw, cadPitch, scale, cx, cy),
+            project3DPoint(bx + chL, chW, -hh * 0.55, cadYaw, cadPitch, scale, cx, cy),
+            project3DPoint(bx - chL, chW, -hh * 0.55, cadYaw, cadPitch, scale, cx, cy)
+          ];
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(core[0].x, core[0].y);
+          for (let i = 1; i < 4; i++) ctx.lineTo(core[i].x, core[i].y);
+          ctx.closePath();
+          ctx.fillStyle = "#060B14";
+          ctx.fill();
+          ctx.clip();
+          fillQuad(ctx, [core[0], core[1], coreIn[1], coreIn[0]], "#1E293B", "rgba(148,163,184,0.22)", 0.5);
+          fillQuad(ctx, [core[1], core[2], coreIn[2], coreIn[1]], "#0F172A", "rgba(148,163,184,0.22)", 0.5);
+          fillQuad(ctx, [core[2], core[3], coreIn[3], coreIn[2]], "#162032", "rgba(148,163,184,0.22)", 0.5);
+          fillQuad(ctx, [core[3], core[0], coreIn[0], coreIn[3]], "#243247", "rgba(148,163,184,0.22)", 0.5);
+          ctx.restore();
+          fillQuad(ctx, core, null, "#94A3B8", 1.0);
         });
 
         ctx.fillStyle = "#93C5FD";
@@ -3190,9 +3444,31 @@
                 project3DPoint(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cyShift)
               ];
 
+              const isHalf = isOdd && (c === 0 || c === cols);
+              const aboveInDoor = wc.doors.some((dt) => Math.abs(tNorm - dt) <= halfDoorT && (bzLocal + bH) <= doorH);
+              const aboveInWin = wc.wins.some((wt) => Math.abs(tNorm - wt) <= halfWinT && (bzLocal + bH) >= sillH && (bzLocal + bH) <= sillH + winH);
+              const exposedTop = (r === rows - 1) || aboveInDoor || aboveInWin;
+
               fillQuad(ctx, capIdx.map((i) => c3d[i]), sideFill, edgeCol, 0.65);
               fillQuad(ctx, broadIdx.map((i) => c3d[i]), solidFill, edgeCol, 0.78);
-              fillQuad(ctx, [c3d[4], c3d[5], c3d[6], c3d[7]], topFill, edgeCol, 0.6);
+              fillQuad(ctx, [c3d[4], c3d[5], c3d[6], c3d[7]], exposedTop ? "#64748B" : topFill, edgeCol, 0.6);
+
+              // Twin recessed hollow core holes on exposed top blocks (matches real Web App 3D view)
+              if (exposedTop && scale >= 9) {
+                const holeT = ht * 0.54;
+                const holeOffsets = isHalf ? [0] : [-hw * 0.44, hw * 0.44];
+                const holeHW = isHalf ? hw * 0.52 : hw * 0.30;
+                holeOffsets.forEach((off) => {
+                  const cxB = bx + off * cosTh, cyB = by + off * sinTh;
+                  const hp = [
+                    project3DPoint(cxB - holeHW * cosTh + holeT * sinTh, cyB - holeHW * sinTh - holeT * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cyShift),
+                    project3DPoint(cxB + holeHW * cosTh + holeT * sinTh, cyB + holeHW * sinTh - holeT * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cyShift),
+                    project3DPoint(cxB + holeHW * cosTh - holeT * sinTh, cyB + holeHW * sinTh + holeT * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cyShift),
+                    project3DPoint(cxB - holeHW * cosTh - holeT * sinTh, cyB - holeHW * sinTh + holeT * cosTh, bz + hh, cadYaw, cadPitch, scale, cx, cyShift)
+                  ];
+                  fillQuad(ctx, hp, "#060B14", "rgba(148,163,184,0.38)", 0.45);
+                });
+              }
             }
           }
 
@@ -3623,150 +3899,8 @@
       document.getElementById("legalModal").classList.remove("open");
     }
 
-    /* Newsletter & Product Updates Form Logic */
-    function setContactType(type) {
-      selectedContactType = type;
-      const input = document.getElementById("contact");
-      const label = document.getElementById("contactLabel");
-      const waBtn = document.getElementById("toggle-whatsapp");
-      const emBtn = document.getElementById("toggle-email");
-      waBtn.classList.toggle("active", type === "whatsapp");
-      emBtn.classList.toggle("active", type === "email");
-      waBtn.setAttribute("aria-pressed", type === "whatsapp" ? "true" : "false");
-      emBtn.setAttribute("aria-pressed", type === "email" ? "true" : "false");
-      label.textContent = type === "whatsapp" ? "WhatsApp Number" : "Email Address";
-      input.type = type === "whatsapp" ? "tel" : "email";
-      input.placeholder = type === "whatsapp" ? "e.g. +234 803 123 4567" : "e.g. engineer@company.com";
-      input.value = "";
-    }
-
-    function showStatus(type, html) {
-      const box = document.getElementById("formStatus");
-      box.className = type ? "form-status " + type : "form-status";
-      box.innerHTML = html;
-    }
-
     function escapeHtml(str) {
       return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-
-    function triggerNativeShare() {
-      const hasHttp = window.location.protocol.startsWith("http");
-      const url = hasHttp ? window.location.href.split("#")[0] : "";
-      const text = "Check out Block Master by AJO — 3D block calculator, Naira BOQ & PDF/Word reports, and AI plan scanner.";
-      if (navigator.share) {
-        navigator.share({ title: "Block Master by AJO", text, url: url || undefined }).catch(() => {});
-      } else {
-        copyTextToClipboard(url || text, "Share link copied!");
-      }
-    }
-
-    function buildShareButtonsMarkup() {
-      const hasHttp = window.location.protocol.startsWith("http");
-      const url = hasHttp ? window.location.href.split("#")[0] : "";
-      const msg = "Try Block Master by AJO — 3D block calculator, Naira BOQ, PDF/Word export, and AI plan scanner:";
-      const fullText = url ? `${msg} ${url}` : msg;
-      const encText = encodeURIComponent(fullText);
-      const encMsgOnly = encodeURIComponent(msg);
-      const encUrl = encodeURIComponent(url || "https://wa.me/2349018028139");
-      const emailSubject = encodeURIComponent("Try Block Master by AJO (Android App)");
-      const fbHref = url
-        ? `https://www.facebook.com/sharer/sharer.php?u=${encUrl}&quote=${encMsgOnly}`
-        : `https://www.facebook.com/sharer/sharer.php?quote=${encMsgOnly}`;
-      const liHref = url
-        ? `https://www.linkedin.com/sharing/share-offsite/?url=${encUrl}`
-        : `https://www.linkedin.com/feed/?shareActive=true&text=${encText}`;
-      const nativeShareBtn = navigator.share
-        ? `<button type="button" class="share-btn" onclick="triggerNativeShare()">More Share Apps</button>`
-        : "";
-      return `
-        <div class="share-label">Share Block Master with builders &amp; teams:</div>
-        <a class="share-btn wa" href="https://wa.me/?text=${encText}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
-        <a class="share-btn x-post" href="https://twitter.com/intent/tweet?text=${encText}" target="_blank" rel="noopener noreferrer">Share on X</a>
-        <a class="share-btn fb" href="${fbHref}" target="_blank" rel="noopener noreferrer">Facebook</a>
-        <a class="share-btn li" href="${liHref}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-        <a class="share-btn tg" href="https://t.me/share/url?url=${encUrl}&text=${encMsgOnly}" target="_blank" rel="noopener noreferrer">Telegram</a>
-        <a class="share-btn em" href="mailto:?subject=${emailSubject}&body=${encText}">Email</a>
-        <button type="button" class="share-btn" onclick="copyTextToClipboard(window.location.href.split('#')[0], 'Link copied!')">Copy Link</button>
-        ${nativeShareBtn}
-      `;
-    }
-
-    async function submitUpdatesSignup(event) {
-      event.preventDefault();
-      const fullName = document.getElementById("fullName").value.trim();
-      const contact = document.getElementById("contact").value.trim();
-      const role = document.getElementById("role").value.trim();
-      const submitBtn = document.getElementById("submitBtn");
-
-      if (fullName.length < 2 || fullName.length > 100) {
-        showStatus("error", "Please enter your full name (2–100 characters).");
-        return;
-      }
-
-      if (role.length < 2 || role.length > 80) {
-        showStatus("error", "Please select your role.");
-        return;
-      }
-
-      const effectiveType = contact.includes("@") ? "email" : selectedContactType;
-      if (effectiveType === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
-        showStatus("error", "Please enter a valid email address.");
-        return;
-      }
-      if (effectiveType === "whatsapp" && contact.replace(/\D/g, "").length < 7) {
-        showStatus("error", "Please enter a valid WhatsApp phone number.");
-        return;
-      }
-      if (contact.length < 5 || contact.length > 150) {
-        showStatus("error", "Please enter a valid email address or WhatsApp number (5–150 characters).");
-        return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Subscribing...";
-      showStatus("", "");
-
-      // Keep writing to the deployed Firestore /waitlist collection so rules stay valid
-      // and all previous & new signups remain in one unified backend list.
-      const entryId = "wl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
-      const docPath = `projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents/waitlist/${entryId}`;
-      const commitUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents:commit?key=${FIREBASE_WEB_API_KEY}`;
-
-      try {
-        const res = await fetch(commitUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            writes: [{
-              update: {
-                name: docPath,
-                fields: {
-                  fullName: { stringValue: fullName },
-                  contact: { stringValue: contact },
-                  contactType: { stringValue: effectiveType },
-                  role: { stringValue: role },
-                  source: { stringValue: "landing_page" }
-                }
-              },
-              currentDocument: { exists: false },
-              updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }]
-            }]
-          })
-        });
-
-        if (!res.ok) {
-          console.warn("Updates signup failed:", res.status);
-          throw new Error("Unable to subscribe right now. Please try again shortly.");
-        }
-        document.getElementById("updates-form").reset();
-        showStatus("success", `<strong>You&apos;re subscribed, ${escapeHtml(fullName)}!</strong> We&apos;ll send new releases and material rate updates straight to you. Ready to start? <button type="button" onclick="handleApkDownload(event)" style="background:none;border:none;padding:0;color:#1D4ED8;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;">Download the APK</button> or <a href="./webapp/?install=1" style="color:#1D4ED8;font-weight:700;text-decoration:underline;">open the Web App</a>.`);
-      } catch (err) {
-        showStatus("error", escapeHtml(err.message || "Network error."));
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Subscribe for Updates";
-      }
     }
 
     function toggleFaq(btn) {
@@ -3970,10 +4104,6 @@
       }
     }
 
-    const updatesFormEl = document.getElementById("updates-form");
-    if (updatesFormEl) updatesFormEl.addEventListener("submit", submitUpdatesSignup);
-    const shareWrapEl = document.getElementById("globalShareButtons");
-    if (shareWrapEl) shareWrapEl.innerHTML = buildShareButtonsMarkup();
     setDemoStep(0);
     function initHeroRotator() {
       const words = Array.from(document.querySelectorAll(".hero-rotator-word"));

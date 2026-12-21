@@ -2902,33 +2902,73 @@
         : ent.isProActive
         ? `Pro &bull; ${state.projects.length} Saved`
         : `Free: ${state.projects.length}/${FREE_MAX_PROJECTS} Saved`;
+      const planShort = ent.isAdmin ? "Admin" : ent.isProActive ? "Pro" : "Free";
+      const rawName = (state.user?.displayName || "").trim();
+      const firstName = rawName ? rawName.split(/\s+/)[0] : "";
+      const greetingTitle = firstName ? `Welcome back, ${escapeHtml(firstName)}` : "Your Workspace";
+
+      let totalSavedBlocks = 0;
+      let totalSavedCost = 0;
+      state.projects.forEach((proj) => {
+        const pm = calculateMetrics(proj);
+        totalSavedBlocks += Number(pm.finalBlockCount) || 0;
+        totalSavedCost += Number(pm.totalBoqCost) || 0;
+      });
+      const compactCost = (() => {
+        if (totalSavedCost <= 0) return formatCurrency(0);
+        if (totalSavedCost >= 1e9) return `${formatCurrency(0).replace(/[0-9.,\s]+/g, "")}${(totalSavedCost / 1e9).toFixed(1)}B`;
+        if (totalSavedCost >= 1e6) return `${formatCurrency(0).replace(/[0-9.,\s]+/g, "")}${(totalSavedCost / 1e6).toFixed(1)}M`;
+        return formatCurrency(totalSavedCost);
+      })();
 
       el.innerHTML = `
-        <div class="card-soft">
-          <div style="font-size:12px;font-weight:700;color:var(--primary);margin-bottom:4px;">Civil &amp; Construction Suite</div>
-          <div style="font-size:21px;font-weight:900;line-height:1.2;margin-bottom:8px;">Precision Block Masonry BOQ</div>
-          <div style="font-size:12.5px;color:var(--text-muted);line-height:1.5;">
-            Calculate individual block thicknesses, dimensions, full wall gaps, cement usage, tonnes of sharp sand &amp; generate sharing reports cleanly.
+        <div class="card-soft" style="padding:16px;">
+          <div class="row-between" style="gap:8px;margin-bottom:10px;align-items:flex-start;">
+            <div style="min-width:0;">
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--primary);margin-bottom:2px;">Workspace Overview</div>
+              <div style="font-size:20px;font-weight:900;line-height:1.18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${greetingTitle}</div>
+            </div>
+            <span class="badge ${hasFullAccess() ? "pro" : ""}" style="flex-shrink:0;cursor:pointer;" onclick="if(!${hasFullAccess()}) openPaywallModal('Upgrade to Pro for unlimited projects and AI plan tools.');">${planShort}</span>
+          </div>
+
+          <div class="grid-3" style="gap:8px;margin-bottom:12px;">
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:9px 8px;text-align:center;">
+              <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;">Projects</div>
+              <div style="font-size:15px;font-weight:900;margin-top:2px;">${state.projects.length}</div>
+            </div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:9px 8px;text-align:center;">
+              <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;">Blocks</div>
+              <div style="font-size:15px;font-weight:900;margin-top:2px;">${totalSavedBlocks.toLocaleString("en-US")}</div>
+            </div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:9px 8px;text-align:center;min-width:0;">
+              <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;">Total Est.</div>
+              <div style="font-size:13.5px;font-weight:900;margin-top:2px;color:var(--primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${compactCost}</div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap:8px;">
+            <button type="button" class="btn btn-primary" style="min-height:44px;font-size:13px;" onclick="startNewProjectInCalc()">+ New Estimate</button>
+            <button type="button" class="btn btn-subtle" style="min-height:44px;font-size:13px;" onclick="switchTab(${state.projects.length > 0 ? 3 : 2})">${state.projects.length > 0 ? "View Reports" : "Price BOQ"}</button>
           </div>
         </div>
 
-        <div class="section-kicker">Preset Standard Masonry Sizes</div>
+        <div class="section-kicker">Quick Start by Block Size</div>
         <div class="grid-3" style="margin-bottom:20px;">
-          <div class="preset-card">
+          <button type="button" class="preset-card" style="text-align:center;cursor:pointer;font-family:inherit;color:inherit;" onclick="startPresetProjectInCalc(9, 225)">
             <div style="font-weight:800;font-size:14px;">9 inch</div>
             <div style="font-size:11px;font-weight:700;color:var(--primary);">225mm size</div>
-            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Main load bearing</div>
-          </div>
-          <div class="preset-card">
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Load bearing</div>
+          </button>
+          <button type="button" class="preset-card" style="text-align:center;cursor:pointer;font-family:inherit;color:inherit;" onclick="startPresetProjectInCalc(6, 150)">
             <div style="font-weight:800;font-size:14px;">6 inch</div>
             <div style="font-size:11px;font-weight:700;color:var(--primary);">150mm size</div>
-            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Partitioning wall</div>
-          </div>
-          <div class="preset-card">
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Partition wall</div>
+          </button>
+          <button type="button" class="preset-card" style="text-align:center;cursor:pointer;font-family:inherit;color:inherit;" onclick="startPresetProjectInCalc(4, 100)">
             <div style="font-weight:800;font-size:14px;">4 inch</div>
             <div style="font-size:11px;font-weight:700;color:var(--primary);">100mm size</div>
-            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Light partition</div>
-          </div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Light screen</div>
+          </button>
         </div>
 
         <div class="row-between" style="margin-bottom:12px;">
@@ -2938,7 +2978,7 @@
 
         ${state.projects.length === 0 ? `
           <div class="card" style="text-align:center;padding:34px 16px;">
-            <div style="font-size:14px;font-weight:700;color:var(--text-muted);margin-bottom:12px;">No saved calculations found.</div>
+            <div style="font-size:14px;font-weight:700;color:var(--text-muted);margin-bottom:12px;">No saved calculations yet.</div>
             <button type="button" class="btn btn-primary" onclick="startNewProjectInCalc()">+ Create Estimate Now</button>
           </div>
         ` : state.projects.map((p) => {
@@ -2967,6 +3007,17 @@
 
     window.startNewProjectInCalc = function () {
       state.activeProject = createDefaultProject(state.user?.uid || "");
+      state.activeEditorStorey = 0;
+      state.activeCadStoreyTab = -1;
+      state.activeCadWallTab = 0;
+      switchTab(1);
+    };
+
+    window.startPresetProjectInCalc = function (inches, mm) {
+      const draft = createDefaultProject(state.user?.uid || "");
+      draft.blockWidthInches = inches;
+      draft.blockWidthMm = mm;
+      state.activeProject = draft;
       state.activeEditorStorey = 0;
       state.activeCadStoreyTab = -1;
       state.activeCadWallTab = 0;

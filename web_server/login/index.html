@@ -24,6 +24,9 @@
     })();
   </script>
   <style>
+    @view-transition { navigation: auto; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
+
     :root {
       --ink: #0F172A;
       --ink-soft: #334155;
@@ -97,7 +100,7 @@
       background: var(--canvas);
       color: var(--ink);
       -webkit-font-smoothing: antialiased;
-      transition: background 0.22s ease, color 0.22s ease;
+      transition: background 0.34s ease, color 0.34s ease;
     }
 
     a:focus-visible, button:focus-visible, input:focus-visible {
@@ -373,8 +376,20 @@
       border-radius: var(--radius-lg);
       padding: 30px 26px;
       box-shadow: var(--card-shadow);
-      transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+      transition: background 0.34s ease, border-color 0.34s ease, box-shadow 0.34s ease;
       animation: cardRise 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes modeFade {
+      from { opacity: 0.35; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .auth-card.mode-fade {
+      animation: modeFade 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .input.input-error {
+      border-color: var(--danger-text);
+      box-shadow: 0 0 0 3px var(--danger-bg);
     }
 
     .mobile-brand {
@@ -825,7 +840,10 @@
 
       <div class="aside-footer">
         <span>&copy; 2026 Block Master from AJO</span>
-        <a href="/#pricing">View Plans &rarr;</a>
+        <span style="display:inline-flex;gap:14px;">
+          <a href="/pricing">Pricing &rarr;</a>
+          <a href="/newsletter">Updates &rarr;</a>
+        </span>
       </div>
     </aside>
 
@@ -853,7 +871,7 @@
       </div>
 
       <div class="workspace-footer">
-        Secured by Firebase Authentication &bull; <a href="/#contact" style="color:var(--blue);font-weight:600;">Need help?</a>
+        Secured by Firebase Authentication &bull; <a href="/pricing" style="color:var(--blue);font-weight:600;">Pricing</a> &bull; <a href="/newsletter" style="color:var(--blue);font-weight:600;">Updates</a> &bull; <a href="/#contact" style="color:var(--blue);font-weight:600;">Need help?</a>
       </div>
     </main>
   </div>
@@ -1153,6 +1171,12 @@
       uiState.feedbackMsg = "";
       uiState.busy = false;
       render();
+      const card = document.getElementById("authCard");
+      if (card) {
+        card.classList.remove("mode-fade");
+        void card.offsetWidth;
+        card.classList.add("mode-fade");
+      }
     };
 
     window.togglePassVisibility = function (which) {
@@ -1222,6 +1246,8 @@
 
       if (uiState.mode === "signup" && pass !== pass2) {
         setFeedback("error", "Passwords do not match.");
+        const p2 = document.getElementById("authPass2Input");
+        if (p2) { p2.classList.add("input-error"); p2.focus(); }
         return;
       }
 

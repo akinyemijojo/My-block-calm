@@ -14,6 +14,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
+    @view-transition { navigation: auto; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.2s; }
+
     :root {
       --black-void: #06080D;
       --black-ink: #0B0F17;
@@ -132,10 +135,49 @@
       transition: background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .navbar.scrolled {
-      background: rgba(6, 8, 13, 0.94);
-      border-bottom-color: rgba(96, 165, 250, 0.22);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      background: rgba(6, 8, 13, 0.96);
+      border-bottom-color: rgba(96, 165, 250, 0.28);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
     }
+
+    .scroll-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--blue-600), var(--blue-400), #93C5FD);
+      z-index: 110;
+      pointer-events: none;
+      transition: width 0.08s linear;
+    }
+
+    .back-to-top {
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right, 0px));
+      bottom: max(20px, env(safe-area-inset-bottom, 0px));
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1px solid rgba(96, 165, 250, 0.4);
+      background: rgba(11, 15, 23, 0.92);
+      color: var(--white);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 75;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px);
+      transition: opacity 0.22s ease, transform 0.22s var(--ease-out), background 0.18s ease, border-color 0.18s ease;
+    }
+    .back-to-top.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .back-to-top:hover { background: var(--blue-600); border-color: var(--blue-400); transform: translateY(-2px); }
+
+    .btn:active { transform: scale(0.97); }
 
     .nav-inner {
       display: flex;
@@ -363,7 +405,8 @@
 
     .hero-cta-row {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      align-items: center;
       justify-content: center;
       gap: 12px;
       margin-bottom: 20px;
@@ -373,6 +416,7 @@
       padding: 14px 26px;
       font-size: 15px;
       border-radius: 999px;
+      white-space: nowrap;
     }
 
     .hero-cta-row .btn-icon-chip {
@@ -791,6 +835,25 @@
       position: relative;
       margin: 0 auto;
     }
+    .carousel-shell::before,
+    .carousel-shell::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 58px;
+      width: 28px;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0.9;
+    }
+    .carousel-shell::before {
+      left: 0;
+      background: linear-gradient(90deg, var(--white) 0%, rgba(255, 255, 255, 0) 100%);
+    }
+    .carousel-shell::after {
+      right: 0;
+      background: linear-gradient(270deg, var(--white) 0%, rgba(255, 255, 255, 0) 100%);
+    }
 
     .features-carousel {
       display: flex;
@@ -798,14 +861,31 @@
       overflow-x: auto;
       scroll-snap-type: x mandatory;
       scroll-behavior: smooth;
-      padding: 10px 4px 18px;
+      padding: 10px 14px 18px;
       scrollbar-width: none;
       -ms-overflow-style: none;
       -webkit-overflow-scrolling: touch;
+      cursor: grab;
+    }
+    .features-carousel.is-dragging {
+      cursor: grabbing;
+      scroll-snap-type: none;
+      scroll-behavior: auto;
+      user-select: none;
     }
 
     .features-carousel::-webkit-scrollbar {
       display: none;
+    }
+
+    .carousel-counter {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--grey-500);
+      min-width: 40px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
     }
 
     .feature-card {
@@ -954,246 +1034,7 @@
       margin-top: 32px;
     }
 
-    /* Pricing Section — distinct dark black/blue/white/grey contrast band */
-    .pricing-band {
-      position: relative;
-      background:
-        radial-gradient(circle at 72% 28%, rgba(37, 99, 235, 0.22) 0%, rgba(37, 99, 235, 0) 52%),
-        radial-gradient(circle at 22% 80%, rgba(148, 163, 184, 0.08) 0%, rgba(148, 163, 184, 0) 45%),
-        linear-gradient(180deg, #06080D 0%, #0C1322 50%, #080C15 100%);
-      color: var(--white);
-      padding: 86px 0;
-      border-top: 1px solid rgba(96, 165, 250, 0.24);
-      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-    }
-
-    .pricing-band .section-kicker {
-      background: rgba(37, 99, 235, 0.16);
-      border: 1px solid rgba(96, 165, 250, 0.36);
-      color: var(--blue-400);
-    }
-
-    .pricing-band .section-head h2 { color: var(--white); }
-    .pricing-band .section-head p { color: var(--grey-300); font-size: 15.5px; }
-
-    .pricing-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 24px;
-      max-width: 940px;
-      margin: 0 auto;
-    }
-
-    .price-card {
-      background: var(--white);
-      color: var(--black-void);
-      border: 1.5px solid var(--grey-200);
-      border-radius: var(--radius-xl);
-      padding: 32px 26px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 22px;
-      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
-      transition: transform 0.22s var(--ease-out), box-shadow 0.22s ease;
-    }
-
-    .price-card:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 26px 54px rgba(0, 0, 0, 0.36);
-    }
-
-    .price-card.featured {
-      background: linear-gradient(155deg, #111A2E 0%, #0A101D 60%, #0D1629 100%);
-      color: var(--white);
-      border: 1.5px solid var(--blue-500);
-      box-shadow: 0 26px 64px rgba(37, 99, 235, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    }
-
-    .price-card.featured:hover {
-      box-shadow: 0 32px 74px rgba(37, 99, 235, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    }
-
-    .price-pill {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      padding: 5px 11px;
-      border-radius: 999px;
-      background: var(--grey-100);
-      color: var(--grey-700);
-      border: 1px solid var(--grey-200);
-      margin-bottom: 12px;
-    }
-
-    .price-card.featured .price-pill {
-      background: rgba(59, 130, 246, 0.18);
-      color: var(--blue-400);
-      border: 1px solid rgba(96, 165, 250, 0.42);
-    }
-
-    .billing-cycle-switch {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      background: rgba(6, 8, 13, 0.7);
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      padding: 5px;
-      border-radius: 12px;
-      margin: 14px 0 8px;
-    }
-
-    .cycle-btn {
-      background: transparent;
-      color: var(--grey-400);
-      border: none;
-      padding: 9px 8px;
-      border-radius: 9px;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .cycle-btn.active {
-      background: var(--blue-600);
-      color: var(--white);
-      box-shadow: 0 4px 14px var(--blue-glow);
-    }
-
-    .price-amount {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 38px;
-      font-weight: 700;
-      line-height: 1.1;
-      margin: 8px 0 6px;
-    }
-
-    .price-period { font-size: 14px; font-weight: 500; color: var(--grey-500); }
-    .price-card.featured .price-period { color: var(--grey-400); }
-
-    .price-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-top: 16px;
-      font-size: 14px;
-    }
-
-    .price-list li { display: flex; align-items: flex-start; gap: 9px; }
-
-    .check-dot {
-      color: var(--blue-500);
-      font-weight: 800;
-      flex-shrink: 0;
-    }
-    .price-card.featured .check-dot { color: var(--blue-400); }
-
-    .transfer-note {
-      text-align: center;
-      font-size: 13px;
-      color: var(--grey-300);
-      margin-top: 24px;
-      max-width: 720px;
-      margin-left: auto;
-      margin-right: auto;
-    }
-    .transfer-note strong { color: var(--white); }
-
-    /* Newsletter & Updates Section */
-    .waitlist-band {
-      background: linear-gradient(180deg, var(--black-void) 0%, var(--black-ink) 100%);
-      padding: 76px 0;
-    }
-
-    .waitlist-card {
-      position: relative;
-      background: var(--white);
-      color: var(--black-void);
-      border-radius: var(--radius-xl);
-      padding: 34px 24px;
-      max-width: 680px;
-      margin: 0 auto;
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
-    }
-
-    .newsletter-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      background: var(--blue-50);
-      border: 1px solid var(--blue-100);
-      color: var(--blue-700);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-      padding: 5px 12px;
-      border-radius: 999px;
-      margin-bottom: 12px;
-    }
-
-    .waitlist-card h2 { font-size: clamp(24px, 3vw, 32px); margin-bottom: 8px; }
-    .waitlist-card > p { color: var(--grey-600); font-size: 14.5px; margin-bottom: 20px; }
-
-    .contact-toggle {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      background: var(--grey-100);
-      padding: 5px;
-      border-radius: 12px;
-      border: 1px solid var(--border-light);
-      margin-bottom: 14px;
-    }
-
-    .toggle-btn {
-      background: transparent;
-      color: var(--grey-600);
-      border: none;
-      padding: 9px 12px;
-      border-radius: 9px;
-      font-weight: 700;
-      font-size: 13.5px;
-      cursor: pointer;
-    }
-
-    .toggle-btn.active { background: var(--black-void); color: var(--white); }
-
-    .form-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
-    .field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--grey-800); margin-bottom: 5px; }
-
-    .field input,
-    .field select {
-      width: 100%;
-      background: var(--grey-50);
-      border: 1.5px solid var(--grey-200);
-      border-radius: 12px;
-      padding: 12px 14px;
-      color: var(--black-void);
-      font-family: inherit;
-      font-size: 14.5px;
-      outline: none;
-    }
-
-    .field input:focus, .field select:focus {
-      background: var(--white);
-      border-color: var(--blue-600);
-    }
-
-    .form-status {
-      margin-top: 14px;
-      padding: 14px;
-      border-radius: 12px;
-      font-size: 13.5px;
-      display: none;
-    }
-
-    .form-status.error { display: block; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
-    .form-status.success { display: block; background: var(--blue-50); border: 1px solid var(--blue-100); color: var(--black-ink); }
+    /* Pricing & Newsletter form CSS now lives on dedicated /pricing and /newsletter pages */
 
     .share-label {
       width: 100%;
@@ -1319,7 +1160,22 @@
       .steps-grid { grid-template-columns: repeat(2, 1fr); }
     }
     @media (min-width: 1020px) {
-      .steps-grid { grid-template-columns: repeat(4, 1fr); }
+      .steps-grid {
+        grid-template-columns: repeat(4, 1fr);
+        position: relative;
+      }
+      .steps-grid::before {
+        content: "";
+        position: absolute;
+        top: 96px;
+        left: 12.5%;
+        right: 12.5%;
+        height: 2px;
+        border-top: 2px dashed rgba(37, 99, 235, 0.32);
+        pointer-events: none;
+        z-index: 0;
+      }
+      .step-card { position: relative; z-index: 1; }
     }
 
     .step-card {
@@ -1747,8 +1603,8 @@
     }
 
     @media (max-width: 480px) {
-      .hero-cta-row { flex-direction: column; gap: 10px; }
-      .hero-cta-row .btn { width: 100%; white-space: normal; text-align: center; padding: 13px 18px; font-size: 14.5px; line-height: 1.3; }
+      .hero-cta-row { flex-direction: row; flex-wrap: nowrap; gap: 10px; }
+      .hero-cta-row .btn { width: auto; flex: 0 1 auto; white-space: nowrap; text-align: center; padding: 12px 16px; font-size: 14px; line-height: 1.2; gap: 7px; }
       .demo-shell .btn, .contact-link-pill { white-space: normal; word-break: break-word; }
       .cad-viewport { height: 240px; }
       .wall-grid { gap: 3px; }
@@ -1759,6 +1615,9 @@
       .brand-name { font-size: 13px; letter-spacing: 0.02em; }
       .nav-actions .btn { padding: 7px 9px; font-size: 11.5px; }
       .hero h1 { font-size: 24px; }
+      .hero-cta-row { gap: 8px; }
+      .hero-cta-row .btn { padding: 11px 13px; font-size: 13px; gap: 6px; }
+      .hero-cta-row .btn-icon-chip { width: 21px; height: 21px; }
     }
 
     @media (min-width: 760px) {
@@ -1769,7 +1628,8 @@
   </style>
 </head>
 <body>
-  <header class="navbar">
+  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+  <header class="navbar" id="siteNavbar">
     <div class="container nav-inner">
       <a href="#top" class="brand">
         <span class="brand-mark" aria-hidden="true">
@@ -1852,9 +1712,6 @@
                 </svg>
               </span>
               Features
-            </a>
-            <a href="./pricing" class="btn btn-outline-dark">
-              View Pricing &rarr;
             </a>
           </div>
           <div class="trust-strip">
@@ -1963,6 +1820,7 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
             <div class="carousel-dots" id="featDots" role="tablist" aria-label="Feature slides"></div>
+            <span class="carousel-counter" id="featCounter" aria-live="polite">1 / 6</span>
             <button type="button" class="carousel-arrow" id="featNextBtn" aria-label="Next feature" onclick="slideFeatures(1)">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
@@ -1979,31 +1837,6 @@
             </span>
             Open App
           </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Newsletter & Release Updates Link Strip -->
-    <section id="updates" class="newsletter-cta-band">
-      <div id="waitlist" class="container" style="scroll-margin-top:84px;">
-        <div class="newsletter-cta-inner" data-reveal="true">
-          <span class="newsletter-cta-badge">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-            Stay Informed
-          </span>
-          <h2>Get Release Alerts &amp; Material Rate Updates</h2>
-          <p>Want new APK builds, updated Naira block and cement prices, and BOQ tips? Open our dedicated updates page to subscribe by email or WhatsApp.</p>
-          <a href="./newsletter" class="btn btn-newsletter">
-            <span class="btn-icon-chip" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="4" width="20" height="16" rx="2" />
-                <polyline points="22,6 12,13 2,6" />
-              </svg>
-            </span>
-            Newsletter &amp; Release Updates
-          </a>
         </div>
       </div>
     </section>
@@ -2074,6 +1907,31 @@
             <h3>Export &amp; Share Results</h3>
             <p>Save a clean PDF or Word report and share it straight to WhatsApp, Email, or your site team.</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Newsletter & Release Updates Link Strip -->
+    <section id="updates" class="newsletter-cta-band">
+      <div id="waitlist" class="container" style="scroll-margin-top:84px;">
+        <div class="newsletter-cta-inner" data-reveal="true">
+          <span class="newsletter-cta-badge">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            Stay Informed
+          </span>
+          <h2>Get Release Alerts &amp; Material Rate Updates</h2>
+          <p>Want new APK builds, updated Naira block and cement prices, and BOQ tips? Open our dedicated updates page to subscribe by email or WhatsApp.</p>
+          <a href="./newsletter" class="btn btn-newsletter">
+            <span class="btn-icon-chip" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <polyline points="22,6 12,13 2,6" />
+              </svg>
+            </span>
+            Newsletter &amp; Release Updates
+          </a>
         </div>
       </div>
     </section>
@@ -2268,6 +2126,10 @@
   </div>
 
   <div class="toast-pill" id="toastPill">Copied!</div>
+
+  <button type="button" class="back-to-top" id="backToTopBtn" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+  </button>
 
   <script>
     // 1. APK FILE PATH (already paired in the same web_server folder as this page):
@@ -3774,7 +3636,8 @@
       btn.setAttribute("aria-label", "Open menu");
     }
 
-    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+    document.getElementById("mobileMenuBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
       const drawer = document.getElementById("mobileDrawer");
       const btn = document.getElementById("mobileMenuBtn");
       const open = drawer.classList.toggle("open");
@@ -3782,6 +3645,25 @@
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       btn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
     });
+
+    document.addEventListener("click", (e) => {
+      const drawer = document.getElementById("mobileDrawer");
+      const btn = document.getElementById("mobileMenuBtn");
+      if (drawer && drawer.classList.contains("open") && !drawer.contains(e.target) && !btn.contains(e.target)) {
+        closeMobileMenu();
+      }
+    });
+
+    window.addEventListener("scroll", () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const bar = document.getElementById("scrollProgress");
+      if (bar) bar.style.width = `${Math.min(100, (y / docH) * 100)}%`;
+      const nav = document.getElementById("siteNavbar");
+      if (nav) nav.classList.toggle("scrolled", y > 24);
+      const btt = document.getElementById("backToTopBtn");
+      if (btt) btt.classList.toggle("show", y > 480);
+    }, { passive: true });
 
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -3848,6 +3730,8 @@
         d.classList.toggle("active", i === idx);
         d.setAttribute("aria-selected", i === idx ? "true" : "false");
       });
+      const counter = document.getElementById("featCounter");
+      if (counter && cards.length) counter.textContent = `${idx + 1} / ${cards.length}`;
     }
 
     function goToFeature(idx) {
@@ -3872,9 +3756,39 @@
       const cards = getFeatureCards();
       if (!track || !dotsWrap || !cards.length) return;
 
+      track.setAttribute("tabindex", "0");
       dotsWrap.innerHTML = cards.map((_, i) =>
         `<button type="button" class="carousel-dot${i === 0 ? " active" : ""}" role="tab" aria-selected="${i === 0 ? "true" : "false"}" aria-label="Show feature ${i + 1}" onclick="goToFeature(${i})"></button>`
       ).join("");
+      updateFeatureDots(0);
+
+      // Keyboard arrow support when focused inside carousel
+      track.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { e.preventDefault(); slideFeatures(1); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); slideFeatures(-1); }
+      });
+
+      // Mouse drag-to-scroll on desktop
+      let isDragging = false;
+      let startX = 0;
+      let startScroll = 0;
+      track.addEventListener("mousedown", (e) => {
+        isDragging = true;
+        featPaused = true;
+        startX = e.pageX;
+        startScroll = track.scrollLeft;
+        track.classList.add("is-dragging");
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        track.scrollLeft = startScroll - (e.pageX - startX);
+      });
+      window.addEventListener("mouseup", () => {
+        if (!isDragging) return;
+        isDragging = false;
+        track.classList.remove("is-dragging");
+        setTimeout(() => { featPaused = false; }, 1200);
+      });
 
       let scrollSyncTimer = 0;
       track.addEventListener("scroll", () => {

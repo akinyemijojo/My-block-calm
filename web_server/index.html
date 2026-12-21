@@ -204,24 +204,30 @@
       gap: 8px;
     }
 
-    .nav-download-btn { display: none; }
-    .nav-login-btn { display: none; }
-    @media (min-width: 540px) {
-      .nav-login-btn { display: inline-flex; }
-    }
-
     .mobile-menu-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 42px;
-      height: 42px;
-      border-radius: 10px;
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
       background: var(--black-panel);
       border: 1px solid var(--border-dark);
       color: var(--white);
       cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
     }
+    .mobile-menu-btn:hover {
+      background: var(--grey-900);
+      border-color: rgba(96, 165, 250, 0.45);
+    }
+    .mobile-menu-btn.is-open {
+      background: rgba(37, 99, 235, 0.16);
+      border-color: var(--blue-500);
+    }
+    .mobile-menu-btn .icon-close { display: none; }
+    .mobile-menu-btn.is-open .icon-hamburger { display: none; }
+    .mobile-menu-btn.is-open .icon-close { display: block; }
 
     .mobile-drawer {
       display: none;
@@ -229,19 +235,44 @@
       gap: 10px;
       padding: 16px 20px 22px;
       background: var(--black-ink);
-      border-bottom: 1px solid var(--border-dark);
+      border-bottom: 1px solid rgba(96, 165, 250, 0.2);
+      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.52);
     }
 
     .mobile-drawer.open { display: flex; }
 
-    .mobile-drawer a {
-      padding: 10px 14px;
+    .mobile-drawer a,
+    .mobile-drawer button.drawer-btn {
+      padding: 11px 14px;
       border-radius: 10px;
       color: var(--grey-200);
       font-weight: 600;
       font-size: 14px;
       background: var(--black-panel);
       border: 1px solid var(--border-dark);
+      text-align: left;
+      cursor: pointer;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .mobile-drawer a:hover,
+    .mobile-drawer button.drawer-btn:hover {
+      background: var(--grey-900);
+      border-color: rgba(96, 165, 250, 0.4);
+      color: var(--white);
+    }
+    @media (min-width: 760px) {
+      .mobile-drawer {
+        max-width: 360px;
+        margin-left: auto;
+        margin-right: max(16px, calc((100% - 1120px) / 2 + 16px));
+        border-radius: 0 0 18px 18px;
+        border-left: 1px solid rgba(96, 165, 250, 0.2);
+        border-right: 1px solid rgba(96, 165, 250, 0.2);
+      }
     }
 
     /* Buttons */
@@ -826,41 +857,64 @@
       color: var(--grey-600);
     }
 
-    /* Pricing Section */
+    /* Pricing Section — distinct dark black/blue/white/grey contrast band */
     .pricing-band {
-      background: var(--grey-100);
-      color: var(--black-void);
-      padding: 78px 0;
-      border-top: 1px solid var(--border-light);
-      border-bottom: 1px solid var(--border-light);
+      position: relative;
+      background:
+        radial-gradient(circle at 72% 28%, rgba(37, 99, 235, 0.22) 0%, rgba(37, 99, 235, 0) 52%),
+        radial-gradient(circle at 22% 80%, rgba(148, 163, 184, 0.08) 0%, rgba(148, 163, 184, 0) 45%),
+        linear-gradient(180deg, #06080D 0%, #0C1322 50%, #080C15 100%);
+      color: var(--white);
+      padding: 86px 0;
+      border-top: 1px solid rgba(96, 165, 250, 0.24);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
     }
 
-    .pricing-band .section-head p { color: var(--grey-600); font-size: 15.5px; }
+    .pricing-band .section-kicker {
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.36);
+      color: var(--blue-400);
+    }
+
+    .pricing-band .section-head h2 { color: var(--white); }
+    .pricing-band .section-head p { color: var(--grey-300); font-size: 15.5px; }
 
     .pricing-grid {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 22px;
-      max-width: 920px;
+      gap: 24px;
+      max-width: 940px;
       margin: 0 auto;
     }
 
     .price-card {
       background: var(--white);
-      border: 1.5px solid var(--border-light);
+      color: var(--black-void);
+      border: 1.5px solid var(--grey-200);
       border-radius: var(--radius-xl);
-      padding: 30px 24px;
+      padding: 32px 26px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 22px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
+      transition: transform 0.22s var(--ease-out), box-shadow 0.22s ease;
+    }
+
+    .price-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 26px 54px rgba(0, 0, 0, 0.36);
     }
 
     .price-card.featured {
-      background: var(--black-void);
+      background: linear-gradient(155deg, #111A2E 0%, #0A101D 60%, #0D1629 100%);
       color: var(--white);
-      border-color: var(--blue-500);
-      box-shadow: 0 24px 56px rgba(15, 23, 42, 0.24);
+      border: 1.5px solid var(--blue-500);
+      box-shadow: 0 26px 64px rgba(37, 99, 235, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .price-card.featured:hover {
+      box-shadow: 0 32px 74px rgba(37, 99, 235, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
 
     .price-pill {
@@ -871,23 +925,24 @@
       letter-spacing: 0.08em;
       padding: 5px 11px;
       border-radius: 999px;
-      background: var(--blue-100);
-      color: var(--blue-700);
+      background: var(--grey-100);
+      color: var(--grey-700);
+      border: 1px solid var(--grey-200);
       margin-bottom: 12px;
     }
 
     .price-card.featured .price-pill {
-      background: rgba(16, 185, 129, 0.22);
-      color: var(--emerald-400);
-      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: rgba(59, 130, 246, 0.18);
+      color: var(--blue-400);
+      border: 1px solid rgba(96, 165, 250, 0.42);
     }
 
     .billing-cycle-switch {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 6px;
-      background: var(--black-panel);
-      border: 1px solid var(--border-dark);
+      background: rgba(6, 8, 13, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.2);
       padding: 5px;
       border-radius: 12px;
       margin: 14px 0 8px;
@@ -908,7 +963,7 @@
     .cycle-btn.active {
       background: var(--blue-600);
       color: var(--white);
-      box-shadow: 0 4px 12px var(--blue-glow);
+      box-shadow: 0 4px 14px var(--blue-glow);
     }
 
     .price-amount {
@@ -934,20 +989,22 @@
     .price-list li { display: flex; align-items: flex-start; gap: 9px; }
 
     .check-dot {
-      color: var(--emerald-500);
+      color: var(--blue-500);
       font-weight: 800;
       flex-shrink: 0;
     }
+    .price-card.featured .check-dot { color: var(--blue-400); }
 
     .transfer-note {
       text-align: center;
       font-size: 13px;
-      color: var(--grey-600);
-      margin-top: 22px;
+      color: var(--grey-300);
+      margin-top: 24px;
       max-width: 720px;
       margin-left: auto;
       margin-right: auto;
     }
+    .transfer-note strong { color: var(--white); }
 
     /* Newsletter & Updates Section */
     .waitlist-band {
@@ -1402,8 +1459,6 @@
 
     @media (min-width: 760px) {
       .nav-links { display: flex; }
-      .nav-download-btn { display: inline-flex; }
-      .mobile-menu-btn { display: none; }
       .hero-grid { grid-template-columns: 1.05fr 0.95fr; gap: 48px; }
       .features-grid { grid-template-columns: repeat(2, 1fr); }
       .pricing-grid { grid-template-columns: repeat(2, 1fr); }
@@ -1440,26 +1495,30 @@
       </nav>
 
       <div class="nav-actions">
-        <a href="./login" class="btn btn-outline-dark nav-login-btn">Log In</a>
-        <button type="button" class="btn btn-blue js-apk-download" onclick="handleApkDownload(event)">
-          Download APK
-        </button>
-        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-expanded="false" aria-label="Toggle menu">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-expanded="false" aria-label="Open menu">
+          <svg class="icon-hamburger" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
             <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+          <svg class="icon-close" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
       </div>
     </div>
 
-    <div class="mobile-drawer" id="mobileDrawer">
+    <div class="mobile-drawer" id="mobileDrawer" aria-label="Site menu">
+      <a href="./login" onclick="closeMobileMenu()" style="border-color:rgba(96,165,250,0.5);background:rgba(37,99,235,0.14);color:#fff;">
+        <span>Log In / Create Account</span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+      <button type="button" class="drawer-btn js-get-app" onclick="closeMobileMenu(); handleGetApp(event);" style="background:var(--blue-600);color:#fff;border-color:var(--blue-500);font-weight:700;">
+        <span>Get App</span>
+        <span aria-hidden="true">&darr;</span>
+      </button>
       <a href="#features" onclick="closeMobileMenu()">Features (Free vs Pro)</a>
       <a href="#pricing" onclick="closeMobileMenu()">Subscription Plans</a>
       <a href="#faq" onclick="closeMobileMenu()">FAQ</a>
       <a href="#contact" onclick="closeMobileMenu()">Contact Support</a>
-      <a href="./login" onclick="closeMobileMenu()" style="border-color:rgba(96,165,250,0.45);color:#fff;">Log In / Create Account</a>
-      <a href="./webapp/?install=1" onclick="closeMobileMenu()" style="background:rgba(16,185,129,0.16);border-color:rgba(16,185,129,0.45);color:#fff;">Open Web App (iPhone &amp; Other Devices)</a>
-      <button type="button" class="js-apk-download" onclick="closeMobileMenu(); handleApkDownload(event);" style="background:var(--blue-600);color:#fff;border:none;border-radius:10px;padding:12px 14px;font:inherit;font-weight:700;text-align:left;cursor:pointer;">Download Android APK</button>
     </div>
   </header>
 
@@ -1468,10 +1527,6 @@
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <div class="eyebrow">
-            <span class="pulse-dot" aria-hidden="true"></span>
-            Android APK &amp; Web App &bull; Pro from &#8358;500
-          </div>
           <h1>
             Calculate Blocks, View 2D/3D Plans &amp; <span class="accent-blue">Price Site BOQs</span> in 30 Seconds
           </h1>
@@ -1479,25 +1534,18 @@
             Built for site engineers, contractors, and builders. Estimate <strong>9&quot;, 6&quot; &amp; 4&quot; blocks</strong>, <strong>NIS 87 cement &amp; sand mix</strong>, multi-storey &amp; L-shape plans, and Naira BOQs &mdash; free on Android, iPhone, and Desktop.
           </p>
           <div class="hero-cta-row">
-            <button type="button" class="btn btn-blue js-apk-download" onclick="handleApkDownload(event)">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <button type="button" class="btn btn-blue js-get-app" onclick="handleGetApp(event)">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              Download Android APK
+              Get App
             </button>
-            <a href="./webapp/?install=1" class="btn btn-outline-dark" style="border-color:rgba(96,165,250,0.55);color:#fff;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <rect x="5" y="2" width="14" height="20" rx="2" />
-                <line x1="12" y1="18" x2="12.01" y2="18" />
-              </svg>
-              Open Web App (iPhone &amp; Other Devices)
-            </a>
-            <a href="#pricing" class="btn btn-outline-dark">View Plans</a>
+            <a href="#features" class="btn btn-outline-dark">View Features</a>
           </div>
           <p class="device-support-note">
-            Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <a href="./webapp/?install=1">Open Web App (iPhone &amp; Other Devices)</a> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.
+            Android users: tap <a href="./app-debug.apk" onclick="handleApkDownload(event)">Download Android APK</a>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <a href="./webapp/?install=1">Open Web App (iPhone &amp; Other Devices)</a> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.
           </p>
           <div class="trust-strip">
             <span class="trust-item"><span class="trust-check">&#10003;</span>Free 9&quot;, 6&quot; &amp; 4&quot; + NIS 87 Mix</span>
@@ -2009,6 +2057,52 @@
       return { ok: false, mode: "not_found", url: "" };
     }
 
+    function handleGetApp(event) {
+      if (event) event.preventDefault();
+      const device = detectDeviceType();
+      if (device === "android") {
+        // Android: download BlockMaster.apk immediately with install steps modal
+        return handleApkDownload(event);
+      }
+
+      // iPhone, iPad, Mac, Windows & other devices: show Web App launcher + Add to Home Screen instructions
+      const titleEl = document.getElementById("apkModalTitle");
+      const msgEl = document.getElementById("apkModalStatusMsg");
+      const stepsEl = document.getElementById("apkModalSteps");
+      const actionsEl = document.getElementById("apkModalActions");
+
+      if (device === "ios") {
+        titleEl.textContent = "Get Block Master on iPhone & iPad";
+        msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone or iPad</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.";
+        stepsEl.innerHTML = `
+          <ol>
+            <li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below to launch Block Master in Safari.</li>
+            <li>Tap Safari&apos;s <strong>Share (&uarr;)</strong> icon at the bottom of your screen.</li>
+            <li>Choose <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong> to pin the icon and run full-screen.</li>
+          </ol>
+        `;
+        actionsEl.innerHTML = `
+          <a href="./webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App (iPhone &amp; Other Devices)</a>
+          <button type="button" onclick="closeApkModal()" class="btn btn-white" style="flex:0.45;">Close</button>
+        `;
+      } else {
+        titleEl.textContent = "Get Block Master on Your Device";
+        msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using a <strong>Mac, Windows PC, or other device</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen or desktop and run full-screen with all features &amp; cloud sync.";
+        stepsEl.innerHTML = `
+          <ol>
+            <li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below to launch Block Master right in your browser.</li>
+            <li>Click your browser&apos;s <strong>Install / Add to Home Screen</strong> icon in the address bar (or menu) for full-screen app access.</li>
+            <li>Want to install on an Android phone from this computer? Tap <strong>Download Android APK</strong> below to send it over.</li>
+          </ol>
+        `;
+        actionsEl.innerHTML = `
+          <a href="./webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App (iPhone &amp; Other Devices)</a>
+          <button type="button" onclick="handleApkDownload(event)" class="btn btn-white" style="flex:0.65;">Download Android APK</button>
+        `;
+      }
+      document.getElementById("apkInstallModal").classList.add("open");
+    }
+
     async function handleApkDownload(event) {
       if (event) event.preventDefault();
       const device = detectDeviceType();
@@ -2019,7 +2113,7 @@
 
       if (device === "ios") {
         titleEl.textContent = "Block Master for iPhone & iPad";
-        msgEl.innerHTML = "Android <code>.apk</code> files do not run on iOS — launch the <strong>Block Master Web App</strong> instead to get the full app, save to your Home Screen with its icon, and open full-screen!";
+        msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.";
         stepsEl.innerHTML = `
           <ol>
             <li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below.</li>
@@ -3334,18 +3428,26 @@
     }
 
     function closeMobileMenu() {
-      document.getElementById("mobileDrawer").classList.remove("open");
-      document.getElementById("mobileMenuBtn").setAttribute("aria-expanded", "false");
+      const drawer = document.getElementById("mobileDrawer");
+      const btn = document.getElementById("mobileMenuBtn");
+      drawer.classList.remove("open");
+      btn.classList.remove("is-open");
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-label", "Open menu");
     }
 
     document.getElementById("mobileMenuBtn").addEventListener("click", () => {
       const drawer = document.getElementById("mobileDrawer");
+      const btn = document.getElementById("mobileMenuBtn");
       const open = drawer.classList.toggle("open");
-      document.getElementById("mobileMenuBtn").setAttribute("aria-expanded", open ? "true" : "false");
+      btn.classList.toggle("is-open", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
     });
 
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        closeMobileMenu();
         closeLegalModal();
         closeApkModal();
       }

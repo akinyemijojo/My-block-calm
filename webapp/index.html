@@ -1357,6 +1357,12 @@
       cadViewMode: "3d",
       cadRafId: 0,
       cadRafPending: false,
+      sbYaw: 34,
+      sbPitch: 26,
+      sbZoom: 1.0,
+      sbSpin: true,
+      sbRafId: 0,
+      sbRafPending: false,
       lastAiModelUsed: "",
       aiHeightPromptDismissedKey: "",
       aiZonePromptDismissedKey: "",
@@ -3002,11 +3008,18 @@
         </div>
 
         <div class="viz-card">
-          <div class="row-between" style="margin-bottom:10px;">
+          <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <strong style="font-size:13px;">3D Interactive Hollow Block Model</strong>
-            <span id="singleBlockDimsLabel" style="font-size:11px;font-weight:700;color:var(--primary);">${Math.round(p.blockLengthMm)}&times;${Math.round(p.blockWidthMm)}&times;${Math.round(p.blockHeightMm)} mm</span>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <span id="singleBlockDimsLabel" style="font-size:11px;font-weight:700;color:var(--primary);">${Math.round(p.blockLengthMm)}&times;${Math.round(p.blockWidthMm)}&times;${Math.round(p.blockHeightMm)} mm</span>
+              <button type="button" id="sbSpinBtn" class="cad-pill ${state.sbSpin ? "active" : ""}" style="padding:3px 8px;font-size:10px;border-color:var(--border);color:var(--text);" onclick="toggleSingleBlockSpin()">${state.sbSpin ? "Spin" : "Paused"}</button>
+              <button type="button" class="cad-pill" style="padding:3px 8px;font-size:10px;border-color:var(--border);color:var(--text);" onclick="resetSingleBlockView()">Reset</button>
+            </div>
           </div>
-          <canvas id="singleBlockCanvas" style="width:100%;height:175px;display:block;"></canvas>
+          <div id="singleBlockViewport" style="position:relative;border-radius:12px;overflow:hidden;touch-action:none;cursor:grab;background:radial-gradient(circle at 50% 35%, rgba(56,189,248,0.10), rgba(15,23,42,0.06) 72%);border:1px solid var(--border);">
+            <canvas id="singleBlockCanvas" style="width:100%;height:190px;display:block;"></canvas>
+            <div style="position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:10px;background:rgba(15,23,42,0.68);color:#E2E8F0;padding:2px 8px;border-radius:999px;pointer-events:none;white-space:nowrap;">Drag to rotate &bull; Pinch/scroll to zoom</div>
+          </div>
           <div class="grid-3" style="margin-top:8px;text-align:center;">
             <div style="font-size:11px;color:var(--text-muted);">Length<br><strong id="sbLen" style="color:var(--text);">${Math.round(p.blockLengthMm)}mm</strong></div>
             <div style="font-size:11px;color:var(--text-muted);">Thickness<br><strong id="sbWid" style="color:var(--text);">${Math.round(p.blockWidthMm)}mm (${(Number(p.blockWidthInches)||0).toFixed(1)}&quot;)</strong></div>
@@ -3142,6 +3155,8 @@
       `;
 
       drawSingleBlock3D();
+      attachSingleBlockOrbit();
+      startSingleBlockLoop();
       attachCalcCadOrbit();
       startCalcCadLoop();
     }
@@ -3916,65 +3931,247 @@
       switchTab(targetTab);
     };
 
-    /* Single Block 3D Renderer (Exact match with SingleBlockVisualizer in BlockVisualizer.kt) */
+    /* Interactive 3D Hollow Sandcrete Block Renderer (Rotatable + Zoomable) */
     function drawSingleBlock3D() {
       const canvas = document.getElementById("singleBlockCanvas");
       if (!canvas) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const cw = canvas.parentElement.clientWidth - 28;
-      const ch = 175;
-      canvas.width = Math.max(240, cw) * dpr;
+      const vp = canvas.parentElement;
+      const cw = Math.max(240, (vp && vp.clientWidth) ? vp.clientWidth : 300);
+      const ch = 190;
+      canvas.width = cw * dpr;
       canvas.height = ch * dpr;
       const ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cw, ch);
 
       const p = state.activeProject;
-      const scale = 0.27;
-      const l = (p.blockLengthMm || 450) * scale;
-      const w = (p.blockWidthMm || 225) * scale * 1.5;
-      const h = (p.blockHeightMm || 225) * scale;
+      const L = Math.max(0.15, (Number(p.blockLengthMm) || 450) / 1000);
+      const W = Math.max(0.08, (Number(p.blockWidthMm) || 225) / 1000);
+      const H = Math.max(0.10, (Number(p.blockHeightMm) || 225) / 1000);
+      const hx = L / 2, hy = W / 2, hz = H / 2;
+
+      const yaw = Number(state.sbYaw) || 0;
+      const pitch = Number(state.sbPitch) || 0;
+      const zoom = Math.max(0.55, Math.min(2.2, Number(state.sbZoom) || 1.0));
+      const yr = (yaw * Math.PI) / 180;
+      const pr = (pitch * Math.PI) / 180;
+      const maxDim = Math.max(L, W, H);
+      const scale = (Math.min(cw, ch) * 0.56 / maxDim) * zoom;
       const cx = cw / 2;
-      const cy = ch / 2 + 26;
-      const cos30 = Math.cos(Math.PI / 6);
-      const sin30 = Math.sin(Math.PI / 6);
+      const cy = ch / 2 + 2;
 
-      const p0 = { x: cx, y: cy };
-      const p1 = { x: cx + l * cos30, y: cy - l * sin30 };
-      const p2 = { x: cx - w * cos30, y: cy - w * sin30 };
-      const p3 = { x: cx, y: cy - h };
-      const p4 = { x: p1.x, y: p1.y - h };
-      const p5 = { x: p2.x, y: p2.y - h };
-      const p6 = { x: cx + l * cos30 - w * cos30, y: cy - l * sin30 - w * sin30 };
-      const p7 = { x: p6.x, y: p6.y - h };
+      const pt3 = (x, y, z) => {
+        const xr = x * Math.cos(yr) - y * Math.sin(yr);
+        const yr2 = x * Math.sin(yr) + y * Math.cos(yr);
+        const zr = yr2 * Math.sin(pr) + z * Math.cos(pr);
+        const depth = yr2 * Math.cos(pr) - z * Math.sin(pr);
+        return { x: cx + xr * scale, y: cy - zr * scale, d: depth };
+      };
 
-      const poly = (pts, fill, stroke, lw) => {
+      const poly = (pts, fill, stroke, lw = 1.2) => {
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
         ctx.closePath();
         if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.5; ctx.stroke(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
       };
 
-      poly([p0, p2, p5, p3], "#2E384E", "#3B82F6", 1.8);
-      poly([p0, p1, p4, p3], "#1B2230", "#3B82F6", 1.8);
-      poly([p3, p4, p7, p5], "#475569", "#94A3B8", 1.4);
+      // Subtle floor shadow disc directly beneath block
+      const shPts = [];
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        shPts.push(pt3(Math.cos(a) * hx * 1.15, Math.sin(a) * hy * 1.25, -hz - 0.035));
+      }
+      poly(shPts, "rgba(15, 23, 42, 0.28)", null, 0);
 
-      const uv = (u, v) => ({
-        x: p3.x + u * (p5.x - p3.x) + v * (p4.x - p3.x),
-        y: p3.y + u * (p5.y - p3.y) + v * (p4.y - p3.y)
-      });
-      [[0.15, 0.44], [0.56, 0.85]].forEach(([v1, v2]) => {
-        const tl = uv(0.24, v1), tr = uv(0.24, v2), br = uv(0.76, v2), bl = uv(0.76, v1);
-        poly([tl, tr, br, bl], "#090A0F");
-        poly([tl, tr, { x: tr.x, y: tr.y + 12 }, { x: tl.x, y: tl.y + 12 }], "#0F172A");
-      });
+      // 8 corners of the outer hollow sandcrete block
+      const c = [
+        pt3(-hx, -hy, -hz), pt3(hx, -hy, -hz), pt3(hx, hy, -hz), pt3(-hx, hy, -hz),
+        pt3(-hx, -hy,  hz), pt3(hx, -hy,  hz), pt3(hx, hy,  hz), pt3(-hx, hy,  hz)
+      ];
 
-      ctx.strokeStyle = "#FFFFFF";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p0.x, p0.y); ctx.stroke();
+      // Core hole bounds (2 realistic hollow cores along length L)
+      const shellY = Math.max(0.18, Math.min(0.28, 0.038 / W));
+      const yIn1 = -hy + hy * 2 * shellY;
+      const yIn2 =  hy - hy * 2 * shellY;
+      const cores = [
+        [-hx + L * 0.13, -hx + L * 0.44],
+        [ hx - L * 0.44,  hx - L * 0.13]
+      ];
+
+      const drawTopOrBottomCores = (zSign) => {
+        const z = zSign * hz;
+        cores.forEach(([x1, x2]) => {
+          const rim = [
+            pt3(x1, yIn1, z),
+            pt3(x2, yIn1, z),
+            pt3(x2, yIn2, z),
+            pt3(x1, yIn2, z)
+          ];
+          poly(rim, "#070B14", "#64748B", 0.9);
+          // Visible recessed inner shaft walls so the holes read truly deep & hollow
+          const zInner = zSign * (-hz * 0.72);
+          const inPts = [
+            pt3(x1, yIn1, zInner),
+            pt3(x2, yIn1, zInner),
+            pt3(x2, yIn2, zInner),
+            pt3(x1, yIn2, zInner)
+          ];
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(rim[0].x, rim[0].y);
+          for (let i = 1; i < 4; i++) ctx.lineTo(rim[i].x, rim[i].y);
+          ctx.closePath();
+          ctx.clip();
+          const walls = [
+            [rim[0], rim[1], inPts[1], inPts[0], "#1E293B"],
+            [rim[1], rim[2], inPts[2], inPts[1], "#0F172A"],
+            [rim[2], rim[3], inPts[3], inPts[2], "#162032"],
+            [rim[3], rim[0], inPts[0], inPts[3], "#243247"]
+          ];
+          walls.forEach(([a, b, e, d, col]) => {
+            const avgD = (a.d + b.d + e.d + d.d) / 4;
+            if (Number.isFinite(avgD)) poly([a, b, e, d], col, "rgba(100,116,139,0.28)", 0.5);
+          });
+          poly(inPts, "#03060C", null, 0);
+          ctx.restore();
+          poly(rim, null, "#94A3B8", 0.95);
+        });
+      };
+
+      const faces = [
+        { id: "front", pts: [c[0], c[1], c[5], c[4]], fill: "#283549", stroke: "#38BDF8", lw: 1.4, depth: (c[0].d + c[1].d + c[5].d + c[4].d) / 4 },
+        { id: "back",  pts: [c[2], c[3], c[7], c[6]], fill: "#1E293B", stroke: "#60A5FA", lw: 1.2, depth: (c[2].d + c[3].d + c[7].d + c[6].d) / 4 },
+        { id: "right", pts: [c[1], c[2], c[6], c[5]], fill: "#1A2436", stroke: "#38BDF8", lw: 1.35, depth: (c[1].d + c[2].d + c[6].d + c[5].d) / 4 },
+        { id: "left",  pts: [c[3], c[0], c[4], c[7]], fill: "#334155", stroke: "#38BDF8", lw: 1.35, depth: (c[3].d + c[0].d + c[4].d + c[7].d) / 4 },
+        { id: "top",   pts: [c[4], c[5], c[6], c[7]], fill: "#64748B", stroke: "#CBD5E1", lw: 1.35, depth: (c[4].d + c[5].d + c[6].d + c[7].d) / 4 },
+        { id: "bot",   pts: [c[3], c[2], c[1], c[0]], fill: "#0F172A", stroke: "#475569", lw: 1.1, depth: (c[3].d + c[2].d + c[1].d + c[0].d) / 4 }
+      ];
+
+      // Draw far-to-near (painter's order with depth = smaller d further away in this camera convention)
+      // Wait: check project3D sign: positive zr moves UP (-y). Here depth increases toward viewer along -yr2; draw descending depth first.
+      faces.sort((a, b) => b.depth - a.depth);
+      faces.forEach((f) => {
+        poly(f.pts, f.fill, f.stroke, f.lw);
+        if (f.id === "top") {
+          drawTopOrBottomCores(1);
+        } else if (f.id === "bot") {
+          drawTopOrBottomCores(-1);
+        } else if (f.id === "front" || f.id === "back" || f.id === "left" || f.id === "right") {
+          // Subtle horizontal concrete texture ribs for authentic sandcrete look
+          ctx.strokeStyle = "rgba(226, 232, 240, 0.14)";
+          ctx.lineWidth = 0.8;
+          const a = { x: (f.pts[0].x + f.pts[3].x) / 2, y: (f.pts[0].y + f.pts[3].y) / 2 };
+          const b = { x: (f.pts[1].x + f.pts[2].x) / 2, y: (f.pts[1].y + f.pts[2].y) / 2 };
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+      });
     }
+
+    function scheduleSingleBlockDraw() {
+      if (state.sbRafPending) return;
+      state.sbRafPending = true;
+      requestAnimationFrame(() => {
+        state.sbRafPending = false;
+        drawSingleBlock3D();
+      });
+    }
+
+    function stopSingleBlockLoop() {
+      if (state.sbRafId) { cancelAnimationFrame(state.sbRafId); state.sbRafId = 0; }
+    }
+
+    function startSingleBlockLoop() {
+      stopSingleBlockLoop();
+      function sbTick() {
+        if (state.activeTab !== 1) { state.sbRafId = 0; return; }
+        if (state.sbSpin) {
+          state.sbYaw = (state.sbYaw + 0.45) % 360;
+          drawSingleBlock3D();
+          state.sbRafId = requestAnimationFrame(sbTick);
+        } else {
+          drawSingleBlock3D();
+          state.sbRafId = 0;
+        }
+      }
+      drawSingleBlock3D();
+      if (state.sbSpin) state.sbRafId = requestAnimationFrame(sbTick);
+    }
+
+    function attachSingleBlockOrbit() {
+      const vp = document.getElementById("singleBlockViewport");
+      if (!vp || vp.dataset.bound === "1") return;
+      vp.dataset.bound = "1";
+      const pointers = new Map();
+      let lastPinchDist = 0;
+      let lx = 0, ly = 0;
+
+      vp.addEventListener("pointerdown", (e) => {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        lx = e.clientX; ly = e.clientY;
+        vp.style.cursor = "grabbing";
+        state.sbSpin = false;
+        const spinBtn = document.getElementById("sbSpinBtn");
+        if (spinBtn) { spinBtn.textContent = "Paused"; spinBtn.classList.remove("active"); }
+        stopSingleBlockLoop();
+        if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        }
+        try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      vp.addEventListener("pointermove", (e) => {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          if (lastPinchDist > 0 && d > 0) {
+            state.sbZoom = Math.max(0.55, Math.min(2.2, state.sbZoom * (d / lastPinchDist)));
+            scheduleSingleBlockDraw();
+          }
+          lastPinchDist = d;
+        } else if (pointers.size === 1) {
+          state.sbYaw = (state.sbYaw + (e.clientX - lx) * 0.7) % 360;
+          state.sbPitch = Math.max(-75, Math.min(88, state.sbPitch + (e.clientY - ly) * 0.55));
+          lx = e.clientX; ly = e.clientY;
+          scheduleSingleBlockDraw();
+        }
+      });
+
+      const endPtr = (e) => {
+        pointers.delete(e.pointerId);
+        if (pointers.size === 0) vp.style.cursor = "grab";
+        if (pointers.size < 2) lastPinchDist = 0;
+        if (pointers.size === 1) {
+          const rem = Array.from(pointers.values())[0];
+          lx = rem.x; ly = rem.y;
+        }
+      };
+      vp.addEventListener("pointerup", endPtr);
+      vp.addEventListener("pointercancel", endPtr);
+      vp.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        state.sbZoom = Math.max(0.55, Math.min(2.2, state.sbZoom + (e.deltaY < 0 ? 0.1 : -0.1)));
+        scheduleSingleBlockDraw();
+      }, { passive: false });
+    }
+
+    window.toggleSingleBlockSpin = function () {
+      state.sbSpin = !state.sbSpin;
+      const btn = document.getElementById("sbSpinBtn");
+      if (btn) { btn.textContent = state.sbSpin ? "Spin" : "Paused"; btn.classList.toggle("active", state.sbSpin); }
+      startSingleBlockLoop();
+    };
+    window.resetSingleBlockView = function () {
+      state.sbYaw = 34; state.sbPitch = 26; state.sbZoom = 1.0; state.sbSpin = true;
+      const btn = document.getElementById("sbSpinBtn");
+      if (btn) { btn.textContent = "Spin"; btn.classList.add("active"); }
+      startSingleBlockLoop();
+    };
 
     /* 3D CAD Wall Visualizer (Matches BlockVisualizer.kt + supports AI wallLayoutJson) */
     function project3D(x, y, z, yaw, pitch, scale, cx, cy) {
@@ -3986,13 +4183,15 @@
       return { x: cx + xr * scale, y: cy - zr * scale };
     }
 
-    function drawPwaWallPanel3D(ctx, wc, wallThicknessM, blockHeightM, skipBondLines, yaw, pitch, scale, cx, cy) {
+    function drawPwaWallPanel3D(ctx, wc, wallThicknessM, blockHeightM, blockLengthM, skipBondLines, yaw, pitch, scale, cx, cy) {
       const dx = wc.x2 - wc.x1, dy = wc.y2 - wc.y1;
       const len = Math.hypot(dx, dy);
       if (len < 0.1) return;
       const theta = Math.atan2(dy, dx), cosTh = Math.cos(theta), sinTh = Math.sin(theta);
       const ht = wallThicknessM / 2;
       const z0 = wc.baseZ, z1 = wc.baseZ + wc.h;
+      const bLen = Math.max(0.30, Number(blockLengthM) || 0.45);
+      const bH = Math.max(0.15, Number(blockHeightM) || 0.225);
 
       const pts = [
         project3D(wc.x1 + ht * sinTh, wc.y1 - ht * cosTh, z0, yaw, pitch, scale, cx, cy),
@@ -4005,9 +4204,9 @@
         project3D(wc.x1 - ht * sinTh, wc.y1 + ht * cosTh, z1, yaw, pitch, scale, cx, cy)
       ];
 
-      const frontFill = wc.ext ? "rgba(30,41,59,0.92)" : "rgba(51,65,85,0.88)";
-      const sideFill = wc.ext ? "rgba(20,30,46,0.92)" : "rgba(38,50,68,0.88)";
-      const topFill = wc.ext ? "rgba(56,189,248,0.34)" : "rgba(148,163,184,0.34)";
+      const frontFill = wc.ext ? "rgba(37,52,74,0.96)" : "rgba(51,65,85,0.92)";
+      const sideFill = wc.ext ? "rgba(22,33,50,0.96)" : "rgba(38,50,68,0.92)";
+      const topFill = wc.ext ? "rgba(100,116,139,0.92)" : "rgba(148,163,184,0.82)";
       const edgeStroke = wc.ext ? "#38BDF8" : "#94A3B8";
 
       const poly = (arr, fill, stroke, lw = 0.9) => {
@@ -4019,18 +4218,91 @@
         if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
       };
 
-      poly([pts[0], pts[1], pts[5], pts[4]], frontFill, edgeStroke, 1.0);
-      poly([pts[1], pts[2], pts[6], pts[5]], sideFill, edgeStroke, 0.8);
-      poly([pts[4], pts[5], pts[6], pts[7]], topFill, edgeStroke, 1.1);
+      // Choose visible broadside face dynamically based on yaw
+      const yr = (yaw * Math.PI) / 180;
+      const normalFrontDot = sinTh * Math.sin(yr) - cosTh * Math.cos(yr);
+      const visSign = normalFrontDot >= 0 ? 1 : -1;
+      const broadFace = visSign > 0
+        ? [pts[0], pts[1], pts[5], pts[4]]
+        : [pts[2], pts[3], pts[7], pts[6]];
+      const endLeft = [pts[3], pts[0], pts[4], pts[7]];
+      const endRight = [pts[1], pts[2], pts[6], pts[5]];
 
-      if (!skipBondLines && scale >= 8) {
-        const courseStep = Math.max(0.225, blockHeightM * 2);
-        ctx.strokeStyle = wc.ext ? "rgba(56,189,248,0.22)" : "rgba(148,163,184,0.22)";
-        ctx.lineWidth = 0.7;
-        for (let cz = z0 + courseStep; cz < z1 - 0.08; cz += courseStep) {
-          const a = project3D(wc.x1 + ht * sinTh, wc.y1 - ht * cosTh, cz, yaw, pitch, scale, cx, cy);
-          const b = project3D(wc.x2 + ht * sinTh, wc.y2 - ht * cosTh, cz, yaw, pitch, scale, cx, cy);
+      poly(endLeft, sideFill, edgeStroke, 0.75);
+      poly(endRight, sideFill, edgeStroke, 0.75);
+      poly(broadFace, frontFill, edgeStroke, 1.0);
+      poly([pts[4], pts[5], pts[6], pts[7]], topFill, edgeStroke, 1.05);
+
+      // Actual running-bond block courses & staggered head joints on wall face
+      if (!skipBondLines && scale >= 6.5) {
+        const courseH = scale >= 12 ? bH : bH * 2;
+        const jointCol = wc.ext ? "rgba(148,197,255,0.30)" : "rgba(203,213,225,0.24)";
+        ctx.strokeStyle = jointCol;
+        ctx.lineWidth = 0.65;
+        let rowIdx = 0;
+        for (let cz = z0 + courseH; cz < z1 - 0.04; cz += courseH) {
+          const a = project3D(wc.x1 + visSign * ht * sinTh, wc.y1 - visSign * ht * cosTh, cz, yaw, pitch, scale, cx, cy);
+          const b = project3D(wc.x2 + visSign * ht * sinTh, wc.y2 - visSign * ht * cosTh, cz, yaw, pitch, scale, cx, cy);
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          rowIdx++;
+        }
+        // Vertical staggered head joints (running bond)
+        if (scale >= 10) {
+          const maxRows = Math.min(20, Math.max(1, Math.floor((z1 - z0) / courseH)));
+          const blockStep = scale >= 15 ? bLen : bLen * 2;
+          for (let r = 0; r < maxRows; r++) {
+            const rz0 = z0 + r * courseH;
+            const rz1 = Math.min(z1, rz0 + courseH);
+            const stagger = (r % 2 === 1) ? blockStep * 0.5 : 0;
+            for (let s = stagger > 0 ? stagger : blockStep; s < len - 0.05; s += blockStep) {
+              const frac = s / len;
+              const jx = wc.x1 + frac * dx + visSign * ht * sinTh;
+              const jy = wc.y1 + frac * dy - visSign * ht * cosTh;
+              const jb = project3D(jx, jy, rz0, yaw, pitch, scale, cx, cy);
+              const jt = project3D(jx, jy, rz1, yaw, pitch, scale, cx, cy);
+              ctx.beginPath(); ctx.moveTo(jb.x, jb.y); ctx.lineTo(jt.x, jt.y); ctx.stroke();
+            }
+          }
+        }
+      }
+
+      // Exposed hollow core holes on top face of wall panels
+      if (scale >= 9) {
+        const blockCount = Math.min(48, Math.max(1, Math.floor(len / bLen)));
+        const stepM = len / blockCount;
+        const holeW = ht * 0.52;
+        const holeHalfL = Math.min(0.11, stepM * 0.14);
+        const holeOffset = stepM * 0.21;
+        for (let i = 0; i < blockCount; i++) {
+          const centerS = (i + 0.5) * stepM;
+          // Draw block transverse joint line across top cap
+          if (i > 0 && scale >= 11) {
+            const js = i * stepM;
+            const jx = wc.x1 + (js / len) * dx;
+            const jy = wc.y1 + (js / len) * dy;
+            const t1 = project3D(jx + ht * sinTh, jy - ht * cosTh, z1, yaw, pitch, scale, cx, cy);
+            const t2 = project3D(jx - ht * sinTh, jy + ht * cosTh, z1, yaw, pitch, scale, cx, cy);
+            ctx.strokeStyle = "rgba(15,23,42,0.55)";
+            ctx.lineWidth = 0.6;
+            ctx.beginPath(); ctx.moveTo(t1.x, t1.y); ctx.lineTo(t2.x, t2.y); ctx.stroke();
+          }
+          // Twin hollow sandcrete cores per block (skip if wall zoomed too small)
+          if (scale >= 12) {
+            [-holeOffset, holeOffset].forEach((off) => {
+              const sA = centerS + off - holeHalfL;
+              const sB = centerS + off + holeHalfL;
+              if (sA < 0.02 || sB > len - 0.02) return;
+              const ax = wc.x1 + (sA / len) * dx, ay = wc.y1 + (sA / len) * dy;
+              const bx = wc.x1 + (sB / len) * dx, by = wc.y1 + (sB / len) * dy;
+              const hp = [
+                project3D(ax + holeW * sinTh, ay - holeW * cosTh, z1, yaw, pitch, scale, cx, cy),
+                project3D(bx + holeW * sinTh, by - holeW * cosTh, z1, yaw, pitch, scale, cx, cy),
+                project3D(bx - holeW * sinTh, by + holeW * cosTh, z1, yaw, pitch, scale, cx, cy),
+                project3D(ax - holeW * sinTh, ay + holeW * cosTh, z1, yaw, pitch, scale, cx, cy)
+              ];
+              poly(hp, "#060A12", "rgba(56,189,248,0.22)", 0.4);
+            });
+          }
         }
       }
     }
@@ -4566,13 +4838,16 @@
           }
 
           if (useFastPanels) {
-            drawPwaWallPanel3D(ctx, wc, wallWidth, bH, skipBondLines, yaw, pitch, scale, cx, cy);
+            drawPwaWallPanel3D(ctx, wc, wallWidth, bH, bLen, skipBondLines, yaw, pitch, scale, cx, cy);
           } else {
             const rows = Math.min(18, Math.max(2, Math.floor(wc.h / bH)));
             const cols = Math.min(34, Math.max(2, Math.floor(len / bLen)));
             const rev = (cosTh * Math.sin(yr) + sinTh * Math.cos(yr)) < 0;
+            const normalFrontDot = sinTh * Math.sin(yr) - cosTh * Math.cos(yr);
+            const showFront = normalFrontDot >= 0;
 
             const ops = Array.isArray(wc.openings) ? wc.openings : [];
+            const isOpeningAt = (sM, zM) => ops.some((op) => sM >= op.offsetM && sM <= (op.offsetM + op.widthM) && zM >= op.sillM && zM <= (op.sillM + op.heightM));
             for (let r = 0; r < rows; r++) {
               const zAbs = (r + 0.5) * bH;
               const z = wc.baseZ + zAbs;
@@ -4582,11 +4857,12 @@
                 const c = rev ? (activeCols - 1 - si) : si;
                 const t = isOdd ? (c === 0 ? 0.25 / cols : c === cols ? (cols - 0.25) / cols : c / cols) : (c + 0.5) / cols;
                 const sAlongM = t * len;
-                if (ops.some((op) => sAlongM >= op.offsetM && sAlongM <= (op.offsetM + op.widthM) && zAbs >= op.sillM && zAbs <= (op.sillM + op.heightM))) continue;
+                if (isOpeningAt(sAlongM, zAbs)) continue;
 
                 const bx = wc.x1 + t * dx, by = wc.y1 + t * dy;
                 const hw = ((isOdd && (c === 0 || c === cols)) ? bLen / 4 : bLen / 2) - 0.008;
                 const hh = bH / 2 - 0.008;
+                const isHalf = isOdd && (c === 0 || c === cols);
                 const pts = [
                   project3D(bx - hw * cosTh + ht * sinTh, by - hw * sinTh - ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
                   project3D(bx + hw * cosTh + ht * sinTh, by + hw * sinTh - ht * cosTh, z - hh, yaw, pitch, scale, cx, cy),
@@ -4597,8 +4873,33 @@
                   project3D(bx + hw * cosTh - ht * sinTh, by + hw * sinTh + ht * cosTh, z + hh, yaw, pitch, scale, cx, cy),
                   project3D(bx - hw * cosTh - ht * sinTh, by - hw * sinTh + ht * cosTh, z + hh, yaw, pitch, scale, cx, cy)
                 ];
-                poly([pts[0], pts[1], pts[5], pts[4]], "#0284C7", "#38BDF8");
-                poly([pts[4], pts[5], pts[6], pts[7]], "#38BDF8", "#7DD3FC");
+                // Side/end faces so mortar joints and hollow block depth read sharply
+                poly([pts[3], pts[0], pts[4], pts[7]], "#1E293B", "#475569", 0.55);
+                poly([pts[1], pts[2], pts[6], pts[5]], "#1E293B", "#475569", 0.55);
+                // Broad face oriented toward camera
+                if (showFront) {
+                  poly([pts[0], pts[1], pts[5], pts[4]], wc.ext ? "#2C3E58" : "#3B4A62", "#60A5FA", 0.65);
+                } else {
+                  poly([pts[2], pts[3], pts[7], pts[6]], wc.ext ? "#223249" : "#334155", "#60A5FA", 0.65);
+                }
+                // Top cap + authentic recessed hollow sandcrete cores on exposed top blocks
+                const exposedTop = (r === rows - 1) || isOpeningAt(sAlongM, zAbs + bH);
+                poly([pts[4], pts[5], pts[6], pts[7]], exposedTop ? "#64748B" : "#475569", "#94A3B8", 0.65);
+                if (exposedTop && scale >= 9) {
+                  const holeT = ht * 0.54;
+                  const holeOffsets = isHalf ? [0] : [-hw * 0.44, hw * 0.44];
+                  const holeHW = isHalf ? hw * 0.52 : hw * 0.30;
+                  holeOffsets.forEach((off) => {
+                    const cxB = bx + off * cosTh, cyB = by + off * sinTh;
+                    const hp = [
+                      project3D(cxB - holeHW * cosTh + holeT * sinTh, cyB - holeHW * sinTh - holeT * cosTh, z + hh, yaw, pitch, scale, cx, cy),
+                      project3D(cxB + holeHW * cosTh + holeT * sinTh, cyB + holeHW * sinTh - holeT * cosTh, z + hh, yaw, pitch, scale, cx, cy),
+                      project3D(cxB + holeHW * cosTh - holeT * sinTh, cyB + holeHW * sinTh + holeT * cosTh, z + hh, yaw, pitch, scale, cx, cy),
+                      project3D(cxB - holeHW * cosTh - holeT * sinTh, cyB - holeHW * sinTh + holeT * cosTh, z + hh, yaw, pitch, scale, cx, cy)
+                    ];
+                    poly(hp, "#060B14", "rgba(148,163,184,0.45)", 0.45);
+                  });
+                }
               }
             }
           }
@@ -4679,6 +4980,7 @@
 
     function stopCadSpinLoop() {
       if (state.cadRafId) { cancelAnimationFrame(state.cadRafId); state.cadRafId = 0; }
+      stopSingleBlockLoop();
     }
     function startCalcCadLoop() {
       stopCadSpinLoop();
@@ -4990,37 +5292,10 @@
             </div>
           </div>
 
-          <div class="section-kicker">Quick Share (WhatsApp &bull; Email &bull; X)</div>
-          <div class="grid-3" style="margin-bottom:14px;">
-            <button type="button" class="btn btn-green" onclick="shareReportChannel('whatsapp')">WhatsApp</button>
-            <button type="button" class="btn btn-primary" onclick="shareReportChannel('email')">Email</button>
-            <button type="button" class="btn btn-dark" onclick="shareReportChannel('x')">X Post</button>
-          </div>
-
-          <div class="section-kicker">Save or Share Document (PDF / Word)</div>
-          <div class="grid-2" style="margin-bottom:10px;">
-            <button type="button" class="btn btn-red" onclick="downloadReportPdf()">Save PDF (.pdf)</button>
-            <button type="button" class="btn btn-word" onclick="downloadReportWord()">Save Word (.docx)</button>
-          </div>
-          ${lastExportedPwaDoc ? `
-            <div class="card" style="margin-bottom:12px;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.10);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-              <div style="flex:1;min-width:170px;">
-                <div style="font-weight:800;font-size:12.5px;color:#10B981;">${escapeHtml(lastExportedPwaDoc.label)}</div>
-                <div style="font-size:11px;color:var(--text-muted);word-break:break-all;">${escapeHtml(lastExportedPwaDoc.filename)}</div>
-              </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-green" style="padding:8px 12px;font-size:12px;min-height:40px;" onclick="shareLastExportedDoc()">Open / Share</button>
-                <button type="button" class="btn btn-subtle" style="padding:8px 12px;font-size:12px;min-height:40px;" onclick="resaveLastExportedDoc()">Save Again</button>
-              </div>
-            </div>
-          ` : ""}
-          <div class="grid-2" style="margin-bottom:14px;">
-            <button type="button" class="btn btn-ig" onclick="shareReportChannel('instagram')">Instagram</button>
-            <button type="button" class="btn btn-outline" onclick="shareReportChannel('native')">More Channels</button>
-          </div>
-          <button type="button" class="btn btn-subtle" style="width:100%;min-height:44px;" onclick="toggleReportPreview()">${latestReportPreviewOpen ? "Hide Formatted Preview" : "Preview Neat Text Report"}</button>
+          <div class="section-kicker">Preview Formatted Report</div>
+          <button type="button" class="btn btn-subtle" style="width:100%;min-height:44px;margin-bottom:${latestReportPreviewOpen ? "10px" : "14px"};" onclick="toggleReportPreview()">${latestReportPreviewOpen ? "Hide Formatted Preview" : "Preview Neat Text Report"}</button>
           ${latestReportPreviewOpen ? `
-            <div class="card" style="margin-top:10px;">
+            <div class="card" style="margin-bottom:14px;">
               <div class="row-between" style="gap:10px;margin-bottom:10px;">
                 <div>
                   <div class="section-kicker" style="margin-bottom:2px;">Neat Text Report</div>
@@ -5031,6 +5306,35 @@
               <pre style="margin:0;padding:12px;border-radius:10px;border:1px solid var(--border);background:rgba(148,163,184,0.08);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11.5px;line-height:1.45;overflow-x:auto;white-space:pre-wrap;word-break:break-word;-webkit-user-select:text;user-select:text;cursor:text;">${escapeHtml(buildNeatShareableReport(entries))}</pre>
             </div>
           ` : ""}
+
+          <div class="section-kicker">Save Document (Word / PDF)</div>
+          <div class="grid-2" style="margin-bottom:${lastExportedPwaDoc ? "10px" : "14px"};">
+            <button type="button" class="btn btn-word" onclick="downloadReportWord()">Save Word (.docx)</button>
+            <button type="button" class="btn btn-red" onclick="downloadReportPdf()">Save PDF (.pdf)</button>
+          </div>
+          ${lastExportedPwaDoc ? `
+            <div class="card" style="margin-bottom:14px;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.10);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div style="flex:1;min-width:170px;">
+                <div style="font-weight:800;font-size:12.5px;color:#10B981;">${escapeHtml(lastExportedPwaDoc.label)}</div>
+                <div style="font-size:11px;color:var(--text-muted);word-break:break-all;">${escapeHtml(lastExportedPwaDoc.filename)}</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-green" style="padding:8px 12px;font-size:12px;min-height:40px;" onclick="shareLastExportedDoc()">Open / Share</button>
+                <button type="button" class="btn btn-subtle" style="padding:8px 12px;font-size:12px;min-height:40px;" onclick="resaveLastExportedDoc()">Save Again</button>
+              </div>
+            </div>
+          ` : ""}
+
+          <div class="section-kicker">Share to Email, WhatsApp &amp; More</div>
+          <div class="grid-3" style="margin-bottom:10px;">
+            <button type="button" class="btn btn-primary" onclick="shareReportChannel('email')">Email</button>
+            <button type="button" class="btn btn-green" onclick="shareReportChannel('whatsapp')">WhatsApp</button>
+            <button type="button" class="btn btn-dark" onclick="shareReportChannel('x')">X Post</button>
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <button type="button" class="btn btn-ig" onclick="shareReportChannel('instagram')">Instagram</button>
+            <button type="button" class="btn btn-outline" onclick="shareReportChannel('native')">More Channels</button>
+          </div>
         ` : ""}
       `;
     }
@@ -7768,22 +8072,15 @@
 
         <details class="card" style="margin-bottom:8px;">
           <summary style="font-size:12px;font-weight:800;cursor:pointer;">ABOUT THIS APP</summary>
-          <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
-            Block Master is a civil engineering suite for masons, quantity surveyors, and builders featuring live 3D sandcrete block modeling, wall layout exclusions, and BOQ reporting. Build Version: ${APP_VERSION}.
-          </p>
-        </details>
-
-        <details class="card" style="margin-bottom:8px;">
-          <summary style="font-size:12px;font-weight:800;cursor:pointer;">ABOUT BLOCKS &amp; MASONRY</summary>
-          <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
-            9-inch (225mm) load-bearing external walls; 6-inch (150mm) internal partitions; 4-inch (100mm) light walls. Standard 1:6 mortar mix with 10–12.5mm joints.
+          <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.55;">
+            Block Master calculates hollow blocks, cement/sand mortar mixes, multi-storey 2D/3D plans, and Naira or USD BOQs &mdash; complete with AI plan scan, Wall Elevation Editor, PDF/Word exports, and cloud sync across Android, iPhone, and Desktop. Version: ${APP_VERSION}.
           </p>
         </details>
 
         <details class="card" style="margin-bottom:12px;">
-          <summary style="font-size:12px;font-weight:800;cursor:pointer;">ABOUT CREATOR</summary>
-          <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
-            <strong>Akinyemi Joseph Olusegun</strong> &mdash; AJO Studio. Building software to make site calculations and 3D modeling fast and accurate.
+          <summary style="font-size:12px;font-weight:800;cursor:pointer;">ABOUT BLOCKS &amp; MASONRY</summary>
+          <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.55;">
+            Standard hollow sandcrete blocks measure 450mm &times; 225mm: <strong>9&quot; (225mm)</strong> for load-bearing external walls, <strong>6&quot; (150mm)</strong> for internal partitions, and <strong>4&quot; (100mm)</strong> for light screens. Estimates use ~10 blocks/m&sup2; with 10&ndash;12.5mm mortar joints, a 1:6 cement-to-sand mix (NIS 87), and wastage allowance.
           </p>
         </details>
 

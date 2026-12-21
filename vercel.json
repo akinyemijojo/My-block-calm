@@ -90,6 +90,14 @@
     {
       "source": "/pricing/",
       "destination": "/pricing/index.html"
+    },
+    {
+      "source": "/newsletter",
+      "destination": "/newsletter/index.html"
+    },
+    {
+      "source": "/newsletter/",
+      "destination": "/newsletter/index.html"
     }
   ]
 }

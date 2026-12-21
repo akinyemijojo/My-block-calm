@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Block Master Newsletter &amp; Release Updates | by AJO</title>
+  <meta name="description" content="Subscribe to Block Master Newsletter &amp; Release Updates via email or WhatsApp for new Android APK releases, updated Naira material rates, BOQ tips, and feature announcements." />
+  <meta property="og:title" content="Block Master Newsletter &amp; Release Updates" />
+  <meta property="og:description" content="Get new APK releases, Naira material rate updates, and site BOQ tips straight to your email or WhatsApp." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#06080D" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --black-void: #06080D;
+      --black-ink: #0B0F17;
+      --black-panel: #111723;
+      --grey-900: #18202F;
+      --grey-800: #1F2937;
+      --grey-700: #334155;
+      --grey-600: #475569;
+      --grey-500: #64748B;
+      --grey-400: #94A3B8;
+      --grey-300: #CBD5E1;
+      --grey-200: #E2E8F0;
+      --grey-100: #F1F5F9;
+      --grey-50: #F8FAFC;
+      --white: #FFFFFF;
+      --blue-700: #1D4ED8;
+      --blue-600: #2563EB;
+      --blue-500: #3B82F6;
+      --blue-400: #60A5FA;
+      --blue-100: #DBEAFE;
+      --blue-50: #EFF6FF;
+      --blue-glow: rgba(37, 99, 235, 0.28);
+      --border-dark: rgba(148, 163, 184, 0.16);
+      --border-light: #E2E8F0;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-xl: 28px;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; overflow-x: clip; -webkit-text-size-adjust: 100%; }
+
+    body {
+      background: var(--black-void);
+      color: var(--white);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.6;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4 {
+      font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+      letter-spacing: -0.025em;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button, input, select { font-family: inherit; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--blue-400);
+      outline-offset: 2px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
+    }
+
+    /* Sticky Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 80;
+      background: rgba(6, 8, 13, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border-dark);
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 70px;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--blue-600), var(--blue-500));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px var(--blue-glow);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .brand-name { display: block; font-weight: 700; font-size: 15px; letter-spacing: 0.04em; color: var(--white); }
+    .brand-sub { display: block; font-size: 11px; color: var(--grey-400); font-weight: 500; }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: 24px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--grey-300);
+    }
+    .nav-links a:hover, .nav-links a.active { color: var(--white); }
+
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+    .mobile-menu-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      background: var(--black-panel);
+      border: 1px solid var(--border-dark);
+      color: var(--white);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    .mobile-menu-btn:hover { background: var(--grey-900); border-color: rgba(96, 165, 250, 0.45); }
+    .mobile-menu-btn.is-open { background: var(--blue-600); border-color: var(--blue-500); }
+    .mobile-menu-btn .icon-close { display: none; }
+    .mobile-menu-btn.is-open .icon-hamburger { display: none; }
+    .mobile-menu-btn.is-open .icon-close { display: block; }
+
+    .mobile-drawer {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px 20px 22px;
+      background: var(--black-ink);
+      border-bottom: 1px solid rgba(96, 165, 250, 0.2);
+      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.52);
+    }
+    .mobile-drawer.open { display: flex; }
+
+    .mobile-drawer a,
+    .mobile-drawer button.drawer-btn {
+      padding: 11px 14px;
+      border-radius: 10px;
+      color: var(--grey-200);
+      font-weight: 600;
+      font-size: 14px;
+      background: var(--black-panel);
+      border: 1px solid var(--border-dark);
+      text-align: left;
+      cursor: pointer;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .mobile-drawer a:hover,
+    .mobile-drawer button.drawer-btn:hover {
+      background: var(--grey-900);
+      border-color: rgba(96, 165, 250, 0.4);
+      color: var(--white);
+    }
+
+    @media (min-width: 760px) {
+      .nav-links { display: flex; }
+      .mobile-drawer {
+        max-width: 360px;
+        margin-left: auto;
+        margin-right: max(16px, calc((100% - 1120px) / 2 + 16px));
+        border-radius: 0 0 18px 18px;
+        border-left: 1px solid rgba(96, 165, 250, 0.2);
+        border-right: 1px solid rgba(96, 165, 250, 0.2);
+      }
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 12px 20px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.2s var(--ease-out), box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .btn-blue {
+      background: linear-gradient(135deg, var(--blue-600), var(--blue-500));
+      color: var(--white);
+      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.36);
+    }
+    .btn-blue:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(59, 130, 246, 0.45); }
+    .btn-blue:disabled { opacity: 0.7; cursor: wait; transform: none; }
+
+    .btn-outline-dark {
+      background: rgba(24, 32, 47, 0.72);
+      color: var(--grey-100);
+      border-color: var(--border-dark);
+    }
+    .btn-outline-dark:hover { border-color: var(--blue-500); background: var(--grey-900); transform: translateY(-2px); }
+
+    .btn-white {
+      background: var(--white);
+      color: var(--black-void);
+      border-color: var(--grey-200);
+    }
+    .btn-white:hover { background: var(--grey-100); transform: translateY(-2px); }
+
+    .btn-icon-chip {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Hero + Signup Card Band */
+    .newsletter-hero {
+      position: relative;
+      background:
+        radial-gradient(circle at 50% 12%, rgba(37, 99, 235, 0.24) 0%, rgba(37, 99, 235, 0) 52%),
+        linear-gradient(180deg, #06080D 0%, #0C1322 55%, #080C15 100%);
+      padding: 54px 0 72px;
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .back-crumb {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--grey-300);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-dark);
+      padding: 7px 14px;
+      border-radius: 999px;
+      margin-bottom: 22px;
+      transition: border-color 0.16s ease, color 0.16s ease;
+    }
+    .back-crumb:hover { border-color: var(--blue-500); color: var(--white); }
+
+    .hero-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 32px;
+    }
+
+    .newsletter-pill-dark {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.36);
+      color: var(--blue-400);
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 6px 13px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .hero-head h1 {
+      font-size: clamp(28px, 4.4vw, 44px);
+      line-height: 1.12;
+      margin-bottom: 12px;
+    }
+
+    .hero-head p {
+      font-size: 15.5px;
+      color: var(--grey-300);
+      max-width: 580px;
+      margin: 0 auto;
+    }
+
+    .signup-card {
+      position: relative;
+      background: var(--white);
+      color: var(--black-void);
+      border-radius: var(--radius-xl);
+      padding: 34px 26px;
+      max-width: 680px;
+      margin: 0 auto;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .newsletter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--blue-50);
+      border: 1px solid var(--blue-100);
+      color: var(--blue-700);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .signup-card h2 { font-size: clamp(22px, 3vw, 28px); margin-bottom: 8px; }
+    .signup-card > p { color: var(--grey-600); font-size: 14.5px; margin-bottom: 20px; }
+
+    .contact-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--grey-100);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+      margin-bottom: 16px;
+    }
+
+    .toggle-btn {
+      background: transparent;
+      color: var(--grey-600);
+      border: none;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .toggle-btn.active { background: var(--black-void); color: var(--white); }
+
+    .form-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 620px) {
+      .form-grid.two-col { grid-template-columns: 1fr 1fr; }
+    }
+
+    .field label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--grey-700);
+      margin-bottom: 6px;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--grey-200);
+      border-radius: 12px;
+      background: var(--grey-50);
+      color: var(--black-void);
+      font-size: 15px;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .field input:focus,
+    .field select:focus {
+      outline: none;
+      border-color: var(--blue-600);
+      background: var(--white);
+    }
+
+    .form-status {
+      display: none;
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .form-status.success {
+      display: block;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      color: #065F46;
+    }
+    .form-status.error {
+      display: block;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #991B1B;
+    }
+
+    .share-label {
+      width: 100%;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--grey-600);
+      margin-top: 6px;
+      margin-bottom: 2px;
+    }
+    .share-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .share-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 13px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--grey-200);
+      background: var(--white);
+      color: var(--black-void);
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .share-btn:hover { transform: translateY(-1px); opacity: 0.94; }
+    .share-btn.wa { background: #16A34A; color: #fff; border-color: #16A34A; }
+    .share-btn.x-post { background: #0F172A; color: #fff; border-color: #0F172A; }
+    .share-btn.fb { background: #1877F2; color: #fff; border-color: #1877F2; }
+    .share-btn.li { background: #0A66C2; color: #fff; border-color: #0A66C2; }
+    .share-btn.tg { background: #0088CC; color: #fff; border-color: #0088CC; }
+    .share-btn.em { background: var(--blue-600); color: #fff; border-color: var(--blue-600); }
+
+    /* What You Receive Band */
+    .receive-band {
+      background: var(--white);
+      color: var(--black-void);
+      padding: 64px 0;
+    }
+
+    .section-head {
+      text-align: center;
+      max-width: 640px;
+      margin: 0 auto 34px;
+    }
+    .section-kicker {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--blue-600);
+      margin-bottom: 10px;
+    }
+    .section-head h2 { font-size: clamp(24px, 3vw, 32px); margin-bottom: 8px; }
+    .section-head p { color: var(--grey-600); font-size: 15px; }
+
+    .receive-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    @media (min-width: 760px) {
+      .receive-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .receive-card {
+      background: var(--grey-50);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 24px 20px;
+    }
+    .receive-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--blue-50);
+      border: 1px solid var(--blue-100);
+      color: var(--blue-600);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    .receive-card h3 { font-size: 17.5px; margin-bottom: 6px; }
+    .receive-card p { font-size: 14px; color: var(--grey-600); line-height: 1.55; }
+
+    .bottom-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 34px;
+    }
+
+    /* Footer */
+    .footer {
+      background: var(--black-void);
+      border-top: 1px solid var(--border-dark);
+      padding: 36px 0 calc(28px + env(safe-area-inset-bottom, 0px));
+      font-size: 13px;
+      color: var(--grey-400);
+    }
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .footer-legal { display: flex; flex-wrap: wrap; gap: 16px; }
+    .footer-legal button {
+      background: none;
+      border: none;
+      color: var(--grey-300);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .footer-legal button:hover { color: var(--white); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(6, 8, 13, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--white);
+      color: var(--black-void);
+      border-radius: 22px;
+      max-width: 520px;
+      width: 100%;
+      max-height: 86dvh;
+      overflow-y: auto;
+      padding: 24px 20px;
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .modal-close {
+      background: var(--grey-100);
+      border: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .modal-content p, .modal-content li {
+      font-size: 14px;
+      color: var(--grey-700);
+      line-height: 1.65;
+      margin-bottom: 10px;
+    }
+    .install-steps {
+      background: var(--grey-50);
+      border: 1px solid var(--border-light);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin: 14px 0;
+    }
+    .install-steps ol { padding-left: 18px; }
+
+    .toast-pill {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--black-panel);
+      color: var(--white);
+      border: 1px solid var(--blue-500);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 150;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast-pill.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 759px) {
+      .nav-inner { height: 60px; }
+      .brand-mark { width: 34px; height: 34px; border-radius: 9px; }
+      .brand-name { font-size: 14px; }
+      .brand-sub { font-size: 10px; }
+      .mobile-menu-btn { width: 38px; height: 38px; border-radius: 9px; }
+      .newsletter-hero { padding: 34px 0 48px; }
+      .signup-card { padding: 24px 18px; border-radius: 22px; }
+      .receive-band { padding: 48px 0; }
+      .field input, .field select { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1">
+            <path d="M12 2L20 6.5V17.5L12 22L4 17.5V6.5L12 2Z" />
+            <path d="M12 22V12M20 6.5L12 12L4 6.5" />
+          </svg>
+        </span>
+        <span>
+          <span class="brand-name">BLOCK MASTER</span>
+          <span class="brand-sub">from AJO</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/#features">Features</a>
+        <a href="/pricing">Pricing</a>
+        <a href="/newsletter" class="active">Updates</a>
+        <a href="/#faq">FAQ</a>
+        <a href="/#contact">Contact</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-expanded="false" aria-label="Open menu">
+          <svg class="icon-hamburger" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+          <svg class="icon-close" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobileDrawer" aria-label="Site menu">
+      <a href="/login" onclick="closeMobileMenu()" style="border-color:rgba(96,165,250,0.5);background:rgba(37,99,235,0.14);color:#fff;">
+        <span>Log In / Create Account</span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+      <button type="button" class="drawer-btn js-open-app" onclick="closeMobileMenu(); handleGetApp(event);" style="background:var(--blue-600);color:#fff;border-color:var(--blue-500);font-weight:700;">
+        <span>Open App</span>
+        <span aria-hidden="true">&rarr;</span>
+      </button>
+      <a href="/" onclick="closeMobileMenu()">Home</a>
+      <a href="/#features" onclick="closeMobileMenu()">Features</a>
+      <a href="/pricing" onclick="closeMobileMenu()">Pricing</a>
+      <a href="/newsletter" onclick="closeMobileMenu()">Newsletter &amp; Release Updates</a>
+      <a href="/#faq" onclick="closeMobileMenu()">FAQ</a>
+      <a href="/#contact" onclick="closeMobileMenu()">Contact Support</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="newsletter-hero">
+      <div class="container">
+        <div style="text-align:center;">
+          <a href="/" class="back-crumb">&larr; Back to Block Master Home</a>
+        </div>
+
+        <div class="hero-head">
+          <div class="newsletter-pill-dark">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <path d="M4 4h16v16H4z"/><polyline points="22,6 12,13 2,6"/>
+            </svg>
+            Newsletter &amp; Release Alerts
+          </div>
+          <h1>Newsletter &amp; Release Updates</h1>
+          <p>
+            Stay up to date with new Android APK builds, updated Naira material rates, BOQ calculation tips, and Block Master feature releases.
+          </p>
+        </div>
+
+        <div class="signup-card" id="updates">
+          <div class="newsletter-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            Subscribe Free
+          </div>
+          <h2>Product Updates &amp; Newsletter</h2>
+          <p>
+            Choose whether you want updates by email or WhatsApp. We only send useful releases and site tips &mdash; no spam.
+          </p>
+
+          <div class="contact-toggle" role="group" aria-label="Preferred update channel">
+            <button type="button" id="toggle-email" class="toggle-btn active" aria-pressed="true" onclick="setContactType('email')">Email Address</button>
+            <button type="button" id="toggle-whatsapp" class="toggle-btn" aria-pressed="false" onclick="setContactType('whatsapp')">WhatsApp Number</button>
+          </div>
+
+          <form id="updates-form" novalidate>
+            <div class="form-grid two-col">
+              <div class="field">
+                <label for="fullName">Full Name</label>
+                <input id="fullName" name="fullName" type="text" placeholder="e.g. Engr. Tunde Balogun" required minlength="2" maxlength="100" />
+              </div>
+              <div class="field">
+                <label for="role">Your Role</label>
+                <select id="role" name="role" required>
+                  <option value="Site Engineer">Site Engineer</option>
+                  <option value="Quantity Surveyor">Quantity Surveyor</option>
+                  <option value="Builder / Contractor">Builder / Contractor</option>
+                  <option value="Civil Engineering Student">Civil Engineering Student</option>
+                  <option value="Client / Property Owner">Client / Property Owner</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid" style="margin-top:14px;">
+              <div class="field">
+                <label id="contactLabel" for="contact">Email Address</label>
+                <input id="contact" name="contact" type="email" placeholder="e.g. engineer@company.com" required minlength="5" maxlength="150" />
+              </div>
+              <button id="submitBtn" type="submit" class="btn btn-blue" style="width:100%;padding:14px;">
+                Subscribe for Updates
+              </button>
+            </div>
+          </form>
+
+          <div id="formStatus" class="form-status" role="status" aria-live="polite"></div>
+          <div class="share-buttons" id="globalShareButtons"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="receive-band">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">What You&apos;ll Get</div>
+          <h2>Useful Updates for Every Site &amp; Project</h2>
+          <p>Short, practical alerts designed for builders, engineers, and homeowners.</p>
+        </div>
+
+        <div class="receive-grid">
+          <div class="receive-card">
+            <div class="receive-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </div>
+            <h3>New APK &amp; Web App Releases</h3>
+            <p>Know immediately when new Block Master versions, 2D/3D upgrades, and bug fixes go live.</p>
+          </div>
+
+          <div class="receive-card">
+            <div class="receive-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <h3>Updated Naira Material Rates</h3>
+            <p>Stay aligned with fresh sandcrete block, cement bag, and sharp sand price guidance across Nigeria.</p>
+          </div>
+
+          <div class="receive-card">
+            <div class="receive-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </div>
+            <h3>BOQ &amp; Estimating Tips</h3>
+            <p>Simple guides on NIS 87 mix ratios, opening deductions, wastage allowances, and AI plan scanning.</p>
+          </div>
+        </div>
+
+        <div class="bottom-cta-row">
+          <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
+            <span class="btn-icon-chip" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="7" y1="17" x2="17" y2="7" />
+                <polyline points="7 7 17 7 17 17" />
+              </svg>
+            </span>
+            Open App
+          </button>
+          <a href="/pricing" class="btn btn-white" style="border-color:var(--grey-300);">View Pricing &rarr;</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>&copy; <span id="yearNow">2026</span> <strong>AJO Studio</strong> &bull; Block Master. Support: blockmaster3dbyajo@gmail.com</div>
+      <div class="footer-legal">
+        <button type="button" onclick="openLegalModal('privacy')">Privacy Policy</button>
+        <button type="button" onclick="openLegalModal('terms')">Terms</button>
+        <button type="button" onclick="openLegalModal('disclaimer')">Engineering Disclaimer</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Device-Aware Open App / APK Install Modal -->
+  <div class="modal-backdrop" id="apkInstallModal" role="dialog" aria-modal="true" aria-labelledby="apkModalTitle" onclick="if(event.target===this) closeApkModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="apkModalTitle" style="font-size:20px;">Open Block Master</h3>
+        <button type="button" class="modal-close" onclick="closeApkModal()" aria-label="Close download guide">&times;</button>
+      </div>
+      <div class="modal-content">
+        <p id="apkModalStatusMsg">Preparing <strong>BlockMaster.apk</strong>...</p>
+        <div class="install-steps" id="apkModalSteps"></div>
+        <div id="apkModalActions" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legal Modal -->
+  <div class="modal-backdrop" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle" onclick="if(event.target===this) closeLegalModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="legalModalTitle" style="font-size:20px;">Information</h3>
+        <button type="button" class="modal-close" onclick="closeLegalModal()" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-content" id="legalModalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-pill" id="toastPill">Copied!</div>
+
+  <script>
+    const APK_DOWNLOAD_URL = "/app-debug.apk";
+    const FIREBASE_PROJECT_ID = "block-60f36";
+    const FIRESTORE_DB_ID = "ai-studio-android-blockmas-b5a6aa20-c56e-4fba-a695-fbdad94e422b";
+    const FIREBASE_WEB_API_KEY = "AIzaSyBxH-y_Qaqfy8GLB9AW72ObsHFr6cj1EcY";
+
+    let selectedContactType = "email";
+    document.getElementById("yearNow").textContent = new Date().getFullYear();
+
+    function showToast(message) {
+      const toast = document.getElementById("toastPill");
+      toast.textContent = message;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function copyTextToClipboard(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg || "Copied!")).catch(() => {});
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); showToast(msg || "Copied!"); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+    }
+
+    function closeMobileMenu() {
+      const drawer = document.getElementById("mobileDrawer");
+      const btn = document.getElementById("mobileMenuBtn");
+      if (drawer) drawer.classList.remove("open");
+      if (btn) {
+        btn.classList.remove("is-open");
+        btn.setAttribute("aria-expanded", "false");
+        btn.setAttribute("aria-label", "Open menu");
+      }
+    }
+
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+      const drawer = document.getElementById("mobileDrawer");
+      const btn = document.getElementById("mobileMenuBtn");
+      const isOpen = drawer.classList.toggle("open");
+      btn.classList.toggle("is-open", isOpen);
+      btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      btn.setAttribute("aria-label", isOpen ? "Close menu" : "Open menu");
+    });
+
+    function detectDeviceType() {
+      const ua = navigator.userAgent || "";
+      const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isAndroid = /Android/i.test(ua);
+      if (isIos) return "ios";
+      if (isAndroid) return "android";
+      return "desktop";
+    }
+
+    function triggerDownloadFromUrl(url, filename) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename || "BlockMaster.apk";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    async function resolveHostedApkUrl() {
+      const candidates = [APK_DOWNLOAD_URL, "/BlockMaster.apk"];
+      for (const candidate of candidates) {
+        try {
+          const res = await fetch(candidate, { method: "HEAD" });
+          const contentType = (res.headers.get("content-type") || "").toLowerCase();
+          if (res.ok && !contentType.includes("text/html")) {
+            return { ok: true, url: candidate };
+          }
+        } catch (_) {}
+      }
+      return { ok: false, url: "" };
+    }
+
+    function handleGetApp(event) {
+      if (event) event.preventDefault();
+      const device = detectDeviceType();
+      if (device === "android") {
+        return handleApkDownload(event);
+      }
+
+      const titleEl = document.getElementById("apkModalTitle");
+      const msgEl = document.getElementById("apkModalStatusMsg");
+      const stepsEl = document.getElementById("apkModalSteps");
+      const actionsEl = document.getElementById("apkModalActions");
+
+      if (device === "ios") {
+        titleEl.textContent = "Open Block Master on iPhone & iPad";
+        msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.";
+        stepsEl.innerHTML = `
+          <ol>
+            <li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below to launch Block Master in Safari.</li>
+            <li>Tap Safari&apos;s <strong>Share (&uarr;)</strong> icon at the bottom of your screen.</li>
+            <li>Choose <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong> to pin the icon and run full-screen.</li>
+          </ol>
+        `;
+        actionsEl.innerHTML = `
+          <a href="/webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App (iPhone &amp; Other Devices)</a>
+          <button type="button" onclick="closeApkModal()" class="btn btn-white" style="flex:0.45;">Close</button>
+        `;
+      } else {
+        titleEl.textContent = "Open Block Master on Your Device";
+        msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.";
+        stepsEl.innerHTML = `
+          <ol>
+            <li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below to launch Block Master right in your browser.</li>
+            <li>Click your browser&apos;s <strong>Install / Add to Home Screen</strong> icon in the address bar (or menu) for full-screen app access.</li>
+            <li>Want to install on an Android phone from this computer? Tap <strong>Download Android APK</strong> below to send it over.</li>
+          </ol>
+        `;
+        actionsEl.innerHTML = `
+          <a href="/webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App (iPhone &amp; Other Devices)</a>
+          <button type="button" onclick="handleApkDownload(event)" class="btn btn-white" style="flex:0.65;">Download Android APK</button>
+        `;
+      }
+      document.getElementById("apkInstallModal").classList.add("open");
+    }
+
+    async function handleApkDownload(event) {
+      if (event) event.preventDefault();
+      const titleEl = document.getElementById("apkModalTitle");
+      const msgEl = document.getElementById("apkModalStatusMsg");
+      const stepsEl = document.getElementById("apkModalSteps");
+      const actionsEl = document.getElementById("apkModalActions");
+
+      titleEl.textContent = "Checking APK Download...";
+      msgEl.innerHTML = "Preparing <strong>BlockMaster.apk</strong>...";
+      stepsEl.innerHTML = "";
+      actionsEl.innerHTML = "";
+      document.getElementById("apkInstallModal").classList.add("open");
+
+      const check = await resolveHostedApkUrl();
+      if (!check.ok) {
+        titleEl.textContent = "APK Download Unavailable Right Now";
+        msgEl.innerHTML = "We couldn&apos;t find the Android APK file on this server right now. You can still use the full Web App immediately.";
+        actionsEl.innerHTML = `
+          <a href="/webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App</a>
+          <button type="button" onclick="closeApkModal()" class="btn btn-white" style="flex:0.5;">Close</button>
+        `;
+        return;
+      }
+
+      titleEl.textContent = "Downloading Block Master APK...";
+      msgEl.innerHTML = "Your download of <strong>BlockMaster.apk</strong> has started.";
+      stepsEl.innerHTML = `
+        <ol>
+          <li>Wait for <strong>BlockMaster.apk</strong> to finish downloading in your browser notifications.</li>
+          <li>Tap the downloaded file to open it.</li>
+          <li>If prompted, allow <em>Install from Unknown Sources</em> and tap <strong>Install</strong>.</li>
+        </ol>
+      `;
+      actionsEl.innerHTML = `
+        <a href="${check.url}" download="BlockMaster.apk" class="btn btn-blue" style="flex:1;">Download Again</a>
+        <button type="button" onclick="closeApkModal()" class="btn btn-white" style="flex:0.5;">Close</button>
+      `;
+      triggerDownloadFromUrl(check.url, "BlockMaster.apk");
+    }
+
+    function closeApkModal() {
+      document.getElementById("apkInstallModal").classList.remove("open");
+    }
+
+    function openLegalModal(kind) {
+      const titleEl = document.getElementById("legalModalTitle");
+      const bodyEl = document.getElementById("legalModalBody");
+      if (kind === "privacy") {
+        titleEl.textContent = "Privacy Policy";
+        bodyEl.innerHTML = "<p>Block Master stores your newsletter email or WhatsApp number securely in Firebase strictly to deliver release updates, Naira material rate notices, and estimating tips. We never sell or share your contact details with third parties.</p>";
+      } else if (kind === "terms") {
+        titleEl.textContent = "Terms of Use";
+        bodyEl.innerHTML = "<p>Block Master is provided by AJO Studio to assist engineers, quantity surveyors, contractors, and property owners with masonry quantity estimating and BOQ preparation.</p>";
+      } else {
+        titleEl.textContent = "Engineering Disclaimer";
+        bodyEl.innerHTML = "<p>All block, cement, sand, and BOQ quantities generated by Block Master are estimating aids. Always verify structural dimensions, soil conditions, and final material orders with a qualified site engineer or quantity surveyor.</p>";
+      }
+      document.getElementById("legalModal").classList.add("open");
+    }
+
+    function closeLegalModal() {
+      document.getElementById("legalModal").classList.remove("open");
+    }
+
+    /* Newsletter & Product Updates Form Logic (unified Firestore /waitlist collection) */
+    function setContactType(type) {
+      selectedContactType = type;
+      const input = document.getElementById("contact");
+      const label = document.getElementById("contactLabel");
+      const waBtn = document.getElementById("toggle-whatsapp");
+      const emBtn = document.getElementById("toggle-email");
+      waBtn.classList.toggle("active", type === "whatsapp");
+      emBtn.classList.toggle("active", type === "email");
+      waBtn.setAttribute("aria-pressed", type === "whatsapp" ? "true" : "false");
+      emBtn.setAttribute("aria-pressed", type === "email" ? "true" : "false");
+      label.textContent = type === "whatsapp" ? "WhatsApp Number" : "Email Address";
+      input.type = type === "whatsapp" ? "tel" : "email";
+      input.placeholder = type === "whatsapp" ? "e.g. +234 803 123 4567" : "e.g. engineer@company.com";
+      input.value = "";
+    }
+
+    function showStatus(type, html) {
+      const box = document.getElementById("formStatus");
+      box.className = type ? "form-status " + type : "form-status";
+      box.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function triggerNativeShare() {
+      const hasHttp = window.location.protocol.startsWith("http");
+      const url = hasHttp ? window.location.origin + "/" : "";
+      const text = "Check out Block Master by AJO — 3D block calculator, Naira BOQ & PDF/Word reports, and AI plan scanner.";
+      if (navigator.share) {
+        navigator.share({ title: "Block Master by AJO", text, url: url || undefined }).catch(() => {});
+      } else {
+        copyTextToClipboard(url || text, "Share link copied!");
+      }
+    }
+
+    function buildShareButtonsMarkup() {
+      const hasHttp = window.location.protocol.startsWith("http");
+      const url = hasHttp ? window.location.origin + "/" : "";
+      const msg = "Try Block Master by AJO — 3D block calculator, Naira BOQ, PDF/Word export, and AI plan scanner:";
+      const fullText = url ? `${msg} ${url}` : msg;
+      const encText = encodeURIComponent(fullText);
+      const encMsgOnly = encodeURIComponent(msg);
+      const encUrl = encodeURIComponent(url || "https://wa.me/2349018028139");
+      const emailSubject = encodeURIComponent("Try Block Master by AJO (Android & Web App)");
+      const fbHref = url
+        ? `https://www.facebook.com/sharer/sharer.php?u=${encUrl}&quote=${encMsgOnly}`
+        : `https://www.facebook.com/sharer/sharer.php?quote=${encMsgOnly}`;
+      const liHref = url
+        ? `https://www.linkedin.com/sharing/share-offsite/?url=${encUrl}`
+        : `https://www.linkedin.com/feed/?shareActive=true&text=${encText}`;
+      const nativeShareBtn = navigator.share
+        ? `<button type="button" class="share-btn" onclick="triggerNativeShare()">More Share Apps</button>`
+        : "";
+      return `
+        <div class="share-label">Share Block Master with builders &amp; teams:</div>
+        <a class="share-btn wa" href="https://wa.me/?text=${encText}" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+        <a class="share-btn x-post" href="https://twitter.com/intent/tweet?text=${encText}" target="_blank" rel="noopener noreferrer">Share on X</a>
+        <a class="share-btn fb" href="${fbHref}" target="_blank" rel="noopener noreferrer">Facebook</a>
+        <a class="share-btn li" href="${liHref}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        <a class="share-btn tg" href="https://t.me/share/url?url=${encUrl}&text=${encMsgOnly}" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a class="share-btn em" href="mailto:?subject=${emailSubject}&body=${encText}">Email</a>
+        <button type="button" class="share-btn" onclick="copyTextToClipboard(window.location.origin + '/', 'Link copied!')">Copy Link</button>
+        ${nativeShareBtn}
+      `;
+    }
+
+    async function submitUpdatesSignup(event) {
+      event.preventDefault();
+      const fullName = document.getElementById("fullName").value.trim();
+      const contact = document.getElementById("contact").value.trim();
+      const role = document.getElementById("role").value.trim();
+      const submitBtn = document.getElementById("submitBtn");
+
+      if (fullName.length < 2 || fullName.length > 100) {
+        showStatus("error", "Please enter your full name (2–100 characters).");
+        return;
+      }
+
+      if (role.length < 2 || role.length > 80) {
+        showStatus("error", "Please select your role.");
+        return;
+      }
+
+      const effectiveType = contact.includes("@") ? "email" : selectedContactType;
+      if (effectiveType === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
+        showStatus("error", "Please enter a valid email address.");
+        return;
+      }
+      if (effectiveType === "whatsapp" && contact.replace(/\D/g, "").length < 7) {
+        showStatus("error", "Please enter a valid WhatsApp phone number.");
+        return;
+      }
+      if (contact.length < 5 || contact.length > 150) {
+        showStatus("error", "Please enter a valid email address or WhatsApp number (5–150 characters).");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Subscribing...";
+      showStatus("", "");
+
+      // Keep writing to the deployed Firestore /waitlist collection so rules stay valid
+      // and all previous & new signups remain in one unified backend list.
+      const entryId = "wl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+      const docPath = `projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents/waitlist/${entryId}`;
+      const commitUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents:commit?key=${FIREBASE_WEB_API_KEY}`;
+
+      try {
+        const res = await fetch(commitUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            writes: [{
+              update: {
+                name: docPath,
+                fields: {
+                  fullName: { stringValue: fullName },
+                  contact: { stringValue: contact },
+                  contactType: { stringValue: effectiveType },
+                  role: { stringValue: role },
+                  source: { stringValue: "landing_page" }
+                }
+              },
+              currentDocument: { exists: false },
+              updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }]
+            }]
+          })
+        });
+
+        if (!res.ok) {
+          console.warn("Updates signup failed:", res.status);
+          throw new Error("Unable to subscribe right now. Please try again shortly.");
+        }
+        document.getElementById("updates-form").reset();
+        showStatus("success", `<strong>You&apos;re subscribed, ${escapeHtml(fullName)}!</strong> We&apos;ll send new releases and material rate updates straight to you. Ready to start? <button type="button" onclick="handleGetApp(event)" style="background:none;border:none;padding:0;color:#1D4ED8;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;">Open App</button> or <a href="/pricing" style="color:#1D4ED8;font-weight:700;text-decoration:underline;">view pricing</a>.`);
+      } catch (err) {
+        showStatus("error", escapeHtml(err.message || "Network error."));
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Subscribe for Updates";
+      }
+    }
+
+    document.getElementById("updates-form").addEventListener("submit", submitUpdatesSignup);
+    document.getElementById("globalShareButtons").innerHTML = buildShareButtonsMarkup();
+  </script>
+</body>
+</html>

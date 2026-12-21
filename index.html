@@ -1229,6 +1229,213 @@
     .share-btn.tg { background: #0088CC; color: #fff; border-color: #0088CC; }
     .share-btn.em { background: var(--blue-600); color: #fff; border-color: var(--blue-600); }
 
+    /* Newsletter & Release Updates Link Band */
+    .newsletter-cta-band {
+      background:
+        radial-gradient(circle at 50% 50%, rgba(37, 99, 235, 0.22) 0%, rgba(37, 99, 235, 0) 62%),
+        linear-gradient(180deg, #070B13 0%, #0D1424 100%);
+      color: var(--white);
+      padding: 58px 0;
+      border-top: 1px solid rgba(96, 165, 250, 0.22);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .newsletter-cta-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .newsletter-cta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(37, 99, 235, 0.18);
+      border: 1px solid rgba(96, 165, 250, 0.38);
+      color: var(--blue-400);
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 5px 13px;
+      border-radius: 999px;
+    }
+
+    .newsletter-cta-inner h2 {
+      font-size: clamp(23px, 3vw, 31px);
+      line-height: 1.18;
+      color: var(--white);
+    }
+
+    .newsletter-cta-inner p {
+      font-size: 15px;
+      color: var(--grey-300);
+      max-width: 560px;
+    }
+
+    .btn-newsletter {
+      background: var(--white);
+      color: var(--black-void);
+      border: 1.5px solid var(--grey-200);
+      padding: 13px 24px;
+      font-size: 14.5px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+    }
+    .btn-newsletter:hover {
+      background: var(--blue-50);
+      border-color: var(--blue-400);
+      color: var(--blue-700);
+      transform: translateY(-2px);
+    }
+    .btn-newsletter .btn-icon-chip {
+      background: var(--blue-600);
+      color: var(--white);
+    }
+
+    /* 4 Simple Steps Band (non-interactive picture cards) */
+    .steps-band {
+      background: #F4F7FB;
+      color: var(--black-void);
+      padding: 78px 0;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .steps-band .section-head p {
+      color: var(--grey-600);
+      font-size: 15.5px;
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+    @media (min-width: 640px) {
+      .steps-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 1020px) {
+      .steps-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .step-card {
+      background: var(--white);
+      border: 1.5px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 26px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+      cursor: default;
+      user-select: none;
+    }
+
+    .step-num {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue-700);
+      background: var(--blue-50);
+      border: 1px solid var(--blue-100);
+      padding: 4px 11px;
+      border-radius: 999px;
+    }
+
+    .step-pic {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #EFF6FF 0%, #E2E8F0 100%);
+      border: 1px solid #CBD5E1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--blue-600);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 6px 14px rgba(37, 99, 235, 0.08);
+    }
+
+    .step-card h3 {
+      font-size: 17px;
+      line-height: 1.25;
+      color: var(--black-void);
+    }
+
+    .step-card p {
+      font-size: 13.5px;
+      color: var(--grey-600);
+      line-height: 1.55;
+    }
+
+    /* Post-FAQ Accountability CTA Band */
+    .accountability-band {
+      background:
+        radial-gradient(circle at 50% 25%, rgba(37, 99, 235, 0.28) 0%, rgba(37, 99, 235, 0) 58%),
+        linear-gradient(180deg, #06080D 0%, #0C1528 52%, #080C15 100%);
+      color: var(--white);
+      padding: 84px 0;
+      border-top: 1px solid rgba(96, 165, 250, 0.26);
+    }
+
+    .accountability-card {
+      max-width: 740px;
+      margin: 0 auto;
+      text-align: center;
+      padding: 44px 26px;
+      border-radius: var(--radius-xl);
+      background: rgba(17, 23, 35, 0.76);
+      border: 1px solid rgba(96, 165, 250, 0.28);
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.48);
+    }
+
+    .accountability-card .section-kicker {
+      display: inline-block;
+      background: rgba(37, 99, 235, 0.18);
+      border: 1px solid rgba(96, 165, 250, 0.36);
+      color: var(--blue-400);
+      padding: 5px 13px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+
+    .accountability-card h2 {
+      font-size: clamp(26px, 3.6vw, 38px);
+      line-height: 1.15;
+      color: var(--white);
+      margin-bottom: 14px;
+    }
+
+    .accountability-card p {
+      font-size: 15.5px;
+      color: var(--grey-300);
+      max-width: 580px;
+      margin: 0 auto 28px;
+      line-height: 1.65;
+    }
+
+    .accountability-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      max-width: 280px;
+      margin: 0 auto;
+    }
+
+    .accountability-actions .btn {
+      width: 100%;
+      padding: 14px 24px;
+      font-size: 15px;
+    }
+
     /* FAQ Section */
     .faq-band {
       background: var(--white);
@@ -1525,9 +1732,11 @@
       .eyebrow { font-size: 11px; padding: 5px 11px; margin-bottom: 14px; max-width: 100%; }
       .hero h1 { font-size: clamp(25px, 6.8vw, 34px); line-height: 1.12; margin-bottom: 14px; }
       .hero-sub { font-size: 14px; margin-bottom: 20px; }
-      .white-band, .pricing-band, .faq-band, .contact-band { padding: 48px 0; }
+      .white-band, .steps-band, .pricing-band, .faq-band, .accountability-band, .contact-band { padding: 48px 0; }
+      .newsletter-cta-band { padding: 40px 0; }
+      .accountability-card { padding: 30px 18px; border-radius: 22px; }
       .section-head h2 { font-size: clamp(22px, 6vw, 28px); }
-      .feature-card, .price-card, .contact-card { padding: 20px 16px; border-radius: 18px; }
+      .feature-card, .step-card, .price-card, .contact-card { padding: 20px 16px; border-radius: 18px; }
       .demo-shell { padding: 14px; border-radius: 22px; }
       .demo-card { padding: 12px; min-height: 0; }
       .cad-viewport { height: 270px; }
@@ -1578,6 +1787,7 @@
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#features">Features</a>
         <a href="./pricing">Pricing</a>
+        <a href="./newsletter">Updates</a>
         <a href="#faq">FAQ</a>
         <a href="#contact">Contact</a>
       </nav>
@@ -1605,6 +1815,7 @@
       </button>
       <a href="#features" onclick="closeMobileMenu()">Features</a>
       <a href="./pricing" onclick="closeMobileMenu()">Pricing</a>
+      <a href="./newsletter" onclick="closeMobileMenu()">Newsletter &amp; Release Updates</a>
       <a href="#faq" onclick="closeMobileMenu()">FAQ</a>
       <a href="#contact" onclick="closeMobileMenu()">Contact Support</a>
     </div>
@@ -1759,62 +1970,110 @@
         </div>
 
         <div class="features-pricing-cta">
-          <a href="./pricing" class="btn btn-blue">View Pricing (&#8358; Naira &amp; $ USD) &rarr;</a>
+          <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
+            <span class="btn-icon-chip" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="7" y1="17" x2="17" y2="7" />
+                <polyline points="7 7 17 7 17 17" />
+              </svg>
+            </span>
+            Open App
+          </button>
         </div>
       </div>
     </section>
 
-    <!-- Newsletter & Product Updates -->
-    <section id="updates" class="waitlist-band">
+    <!-- Newsletter & Release Updates Link Strip -->
+    <section id="updates" class="newsletter-cta-band">
       <div id="waitlist" class="container" style="scroll-margin-top:84px;">
-        <div class="waitlist-card" data-reveal="true">
-          <div class="newsletter-pill">
+        <div class="newsletter-cta-inner" data-reveal="true">
+          <span class="newsletter-cta-badge">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-              <path d="M4 4h16v16H4z" rx="2"/><polyline points="22,6 12,13 2,6"/>
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
             </svg>
-            Newsletter &amp; Release Alerts
-          </div>
-          <h2>Product Updates &amp; Newsletter</h2>
-          <p>
-            The app is live and ready to use above. Subscribe via email or WhatsApp for new APK releases, updated Naira material rates, BOQ tips, and feature announcements.
-          </p>
+            Stay Informed
+          </span>
+          <h2>Get Release Alerts &amp; Material Rate Updates</h2>
+          <p>Want new APK builds, updated Naira block and cement prices, and BOQ tips? Open our dedicated updates page to subscribe by email or WhatsApp.</p>
+          <a href="./newsletter" class="btn btn-newsletter">
+            <span class="btn-icon-chip" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <polyline points="22,6 12,13 2,6" />
+              </svg>
+            </span>
+            Newsletter &amp; Release Updates
+          </a>
+        </div>
+      </div>
+    </section>
 
-          <div class="contact-toggle" role="group" aria-label="Preferred update channel">
-            <button type="button" id="toggle-email" class="toggle-btn active" aria-pressed="true" onclick="setContactType('email')">Email Address</button>
-            <button type="button" id="toggle-whatsapp" class="toggle-btn" aria-pressed="false" onclick="setContactType('whatsapp')">WhatsApp Number</button>
-          </div>
+    <!-- 4 Simple Steps Visual Explainer -->
+    <section id="how-it-works" class="steps-band">
+      <div class="container">
+        <div class="section-head" data-reveal="true">
+          <div class="section-kicker">How It Works</div>
+          <h2>Know &amp; Share Your Total Blocks, Cement &amp; Sharp Sand in 4 Simple Steps</h2>
+          <p>Clear, repeatable material estimates for any room, bungalow, or multi-storey building project.</p>
+        </div>
 
-          <form id="updates-form" novalidate>
-            <div class="form-grid two-col">
-              <div class="field">
-                <label for="fullName">Full Name</label>
-                <input id="fullName" name="fullName" type="text" placeholder="e.g. Engr. Tunde Balogun" required minlength="2" maxlength="100" />
-              </div>
-              <div class="field">
-                <label for="role">Your Role</label>
-                <select id="role" name="role" required>
-                  <option value="Site Engineer">Site Engineer</option>
-                  <option value="Quantity Surveyor">Quantity Surveyor</option>
-                  <option value="Builder / Contractor">Builder / Contractor</option>
-                  <option value="Civil Engineering Student">Civil Engineering Student</option>
-                  <option value="Client / Property Owner">Client / Property Owner</option>
-                </select>
-              </div>
+        <div class="steps-grid">
+          <div class="step-card" data-reveal="true">
+            <span class="step-num">Step 01</span>
+            <div class="step-pic" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M3 10h18" />
+                <path d="M10 10v10" />
+                <path d="M14 14h4" />
+                <path d="M14 17h3" />
+              </svg>
             </div>
+            <h3>Enter Sizes or Upload Plan</h3>
+            <p>Type your wall lengths and heights, or upload a photo, PDF, DXF, or IFC floor plan.</p>
+          </div>
 
-            <div class="form-grid" style="margin-top:12px;">
-              <div class="field">
-                <label id="contactLabel" for="contact">Email Address</label>
-                <input id="contact" name="contact" type="email" placeholder="e.g. engineer@company.com" required minlength="5" maxlength="150" />
-              </div>
-              <button id="submitBtn" type="submit" class="btn btn-blue" style="width:100%;padding:14px;">
-                Subscribe for Updates
-              </button>
+          <div class="step-card" data-reveal="true">
+            <span class="step-num">Step 02</span>
+            <div class="step-pic" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6" />
+                <rect x="6" y="6" width="4" height="4" rx="0.8" />
+                <rect x="14" y="6" width="4" height="4" rx="0.8" />
+              </svg>
             </div>
-          </form>
+            <h3>Set Openings &amp; Mix Ratio</h3>
+            <p>Deduct doors and windows, pick 9&quot;, 6&quot; or 4&quot; blocks, add wastage, and choose your 1:5&ndash;1:8 mix.</p>
+          </div>
 
-          <div id="formStatus" class="form-status" role="status" aria-live="polite"></div>
-          <div class="share-buttons" id="globalShareButtons"></div>
+          <div class="step-card" data-reveal="true">
+            <span class="step-num">Step 03</span>
+            <div class="step-pic" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2 20 6.5v11L12 22 4 17.5v-11z" />
+                <path d="M12 22V12" />
+                <path d="m20 6.5-8 5.5-8-5.5" />
+                <path d="m8 15.5 2 1.2" />
+              </svg>
+            </div>
+            <h3>Get Exact Project Totals</h3>
+            <p>Instantly view total blocks, cement bags, sharp sand tonnes, and itemized Naira BOQ costs.</p>
+          </div>
+
+          <div class="step-card" data-reveal="true">
+            <span class="step-num">Step 04</span>
+            <div class="step-pic" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <path d="M9 15h6" />
+                <path d="m12 12 3 3-3 3" />
+              </svg>
+            </div>
+            <h3>Export &amp; Share Results</h3>
+            <p>Save a clean PDF or Word report and share it straight to WhatsApp, Email, or your site team.</p>
+          </div>
         </div>
       </div>
     </section>
@@ -1886,6 +2145,33 @@
                 Tapping Download Android APK downloads <code>BlockMaster.apk</code> straight to your Android device. Open the downloaded file, allow Install from Unknown Sources if prompted, and tap Install.
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing Accountability CTA -->
+    <section id="accountability" class="accountability-band">
+      <div class="container">
+        <div class="accountability-card" data-reveal="true">
+          <div class="section-kicker">Build With Confidence</div>
+          <h2>Your Home Deserves Full Accountability</h2>
+          <p>
+            You deserve to know how many blocks, bags of cement, and tonnes of sharp sand your project really needs before buying materials or paying contractors. Get clear, honest numbers in seconds &mdash; right from your phone or browser.
+          </p>
+          <div class="accountability-actions">
+            <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
+              <span class="btn-icon-chip" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="7" y1="17" x2="17" y2="7" />
+                  <polyline points="7 7 17 7 17 17" />
+                </svg>
+              </span>
+              Open App
+            </button>
+            <a href="./pricing" class="btn btn-outline-dark">
+              View Pricing &rarr;
+            </a>
           </div>
         </div>
       </div>
@@ -3622,8 +3908,10 @@
       }
     }
 
-    document.getElementById("updates-form").addEventListener("submit", submitUpdatesSignup);
-    document.getElementById("globalShareButtons").innerHTML = buildShareButtonsMarkup();
+    const updatesFormEl = document.getElementById("updates-form");
+    if (updatesFormEl) updatesFormEl.addEventListener("submit", submitUpdatesSignup);
+    const shareWrapEl = document.getElementById("globalShareButtons");
+    if (shareWrapEl) shareWrapEl.innerHTML = buildShareButtonsMarkup();
     setDemoStep(0);
     initReveal();
     initDemoVisibilityObserver();

@@ -12,6 +12,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INDEX_FILE = os.path.join(BASE_DIR, 'index.html')
 LOGIN_FILE = os.path.join(BASE_DIR, 'login', 'index.html')
 PRICING_FILE = os.path.join(BASE_DIR, 'pricing', 'index.html')
+NEWSLETTER_FILE = os.path.join(BASE_DIR, 'newsletter', 'index.html')
 LOCAL_APK_FILE = os.path.join(BASE_DIR, 'app-debug.apk')
 APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', 'APK_DOWNLOAD', 'app-debug.apk'))
 FALLBACK_APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', '.build-outputs', 'app-debug.apk'))
@@ -186,7 +187,7 @@ def build_download_html(apk_size_mb):
       <ol>
         <li><strong>Android Phone:</strong> Tap <strong>Download APK</strong>, open <code>BlockMaster.apk</code>, allow <em>Install from Unknown Sources</em> if prompted, and tap <strong>Install</strong>.</li>
         <li><strong>Laptop (PC/Mac):</strong> Download the file here and send <code>BlockMaster.apk</code> to your Android phone via WhatsApp or USB.</li>
-        <li><strong>iPhone / iPad:</strong> iOS cannot install Android <code>.apk</code> files directly — <a href="/webapp/?install=1" style="color:#2563EB;font-weight:700;">open the Web App</a> right in Safari (Add to Home Screen) or subscribe to <a href="/#updates" style="color:#2563EB;font-weight:700;">Product Updates</a>.</li>
+        <li><strong>iPhone / iPad:</strong> iOS cannot install Android <code>.apk</code> files directly — <a href="/webapp/?install=1" style="color:#2563EB;font-weight:700;">open the Web App</a> right in Safari (Add to Home Screen) or subscribe to <a href="/newsletter" style="color:#2563EB;font-weight:700;">Newsletter &amp; Release Updates</a>.</li>
       </ol>
     </div>
     <a href="/" class="back-link">&larr; Back to Landing Page</a>
@@ -377,6 +378,11 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self._send_html_headers(os.path.getsize(PRICING_FILE))
                 else:
                     self.send_error(404, 'Pricing Page Not Found')
+            elif req_path in ('/newsletter', '/newsletter/', '/newsletter/index.html'):
+                if os.path.exists(NEWSLETTER_FILE):
+                    self._send_html_headers(os.path.getsize(NEWSLETTER_FILE))
+                else:
+                    self.send_error(404, 'Newsletter Page Not Found')
             elif req_path in ('/signup', '/signup/'):
                 self.send_response(302)
                 self.send_header('Location', '/login?mode=signup')
@@ -427,6 +433,14 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self.wfile.write(content)
                 else:
                     self.send_error(404, 'Pricing Page Not Found')
+            elif req_path in ('/newsletter', '/newsletter/', '/newsletter/index.html'):
+                if os.path.exists(NEWSLETTER_FILE):
+                    with open(NEWSLETTER_FILE, 'rb') as f:
+                        content = f.read()
+                    self._send_html_headers(len(content))
+                    self.wfile.write(content)
+                else:
+                    self.send_error(404, 'Newsletter Page Not Found')
             elif req_path in ('/signup', '/signup/'):
                 self.send_response(302)
                 self.send_header('Location', '/login?mode=signup')

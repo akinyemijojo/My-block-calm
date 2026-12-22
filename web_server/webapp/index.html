@@ -963,6 +963,54 @@
       font-weight: 800;
       letter-spacing: 0.02em;
     }
+    .live-transcript {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(17,20,29,0.92);
+      border: 1px solid rgba(148,163,184,0.22);
+      border-radius: 16px;
+      padding: 12px 13px;
+      max-height: 205px;
+      min-height: 92px;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+    }
+    .live-msg {
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .live-msg-user {
+      align-self: flex-end;
+      max-width: 88%;
+      background: rgba(37,99,235,0.24);
+      border: 1px solid rgba(96,165,250,0.34);
+      color: #DBEAFE;
+      font-size: 12.2px;
+    }
+    .live-msg-ai {
+      align-self: flex-start;
+      max-width: 94%;
+      background: rgba(30,41,59,0.72);
+      border: 1px solid rgba(148,163,184,0.18);
+      color: #F8FAFC;
+    }
+    .live-msg-tag {
+      display: block;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0.72;
+      margin-bottom: 2px;
+    }
+    .voice-orb.vad-speech {
+      box-shadow: 0 0 64px rgba(16,185,129,0.92), 0 0 0 12px rgba(16,185,129,0.18);
+      transform: scale(1.06);
+    }
     .live-text-row {
       display: flex;
       gap: 8px;
@@ -1350,10 +1398,13 @@
         <div id="liveModeHint" style="margin-top:5px;font-size:11px;color:#94A3B8;text-align:center;max-width:340px;line-height:1.35;"></div>
       </div>
 
-      <div style="background:rgba(17,20,29,0.9);border:1px solid rgba(148,163,184,0.22);border-radius:16px;padding:13px 14px;max-height:170px;overflow-y:auto;">
-        <div id="liveUserCaption" style="font-size:12px;color:#94A3B8;margin-bottom:5px;word-break:break-word;"></div>
-        <div id="liveAiCaption" style="font-size:13.5px;color:#F8FAFC;line-height:1.5;word-break:break-word;">Hi! I'm BlockMaster Live. Tap the orb or type below to ask about blocks, cement, walls, or costs.</div>
-        <div id="liveErrorHint" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(239,68,68,0.28);font-size:11.5px;color:#FCA5A5;line-height:1.4;"></div>
+      <div id="liveCaptionCard" class="live-transcript" aria-live="polite">
+        <div id="liveTranscript" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="live-msg live-msg-ai"><span class="live-msg-tag">BlockMaster Live</span>Hi! I'm BlockMaster Live. Tap the orb or type below to ask about blocks, cement, walls, or costs.</div>
+        </div>
+        <div id="liveUserCaption" style="display:none;font-size:12px;color:#93C5FD;word-break:break-word;"></div>
+        <div id="liveAiCaption" style="display:none;font-size:13px;color:#F8FAFC;line-height:1.45;word-break:break-word;"></div>
+        <div id="liveErrorHint" style="display:none;margin-top:4px;padding-top:8px;border-top:1px solid rgba(239,68,68,0.28);font-size:11.5px;color:#FCA5A5;line-height:1.4;"></div>
       </div>
 
       <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
@@ -1576,15 +1627,34 @@
       liveNoSpeechRetries: 0,
       liveSilentEndRetries: 0,
       liveStartRetries: 0,
+      liveConsecutiveSrFailures: 0,
+      liveRecSeq: 0,
       liveLastStopAt: 0,
+      liveLastTtsEndAt: 0,
+      liveLastTtsCancelAt: 0,
       liveUserStopped: false,
       liveTurnCount: 0,
+      liveSessionHistory: [],
       liveMicGrantedOnce: false,
+      liveMicStartedOnce: false,
+      liveSharedStream: null,
+      liveSupervisorId: 0,
+      liveListenStartedAt: 0,
+      liveLastSpeechEventAt: 0,
+      liveTtsExpectedEndAt: 0,
+      liveThinkingStartedAt: 0,
+      liveLifecycleBound: false,
       liveStreamDone: true,
       liveAudioRecorder: null,
+      liveAudioStream: null,
       liveAudioChunks: [],
       liveAudioTimerId: 0,
       liveAudioSeconds: 0,
+      liveVadCtx: null,
+      liveVadRafId: 0,
+      liveVadIntervalId: 0,
+      liveVadActive: false,
+      liveSwReg: null,
       recognition: null,
       webAiConfig: {
         recaptchaSiteKey: (localStorage.getItem("bm_web_recaptcha_key") || "").trim(),
@@ -1715,6 +1785,7 @@
           if (waitingSwWorker) window.location.reload();
         });
         navigator.serviceWorker.register("./sw.js").then((reg) => {
+          state.liveSwReg = reg;
           if (reg.waiting && navigator.serviceWorker.controller) {
             waitingSwWorker = reg.waiting;
             showStatusBanner("A new version of Block Master is ready.", { showRefresh: true });
@@ -1728,6 +1799,11 @@
                 showStatusBanner("A new version of Block Master is ready.", { showRefresh: true });
               }
             });
+          });
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") {
+              try { reg.update(); } catch (_) {}
+            }
           });
         }).catch(() => {});
       }
@@ -7847,11 +7923,12 @@
       return full.trim();
     }
 
-    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, isExtraction, includeHistory = true, onChunk, thinkingLevel, timeoutMs, forceStream = false, abortSignal }) {
+    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, isExtraction, includeHistory = true, overrideHistory = null, onChunk, thinkingLevel, timeoutMs, forceStream = false, abortSignal }) {
+      const sourceMsgs = Array.isArray(overrideHistory) ? overrideHistory : state.aiMessages;
       const rawHistory = includeHistory
-        ? state.aiMessages.slice(-(isVoiceTurn ? 8 : 18)).map((m) => ({
+        ? sourceMsgs.slice(-(isVoiceTurn ? 12 : 18)).map((m) => ({
             role: m.role === "user" ? "user" : "model",
-            text: isVoiceTurn ? String(m.text || "").slice(0, 400) : String(m.text || "")
+            text: isVoiceTurn ? String(m.text || "").slice(0, 500) : String(m.text || "")
           })).filter((m) => m.text.trim())
         : [];
       // Normalize alternating roles & prevent duplicate trailing user prompt (common during live voice race)
@@ -9368,17 +9445,56 @@
       if (!hint) return;
       if (state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) {
         hint.textContent = isLiveAudioRecorderAvailable()
-          ? "Audio-note mode active (best for iPhone/PWA). Tap to record, tap again to send."
+          ? "Hands-free voice mode active (auto-sends when you pause). Tap orb anytime."
           : "Mic unavailable in this browser. Type your question below to hear BlockMaster Live.";
       } else {
-        hint.textContent = "Tap orb to speak or interrupt. Say anything about walls, blocks, or BOQ.";
+        hint.textContent = "Tap orb to speak or interrupt. Keeps listening automatically between turns.";
       }
+    }
+    function isMobileOrStandalone() {
+      const ua = navigator.userAgent || "";
+      return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || isStandaloneMode();
+    }
+    function scrollLiveTranscriptToBottom() {
+      const card = document.getElementById("liveCaptionCard");
+      if (!card) return;
+      requestAnimationFrame(() => { card.scrollTop = card.scrollHeight; });
+    }
+    function resetLiveTranscript(greeting = "Hi! I'm BlockMaster Live. Tap the orb or type below to ask about blocks, cement, walls, or costs.") {
+      const el = document.getElementById("liveTranscript");
+      if (el) {
+        el.innerHTML = `<div class="live-msg live-msg-ai"><span class="live-msg-tag">BlockMaster Live</span>${escapeHtml(greeting)}</div>`;
+      }
+      const uc = document.getElementById("liveUserCaption");
+      const ac = document.getElementById("liveAiCaption");
+      if (uc) { uc.textContent = ""; uc.style.display = "none"; }
+      if (ac) { ac.textContent = ""; ac.style.display = "none"; }
+      scrollLiveTranscriptToBottom();
+    }
+    function appendLiveTranscriptBubble(role, text, turnLabel = "") {
+      const el = document.getElementById("liveTranscript");
+      if (!el) return null;
+      const div = document.createElement("div");
+      div.className = "live-msg " + (role === "user" ? "live-msg-user" : "live-msg-ai");
+      const tag = document.createElement("span");
+      tag.className = "live-msg-tag";
+      tag.textContent = role === "user" ? (turnLabel ? `You • ${turnLabel}` : "You") : (turnLabel ? `BlockMaster Live • ${turnLabel}` : "BlockMaster Live");
+      const body = document.createElement("span");
+      body.className = "live-msg-body";
+      body.textContent = text;
+      div.appendChild(tag);
+      div.appendChild(body);
+      el.appendChild(div);
+      // Cap DOM bubbles for performance on long sessions
+      while (el.children.length > 24) el.removeChild(el.firstChild);
+      scrollLiveTranscriptToBottom();
+      return body;
     }
     function unlockLiveSpeechAudio() {
       if (!("speechSynthesis" in window)) return;
       try {
         window.speechSynthesis.getVoices();
-        if (typeof window.speechSynthesis.resume === "function") {
+        if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
           window.speechSynthesis.resume();
         }
         state.liveTtsUnlocked = true;
@@ -9397,28 +9513,167 @@
       el.textContent = `Turn ${count}`;
       el.style.display = "inline-flex";
     }
-    function scheduleLiveAutoListen(delayMs = 850) {
+    function isSharedStreamLive() {
+      const s = state.liveSharedStream;
+      if (!s || typeof s.getAudioTracks !== "function") return false;
+      const tracks = s.getAudioTracks();
+      return tracks.length > 0 && tracks.some((t) => t.readyState === "live");
+    }
+    function muteSharedStream(muted) {
+      const s = state.liveSharedStream;
+      if (!s || typeof s.getAudioTracks !== "function") return;
+      try {
+        s.getAudioTracks().forEach((t) => {
+          if (t.readyState === "live") t.enabled = !muted;
+        });
+      } catch (_) {}
+    }
+    function releaseSharedStream() {
+      const s = state.liveSharedStream;
+      state.liveSharedStream = null;
+      if (s && typeof s.getTracks === "function") {
+        try { s.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      }
+    }
+    function bindLiveLifecycleListeners() {
+      if (state.liveLifecycleBound) return;
+      state.liveLifecycleBound = true;
+      window.addEventListener("online", () => {
+        if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUserStopped) return;
+        setLiveErrorHint("");
+        if (state.liveMicStartedOnce && !state.liveRunning && !state.liveAudioRecorder && !state.liveAbortCtrl && !state.liveTtsSpeaking) {
+          finishLiveTurnToListen("BACK ONLINE • LISTENING...");
+        }
+      });
+      window.addEventListener("offline", () => {
+        if (!isLiveOverlayOpen()) return;
+        setLiveErrorHint("Offline — waiting for connection. I'll resume automatically once you're back online.");
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible") return;
+        if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUserStopped || !state.liveMicStartedOnce) return;
+        unlockLiveSpeechAudio();
+        if (state.liveVadCtx && state.liveVadCtx.state === "suspended") {
+          try { state.liveVadCtx.resume().catch(() => {}); } catch (_) {}
+        }
+        if (!state.liveTtsSpeaking && !state.liveAbortCtrl && !state.liveRunning && !state.liveAudioRecorder) {
+          scheduleLiveAutoListen(420);
+        }
+      });
+    }
+    function stopLiveSupervisor() {
+      if (state.liveSupervisorId) {
+        clearInterval(state.liveSupervisorId);
+        state.liveSupervisorId = 0;
+      }
+    }
+    function startLiveSupervisor() {
+      stopLiveSupervisor();
+      state.liveSupervisorId = setInterval(() => {
+        if (!isLiveOverlayOpen()) {
+          stopLiveSupervisor();
+          return;
+        }
+        if (!state.liveAutoListen || state.liveUserStopped || !state.liveMicStartedOnce) return;
+        if (!navigator.onLine) return;
+        const now = Date.now();
+
+        // 1. Recover hung TTS if browser dropped onend silently past watchdog
+        if (state.liveTtsSpeaking && state.liveTtsExpectedEndAt && now > state.liveTtsExpectedEndAt + 2500) {
+          cancelLiveTtsQueue();
+          finishLiveTurnToListen();
+          return;
+        }
+
+        // 2. Recover stuck THINKING state if no abort controller is actually active
+        if (state.livePhase === "THINKING" && !state.liveAbortCtrl) {
+          if (!state.liveThinkingStartedAt || (now - state.liveThinkingStartedAt) > 2500) {
+            finishLiveTurnToListen();
+          }
+          return;
+        }
+
+        // 3. Do not interrupt healthy active turn
+        if (state.liveAbortCtrl || state.liveTtsSpeaking) return;
+
+        // 4. Recover hung SpeechRecognition (neither result, error, nor end fired for >16s)
+        if (state.liveRunning && state.recognition) {
+          const lastEvt = Math.max(state.liveListenStartedAt || 0, state.liveLastSpeechEventAt || 0);
+          if (lastEvt && (now - lastEvt) > 16000) {
+            state.liveConsecutiveSrFailures = (state.liveConsecutiveSrFailures || 0) + 1;
+            stopLiveListening(false, true);
+            if (state.liveConsecutiveSrFailures >= 2 && isLiveAudioRecorderAvailable()) {
+              switchToVadFallback("Switched to always-on voice recorder for reliability.");
+            } else {
+              scheduleLiveAutoListen(450);
+            }
+          }
+          return;
+        }
+
+        // 5. Recover ghost LISTENING state (UI says listening, but no engine is attached)
+        if (state.livePhase === "LISTENING" && !state.liveRunning && !state.recognition && !state.liveAudioRecorder) {
+          scheduleLiveAutoListen(350);
+          return;
+        }
+
+        // 6. Never let overlay sit dead in PAUSED or ERROR when auto-listen is ON
+        if ((state.livePhase === "PAUSED" || state.livePhase === "ERROR") && !state.liveAutoTimerId && !state.liveAudioRecorder) {
+          scheduleLiveAutoListen(500);
+        }
+      }, 1500);
+    }
+    function scheduleLiveAutoListen(delayMs = null) {
       clearLiveAutoTimer();
       if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUserStopped) return;
-      if (state.liveUseAudioFallback && !state.liveMicGrantedOnce) return;
-      // Ensure Android/iOS audio route finishes settling after TTS/mic teardown
+      if (state.liveUseAudioFallback && !state.liveMicGrantedOnce && !isSharedStreamLive()) {
+        setLivePhase("PAUSED", "TAP ORB TO SPEAK");
+        return;
+      }
+      // Give mobile/PWA audio routes enough settle time after TTS or mic teardown
+      const baseDelay = delayMs !== null ? delayMs : (isMobileOrStandalone() ? 920 : 620);
       const sinceStop = Date.now() - (state.liveLastStopAt || 0);
-      const waitMs = Math.max(delayMs, sinceStop < 450 ? (480 - sinceStop) : 0);
+      const sinceTtsEnd = Date.now() - (state.liveLastTtsEndAt || 0);
+      const minAfterStop = isMobileOrStandalone() ? 520 : 340;
+      const minAfterTts = isMobileOrStandalone() ? 860 : 560;
+      const waitMs = Math.max(
+        baseDelay,
+        state.liveLastStopAt && sinceStop < minAfterStop ? (minAfterStop - sinceStop) : 0,
+        state.liveLastTtsEndAt && sinceTtsEnd < minAfterTts ? (minAfterTts - sinceTtsEnd) : 0
+      );
       const expectedSeq = state.liveTurnSeq || 0;
       state.liveAutoTimerId = setTimeout(() => {
         state.liveAutoTimerId = 0;
         if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUserStopped) return;
         if ((state.liveTurnSeq || 0) !== expectedSeq) return;
         if (state.liveRunning || state.liveTtsSpeaking || state.liveAbortCtrl || state.liveAudioRecorder) return;
-        if (state.livePhase === "PAUSED") {
+        if (state.livePhase === "PAUSED" || state.livePhase === "ERROR") {
           if (state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) {
-            // Audio-note fallback mode: only auto-restart safely if mic was already granted in this session
-            if (state.liveMicGrantedOnce) startLiveAudioCapture(true);
+            if (state.liveMicGrantedOnce || isSharedStreamLive()) startLiveAudioCapture(true);
+            else setLivePhase("PAUSED", "TAP ORB TO SPEAK");
           } else {
             startSpeechRecognition();
           }
         }
       }, waitMs);
+    }
+    function finishLiveTurnToListen(customLabel = "") {
+      if (!isLiveOverlayOpen()) return;
+      stopLiveTtsKeepAlive();
+      state.liveTtsExpectedEndAt = 0;
+      window.__bmActiveLiveUtt = null;
+      const nextTurnNum = (state.liveTurnCount || 0) + 1;
+      const readyLabel = customLabel || (
+        state.liveMuted
+          ? "MUTED • READY"
+          : (state.liveAutoListen && (!state.liveUseAudioFallback || state.liveMicGrantedOnce || isSharedStreamLive()))
+            ? `TURN ${nextTurnNum} • LISTENING NEXT...`
+            : "TAP ORB TO SPEAK"
+      );
+      setLivePhase("PAUSED", readyLabel);
+      if (state.liveAutoListen && !state.liveUserStopped) {
+        scheduleLiveAutoListen();
+      }
     }
     function stopLiveTtsKeepAlive() {
       if (state.liveTtsKeepAliveId) {
@@ -9429,7 +9684,7 @@
     function startLiveTtsKeepAlive() {
       stopLiveTtsKeepAlive();
       if (!("speechSynthesis" in window)) return;
-      // Classic Chromium/Android PWA workaround preventing speechSynthesis from silently pausing mid-utterance
+      // Chromium/Android PWA workaround preventing speechSynthesis from stalling mid-utterance
       state.liveTtsKeepAliveId = setInterval(() => {
         if (!state.liveTtsSpeaking || !isLiveOverlayOpen()) {
           stopLiveTtsKeepAlive();
@@ -9440,25 +9695,30 @@
             window.speechSynthesis.resume();
           }
         } catch (_) {}
-      }, 3500);
+      }, 2800);
     }
     function cancelLiveTtsQueue() {
       state.liveTtsUtteranceId = (state.liveTtsUtteranceId || 0) + 1;
       state.liveTtsQueue = [];
       state.liveTtsSpeaking = false;
+      state.liveTtsExpectedEndAt = 0;
       state.liveStreamDone = true;
       window.__bmActiveLiveUtt = null;
       stopLiveTtsKeepAlive();
       clearLiveAutoTimer();
       if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
-      if ("speechSynthesis" in window) {
+      // CRITICAL: Only call speechSynthesis.cancel() when actually speaking or pending!
+      // Calling cancel() unconditionally poisons Turn 2+ TTS on Android Chrome & Safari PWAs.
+      if ("speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
         try {
           window.speechSynthesis.cancel();
+          state.liveLastTtsCancelAt = Date.now();
         } catch (_) {}
       }
     }
     function abortActiveLiveTurn() {
       state.liveTurnSeq = (state.liveTurnSeq || 0) + 1;
+      state.liveThinkingStartedAt = 0;
       clearLiveAutoTimer();
       if (state.liveAbortCtrl) {
         try { state.liveAbortCtrl.abort(); } catch (_) {}
@@ -9488,14 +9748,25 @@
         openPaywallModal("Hands-Free Live Voice AI Chat is a Block Master Pro feature.");
         return;
       }
+      if (state.liveSwReg && typeof state.liveSwReg.update === "function") {
+        try { state.liveSwReg.update(); } catch (_) {}
+      }
+      bindLiveLifecycleListeners();
       unlockLiveSpeechAudio();
       state.liveUseAudioFallback = !isSpeechRecognitionAvailable();
       state.liveUserStopped = false;
       state.liveNoSpeechRetries = 0;
       state.liveSilentEndRetries = 0;
       state.liveStartRetries = 0;
+      state.liveConsecutiveSrFailures = 0;
       state.liveTurnCount = 0;
+      state.liveSessionHistory = [];
+      state.liveStreamDone = true;
+      state.liveMicStartedOnce = false;
+      state.liveThinkingStartedAt = 0;
+      state.liveTtsExpectedEndAt = 0;
       setLiveTurnBadge(0);
+      resetLiveTranscript();
       document.getElementById("liveVoiceOverlay").classList.add("open");
       updateLiveGenderUI();
       updateLiveAutoUI();
@@ -9503,16 +9774,28 @@
       setLiveErrorHint("");
       setLiveLatency(0);
       const micBtn = document.getElementById("liveMicActionBtn");
-      if (micBtn) micBtn.textContent = state.liveUseAudioFallback ? "Tap to Record" : "Start Listening";
-      setLivePhase("PAUSED", navigator.onLine ? "TAP ORB TO SPEAK" : "OFFLINE");
+      if (micBtn) micBtn.textContent = state.liveUseAudioFallback ? "Tap to Speak" : "Start Listening";
+      startLiveSupervisor();
       if (!navigator.onLine) {
-        setLiveErrorHint("No internet connection detected. Reconnect to use BlockMaster Live.");
+        setLivePhase("PAUSED", "OFFLINE • WAITING");
+        setLiveErrorHint("No internet connection detected. Reconnect and Live Voice will resume automatically.");
+        return;
+      }
+      // Opening Live Voice comes straight from a user tap — start listening right away!
+      state.liveMicStartedOnce = true;
+      setLivePhase("PAUSED", "STARTING MIC...");
+      if (state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) {
+        startLiveAudioCapture(false);
+      } else {
+        startSpeechRecognition();
       }
     };
     window.closeLiveVoiceOverlay = function () {
       state.liveUserStopped = true;
-      stopLiveListening(true);
+      stopLiveSupervisor();
+      stopLiveListening(true, true);
       stopLiveAudioCapture(true);
+      releaseSharedStream();
       abortActiveLiveTurn();
       document.getElementById("liveVoiceOverlay").classList.remove("open");
     };
@@ -9529,6 +9812,9 @@
       state.liveAutoListen = !state.liveAutoListen;
       localStorage.setItem("bm_live_auto", state.liveAutoListen ? "1" : "0");
       updateLiveAutoUI();
+      if (state.liveAutoListen && isLiveOverlayOpen() && !state.liveUserStopped && state.liveMicStartedOnce && !state.liveRunning && !state.liveAudioRecorder && !state.liveAbortCtrl && !state.liveTtsSpeaking) {
+        scheduleLiveAutoListen(250);
+      }
     };
     function updateLiveAutoUI() {
       const btn = document.getElementById("liveAutoBtn");
@@ -9540,25 +9826,30 @@
       state.liveMuted = !state.liveMuted;
       if (state.liveMuted) cancelLiveTtsQueue();
       document.getElementById("liveMuteBtn").textContent = state.liveMuted ? "Unmute Audio" : "Mute Audio";
-      if (state.liveMuted && state.livePhase === "SPEAKING") setLivePhase("PAUSED", "MUTED • TAP TO SPEAK");
+      if (state.liveMuted && state.livePhase === "SPEAKING") finishLiveTurnToListen("MUTED • READY");
     };
     function setLivePhase(phase, label) {
       state.livePhase = phase;
       const orb = document.getElementById("liveVoiceOrb");
-      if (orb) orb.className = "voice-orb " + phase.toLowerCase();
+      if (orb) {
+        orb.className = "voice-orb " + phase.toLowerCase();
+        if (phase !== "LISTENING") orb.classList.remove("vad-speech");
+      }
       const lbl = document.getElementById("livePhaseLabel");
       if (lbl) lbl.textContent = label;
     }
     window.handleLiveOrbTap = function () {
       unlockLiveSpeechAudio();
+      state.liveMicStartedOnce = true;
       if (state.livePhase === "SPEAKING" || state.livePhase === "THINKING") {
         abortActiveLiveTurn();
+        state.liveUserStopped = false;
         setLivePhase("PAUSED", "INTERRUPTED");
         setTimeout(() => {
-          if (isLiveOverlayOpen() && state.livePhase === "PAUSED" && !state.liveUseAudioFallback) {
+          if (isLiveOverlayOpen() && state.livePhase === "PAUSED") {
             window.toggleLiveListening();
           }
-        }, 120);
+        }, 260);
         return;
       }
       window.toggleLiveListening();
@@ -9584,7 +9875,7 @@
         if (clarityHints.some((h) => n.includes(h))) sc += 75;
         if (n.includes("natural") || n.includes("neural") || n.includes("enhanced") || n.includes("premium")) sc += 45;
         if (n.includes("google")) sc += 30;
-        if (avoidHints.some((h) => n.includes(h))) sc -= 120;
+        if (avoidHints.some((h) => h && n.includes(h))) sc -= 120;
         if (lang === "en-ng" || lang === "en-gb" || lang === "en-us") sc += 20;
         if (v.default) sc += 8;
         if (gender === "FEMALE") sc += (isF ? 140 : 0) - (isM ? 150 : 0);
@@ -9641,7 +9932,7 @@
         const mb = document.getElementById("liveMuteBtn");
         if (mb) mb.textContent = "Mute Audio";
       }
-      stopLiveListening();
+      stopLiveListening(false, true);
       stopLiveAudioCapture(true);
       cancelLiveTtsQueue();
       state.liveStreamDone = true;
@@ -9653,76 +9944,94 @@
       if (state.liveMuted || !("speechSynthesis" in window)) {
         state.liveTtsQueue = [];
         state.liveTtsSpeaking = false;
+        state.liveTtsExpectedEndAt = 0;
         stopLiveTtsKeepAlive();
-        if (state.liveStreamDone) {
-          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : (state.liveUseAudioFallback ? "READY • TAP TO RECORD" : "LISTENING NEXT..."));
-          scheduleLiveAutoListen(650);
-        }
+        if (state.liveStreamDone) finishLiveTurnToListen();
         return;
       }
       if (state.liveTtsSpeaking) return;
       const next = state.liveTtsQueue.shift();
       if (!next) {
-        if (state.liveStreamDone) {
-          stopLiveTtsKeepAlive();
-          window.__bmActiveLiveUtt = null;
-          setLivePhase("PAUSED", state.liveUseAudioFallback ? (state.liveMicGrantedOnce && state.liveAutoListen ? "READY • LISTENING NEXT" : "READY • TAP TO RECORD") : (state.liveAutoListen ? "LISTENING NEXT..." : "TAP ORB TO SPEAK"));
-          scheduleLiveAutoListen(850);
-        }
+        if (state.liveStreamDone) finishLiveTurnToListen();
         return;
       }
 
-      // Release mic before speaking so mobile devices route audio to loudspeaker instead of quiet earpiece
+      // Mute/release mic before speaking so mobile routes audio cleanly to loudspeaker with zero echo
       clearLiveAutoTimer();
-      if (state.liveRunning) stopLiveListening(false);
+      muteSharedStream(true);
+      if (state.liveRunning) stopLiveListening(false, true);
       if (state.liveAudioRecorder) stopLiveAudioCapture(true);
 
       const myUttId = (state.liveTtsUtteranceId = (state.liveTtsUtteranceId || 0) + 1);
-      const utt = new SpeechSynthesisUtterance(next);
-      // Persist active utterance globally so Chromium/Android GC never drops onend mid-sentence
-      window.__bmActiveLiveUtt = utt;
-      const v = pickSpeechVoice(state.liveGender);
-      if (v) {
-        utt.voice = v;
-        if (v.lang) utt.lang = v.lang;
-      } else {
-        utt.lang = "en-US";
-      }
-      utt.volume = 1.0;
-      utt.pitch = state.liveGender === "MALE" ? 0.96 : 1.02;
-      utt.rate = 0.96;
+      const maxWaitMs = Math.max(4500, Math.min(22000, next.length * 118));
       state.liveTtsSpeaking = true;
+      state.liveTtsExpectedEndAt = Date.now() + maxWaitMs + 500;
       setLivePhase("SPEAKING", "SPEAKING • TAP ORB TO INTERRUPT");
       startLiveTtsKeepAlive();
 
-      let finished = false;
-      const finishChunk = (fromWatchdog = false) => {
-        if (finished || myUttId !== state.liveTtsUtteranceId) return;
-        finished = true;
-        if (window.__bmActiveLiveUtt === utt) window.__bmActiveLiveUtt = null;
-        if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
-        if (fromWatchdog && "speechSynthesis" in window) {
-          try { window.speechSynthesis.cancel(); } catch (_) {}
+      const speakWithRetry = (isRetry = false) => {
+        if (myUttId !== state.liveTtsUtteranceId || !isLiveOverlayOpen()) return;
+        const startedAt = Date.now();
+        state.liveTtsExpectedEndAt = startedAt + maxWaitMs + 500;
+        const utt = new SpeechSynthesisUtterance(next);
+        // Keep active utterance strongly referenced so Chromium/Android GC never drops onend
+        window.__bmActiveLiveUtt = utt;
+        const v = pickSpeechVoice(state.liveGender);
+        if (v) {
+          utt.voice = v;
+          if (v.lang) utt.lang = v.lang;
+        } else {
+          utt.lang = "en-US";
         }
-        state.liveTtsSpeaking = false;
-        state.liveLastStopAt = Date.now();
-        drainLiveTtsQueue();
-      };
-      utt.onend = () => finishChunk(false);
-      utt.onerror = () => finishChunk(false);
-      // Watchdog prevents stuck SPEAKING state on iOS/Android PWAs when onend silently drops
-      const maxWaitMs = Math.max(4500, Math.min(22000, next.length * 118));
-      if (state.liveTtsWatchdogId) clearTimeout(state.liveTtsWatchdogId);
-      state.liveTtsWatchdogId = setTimeout(() => finishChunk(true), maxWaitMs);
+        utt.volume = 1.0;
+        utt.pitch = state.liveGender === "MALE" ? 0.96 : 1.02;
+        utt.rate = 0.96;
 
-      try {
-        if (typeof window.speechSynthesis.resume === "function") {
-          window.speechSynthesis.resume();
+        let finished = false;
+        const finishChunk = (fromWatchdog = false, hadError = false) => {
+          if (finished || myUttId !== state.liveTtsUtteranceId) return;
+          finished = true;
+          if (window.__bmActiveLiveUtt === utt) window.__bmActiveLiveUtt = null;
+          if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
+          if (fromWatchdog && "speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+            try { window.speechSynthesis.cancel(); state.liveLastTtsCancelAt = Date.now(); } catch (_) {}
+          }
+          // Chromium Turn 2 recovery: if speak() errored immediately (<260ms) after a prior cancel, retry once
+          if (hadError && !isRetry && (Date.now() - startedAt) < 280 && isLiveOverlayOpen() && !state.liveMuted) {
+            setTimeout(() => speakWithRetry(true), 260);
+            return;
+          }
+          state.liveTtsSpeaking = false;
+          state.liveTtsExpectedEndAt = 0;
+          const now = Date.now();
+          state.liveLastStopAt = now;
+          state.liveLastTtsEndAt = now;
+          drainLiveTtsQueue();
+        };
+        utt.onend = () => finishChunk(false, false);
+        utt.onerror = (ev) => {
+          const code = String(ev?.error || "");
+          finishChunk(false, code !== "canceled" && code !== "interrupted");
+        };
+        if (state.liveTtsWatchdogId) clearTimeout(state.liveTtsWatchdogId);
+        state.liveTtsWatchdogId = setTimeout(() => finishChunk(true, false), maxWaitMs);
+
+        try {
+          if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+            window.speechSynthesis.resume();
+          }
+          window.speechSynthesis.speak(utt);
+        } catch (_) {
+          finishChunk(false, true);
         }
-        window.speechSynthesis.speak(utt);
-      } catch (_) {
-        finishChunk(false);
-      }
+      };
+
+      // If speechSynthesis was just cancelled or mic was just stopped, wait briefly for mobile audio route switch
+      const sinceCancel = Date.now() - (state.liveLastTtsCancelAt || 0);
+      const sinceMic = Date.now() - (state.liveLastStopAt || 0);
+      const delay = Math.max(sinceCancel < 240 ? (250 - sinceCancel) : 0, sinceMic < 200 ? (210 - sinceMic) : 0);
+      if (delay > 0) setTimeout(() => speakWithRetry(false), delay);
+      else speakWithRetry(false);
     }
 
     function enqueueLiveSentence(sentence) {
@@ -9733,6 +10042,22 @@
       drainLiveTtsQueue();
     }
 
+    function switchToVadFallback(reasonText = "") {
+      if (!isLiveAudioRecorderAvailable()) return false;
+      state.liveUseAudioFallback = true;
+      state.liveConsecutiveSrFailures = 0;
+      updateLiveModeHint();
+      if (reasonText) setLiveErrorHint(reasonText);
+      const mb = document.getElementById("liveMicActionBtn");
+      if (mb) mb.textContent = "Tap to Speak";
+      if (isLiveOverlayOpen() && !state.liveUserStopped && state.liveAutoListen) {
+        startLiveAudioCapture(true);
+      } else {
+        setLivePhase("PAUSED", "TAP ORB TO SPEAK");
+      }
+      return true;
+    }
+
     function startSpeechRecognition() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
@@ -9741,20 +10066,35 @@
         startLiveAudioCapture(false);
         return;
       }
+      if (!isLiveOverlayOpen() || state.liveTtsSpeaking || state.liveAbortCtrl) return;
       state.liveUserStopped = false;
+      state.liveMicStartedOnce = true;
       clearLiveAutoTimer();
       stopLiveListening(false, true);
+
+      // Avoid cancelling speechSynthesis synchronously right before rec.start() on Android Chrome/PWA
       if ("speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
-        try { window.speechSynthesis.cancel(); } catch (_) {}
+        try { window.speechSynthesis.cancel(); state.liveLastTtsCancelAt = Date.now(); } catch (_) {}
+        const expectedSeq = state.liveTurnSeq || 0;
+        setLivePhase("PAUSED", "PREPARING MIC...");
+        setTimeout(() => {
+          if (isLiveOverlayOpen() && !state.liveUserStopped && (state.liveTurnSeq || 0) === expectedSeq && !state.liveTtsSpeaking && !state.liveAbortCtrl) {
+            startSpeechRecognition();
+          }
+        }, 320);
+        return;
       }
+
       setLiveErrorHint("");
       let rec;
       try { rec = new SR(); } catch (_) {
-        state.liveUseAudioFallback = true;
-        updateLiveModeHint();
-        startLiveAudioCapture(false);
+        switchToVadFallback("Switched to always-on voice recorder for smooth multi-turn listening.");
         return;
       }
+      const myRecSeq = (state.liveRecSeq = (state.liveRecSeq || 0) + 1);
+      const startedAt = Date.now();
+      state.liveListenStartedAt = startedAt;
+      state.liveLastSpeechEventAt = startedAt;
       rec.lang = "en-US";
       rec.interimResults = true;
       rec.continuous = false;
@@ -9763,104 +10103,116 @@
       let handled = false;
       state.recognition = rec;
       state.liveRunning = true;
+
+      const uc = document.getElementById("liveUserCaption");
+      if (uc) { uc.textContent = ""; uc.style.display = "none"; }
+
+      const nextTurnNum = (state.liveTurnCount || 0) + 1;
       const micBtn = document.getElementById("liveMicActionBtn");
       if (micBtn) micBtn.textContent = "Stop Listening";
-      setLivePhase("LISTENING", state.liveTurnCount > 0 ? `TURN ${state.liveTurnCount + 1} • LISTENING...` : "LISTENING...");
+      setLivePhase("LISTENING", state.liveTurnCount > 0 ? `TURN ${nextTurnNum} • LISTENING...` : "LISTENING...");
+
+      const isCurrent = () => state.recognition === rec && state.liveRecSeq === myRecSeq;
+
+      const handleSrFlake = (code) => {
+        // On Android Chrome / PWAs, SpeechRecognition can abort or close immediately (<1s) on any turn.
+        // Auto-switch smoothly to the warm-stream Web Audio VAD recorder so listening never dies!
+        const elapsed = Date.now() - startedAt;
+        if (code === "aborted" || code === "audio-capture" || code === "network" || code === "start-err" || elapsed < 1000) {
+          state.liveConsecutiveSrFailures = (state.liveConsecutiveSrFailures || 0) + 1;
+          if (state.liveConsecutiveSrFailures >= 2 && isLiveAudioRecorderAvailable()) {
+            switchToVadFallback("Switched to always-on voice recorder mode for reliable hands-free listening.");
+            return true;
+          }
+        }
+        return false;
+      };
+
+      const retryListenSoon = (kind, delay) => {
+        if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUserStopped || state.liveTtsSpeaking || state.liveAbortCtrl) return;
+        const clamped = Math.min(2200, Math.max(450, delay));
+        const label = kind === "no-speech" ? `TURN ${nextTurnNum} • LISTENING...` : `TURN ${nextTurnNum} • RE-LISTENING...`;
+        setLivePhase("PAUSED", label);
+        scheduleLiveAutoListen(clamped);
+      };
 
       rec.onresult = (e) => {
-        if (state.recognition !== rec) return;
+        if (!isCurrent()) return;
+        state.liveLastSpeechEventAt = Date.now();
         let interim = "", finalTxt = "";
-        for (let i = e.resultIndex || 0; i < (e.results?.length || 0); i++) {
+        for (let i = 0; i < (e.results?.length || 0); i++) {
           const r = e.results[i];
           const seg = r?.[0]?.transcript || "";
-          if (r.isFinal) finalTxt += seg;
+          if (r.isFinal) finalTxt += seg + " ";
           else interim += seg;
         }
-        latestTranscript = (finalTxt || interim).trim();
-        if (latestTranscript) {
+        const combined = (finalTxt || interim).replace(/\s+/g, " ").trim();
+        if (combined) {
+          latestTranscript = combined;
           state.liveNoSpeechRetries = 0;
           state.liveSilentEndRetries = 0;
           state.liveStartRetries = 0;
-          document.getElementById("liveUserCaption").textContent = "You: " + latestTranscript;
+          state.liveConsecutiveSrFailures = 0;
+          if (uc) {
+            uc.textContent = "Hearing: " + combined;
+            uc.style.display = "block";
+            scrollLiveTranscriptToBottom();
+          }
         }
-        if (finalTxt.trim() && !handled) {
+        if (finalTxt.trim() && /[a-zA-Z0-9]/.test(finalTxt) && !handled) {
           handled = true;
+          if (uc) { uc.textContent = ""; uc.style.display = "none"; }
           stopLiveListening(false, false);
-          handleLiveSpokenTurn(finalTxt.trim());
+          handleLiveSpokenTurn(finalTxt.replace(/\s+/g, " ").trim());
         }
       };
 
       rec.onerror = (e) => {
-        if (state.recognition !== rec) return;
+        if (!isCurrent()) return;
         const code = e?.error || "";
         stopLiveListening(false, false);
         if (handled) return;
-        if (code === "aborted") {
-          if (isLiveOverlayOpen() && state.liveAutoListen && !state.liveUserStopped && !state.liveTtsSpeaking && !state.liveAbortCtrl && (state.liveSilentEndRetries || 0) < 3) {
-            state.liveSilentEndRetries = (state.liveSilentEndRetries || 0) + 1;
-            setLivePhase("PAUSED", "RE-LISTENING...");
-            scheduleLiveAutoListen(700);
-          }
-          return;
-        }
-        if (code === "no-speech") {
-          if (state.liveAutoListen && !state.liveUserStopped && (state.liveNoSpeechRetries || 0) < 4) {
-            state.liveNoSpeechRetries = (state.liveNoSpeechRetries || 0) + 1;
-            setLivePhase("PAUSED", "STILL LISTENING...");
-            scheduleLiveAutoListen(550 + state.liveNoSpeechRetries * 220);
-          } else {
-            setLivePhase("PAUSED", "PAUSED • TAP ORB TO CONTINUE");
-            setLiveErrorHint("Still there? Tap the orb anytime to keep talking.");
-          }
-          return;
-        }
         if (code === "not-allowed") {
           state.liveUserStopped = true;
           setLivePhase("ERROR", "MIC BLOCKED");
-          setLiveErrorHint("Allow Microphone permission in your browser/app settings, or type your question below.");
-          return;
-        }
-        if (code === "audio-capture" || code === "network") {
-          if (state.liveAutoListen && !state.liveUserStopped && (state.liveStartRetries || 0) < 2) {
-            state.liveStartRetries = (state.liveStartRetries || 0) + 1;
-            setLivePhase("PAUSED", "RECONNECTING MIC...");
-            scheduleLiveAutoListen(900);
-            return;
-          }
-          setLivePhase("PAUSED", "TAP ORB TO SPEAK");
-          setLiveErrorHint(code === "network" ? "Speech service hiccuped — tap the orb to speak again." : "Mic was briefly busy — tap the orb to continue.");
+          setLiveErrorHint("Allow Microphone permission in your browser/app settings, then tap the orb or type below.");
           return;
         }
         if (code === "service-not-allowed") {
-          if (isLiveAudioRecorderAvailable()) {
-            state.liveUseAudioFallback = true;
-            updateLiveModeHint();
-            const mb = document.getElementById("liveMicActionBtn");
-            if (mb) mb.textContent = "Tap to Record";
-            setLiveErrorHint("Live speech service unavailable in this PWA. Switched to direct Audio Note mode — tap to record.");
-            setLivePhase("PAUSED", "TAP TO RECORD AUDIO");
-            return;
-          }
+          if (switchToVadFallback("Live speech service unavailable in this PWA. Switched to always-on recorder.")) return;
         }
-        setLivePhase("ERROR", "MIC ERROR");
-        setLiveErrorHint(`Voice recognition error (${code || "unknown"}). Tap orb to retry or type below.`);
+        if (code === "aborted") {
+          if (handleSrFlake("aborted")) return;
+          state.liveSilentEndRetries = (state.liveSilentEndRetries || 0) + 1;
+          retryListenSoon("aborted", 650 + Math.min(state.liveSilentEndRetries, 5) * 200);
+          return;
+        }
+        if (code === "no-speech") {
+          state.liveNoSpeechRetries = (state.liveNoSpeechRetries || 0) + 1;
+          retryListenSoon("no-speech", 500 + Math.min(state.liveNoSpeechRetries, 5) * 180);
+          return;
+        }
+        if (code === "audio-capture" || code === "network") {
+          if (handleSrFlake(code)) return;
+          state.liveStartRetries = (state.liveStartRetries || 0) + 1;
+          retryListenSoon(code, 900 + Math.min(state.liveStartRetries, 4) * 250);
+          return;
+        }
+        if (handleSrFlake(code || "unknown")) return;
+        retryListenSoon("recover", 1000);
       };
 
       rec.onend = () => {
-        if (state.recognition !== rec) return;
-        const stillRunning = state.liveRunning;
-        if (stillRunning) stopLiveListening(false, false);
-        if (!handled && latestTranscript.trim()) {
+        if (!isCurrent()) return;
+        if (state.liveRunning) stopLiveListening(false, false);
+        if (uc) { uc.textContent = ""; uc.style.display = "none"; }
+        if (!handled && latestTranscript.trim() && /[a-zA-Z0-9]/.test(latestTranscript)) {
           handled = true;
           handleLiveSpokenTurn(latestTranscript.trim());
         } else if (!handled && isLiveOverlayOpen()) {
-          if (state.liveAutoListen && !state.liveUserStopped && !state.liveTtsSpeaking && !state.liveAbortCtrl && (state.liveSilentEndRetries || 0) < 4) {
-            state.liveSilentEndRetries = (state.liveSilentEndRetries || 0) + 1;
-            setLivePhase("PAUSED", "LISTENING AGAIN...");
-            scheduleLiveAutoListen(620);
-          } else {
-            setLivePhase("PAUSED", "TAP ORB TO SPEAK");
-          }
+          if (handleSrFlake("silent-end")) return;
+          state.liveSilentEndRetries = (state.liveSilentEndRetries || 0) + 1;
+          retryListenSoon("silent-end", 580 + Math.min(state.liveSilentEndRetries, 5) * 180);
         }
       };
 
@@ -9869,16 +10221,27 @@
         state.liveStartRetries = 0;
       } catch (startErr) {
         stopLiveListening(false, true);
-        if ((startErr?.name === "InvalidStateError" || /already started/i.test(String(startErr?.message || ""))) && (state.liveStartRetries || 0) < 3) {
-          state.liveStartRetries = (state.liveStartRetries || 0) + 1;
-          setLivePhase("PAUSED", "RECONNECTING MIC...");
-          scheduleLiveAutoListen(800);
-          return;
-        }
-        state.liveStartRetries = 0;
-        setLivePhase("PAUSED", "TAP ORB TO SPEAK");
-        setLiveErrorHint("Tap the orb to start listening for your next question.");
+        if (handleSrFlake("start-err")) return;
+        state.liveStartRetries = (state.liveStartRetries || 0) + 1;
+        retryListenSoon("start-err", 750 + Math.min(state.liveStartRetries, 4) * 250);
       }
+    }
+
+    function teardownLiveVad() {
+      if (state.liveVadRafId) {
+        cancelAnimationFrame(state.liveVadRafId);
+        state.liveVadRafId = 0;
+      }
+      if (state.liveVadIntervalId) {
+        clearInterval(state.liveVadIntervalId);
+        state.liveVadIntervalId = 0;
+      }
+      if (state.liveVadCtx) {
+        try { state.liveVadCtx.close(); } catch (_) {}
+        state.liveVadCtx = null;
+      }
+      state.liveVadActive = false;
+      document.getElementById("liveVoiceOrb")?.classList.remove("vad-speech");
     }
 
     async function startLiveAudioCapture(isAutoRetry = false) {
@@ -9890,74 +10253,224 @@
         }
         return;
       }
+      if (!isLiveOverlayOpen() || state.liveTtsSpeaking || state.liveAbortCtrl) return;
       state.liveUserStopped = false;
+      state.liveMicStartedOnce = true;
+      stopLiveAudioCapture(true);
       setLiveErrorHint("");
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        state.liveMicGrantedOnce = true;
-        state.liveAudioChunks = [];
-        const preferredMime = pickRecorderMimeType();
-        const mr = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
-        mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.liveAudioChunks.push(e.data); };
-        mr.onstop = () => {
-          try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
-        };
-        state.liveAudioRecorder = mr;
-        state.liveAudioSeconds = 0;
-        mr.start(200);
-        const mb = document.getElementById("liveMicActionBtn");
-        if (mb) mb.textContent = "Send Audio (0s)";
-        setLivePhase("LISTENING", "RECORDING • TAP TO SEND");
-        clearInterval(state.liveAudioTimerId);
-        state.liveAudioTimerId = setInterval(() => {
-          state.liveAudioSeconds++;
-          const btn = document.getElementById("liveMicActionBtn");
-          if (btn) btn.textContent = `Send Audio (${state.liveAudioSeconds}s)`;
-          if (state.liveAudioSeconds >= 25) stopLiveAudioCapture(false);
-        }, 1000);
-      } catch (_) {
-        if (isAutoRetry) {
-          // Graceful fallback if iOS Safari blocks background getUserMedia without a tap gesture
-          setLivePhase("PAUSED", "READY • TAP TO RECORD");
+
+      // Reuse warm shared mic stream whenever live so Turn 2+ NEVER triggers permission blocks on iOS/Android!
+      let stream = isSharedStreamLive() ? state.liveSharedStream : null;
+      if (stream) {
+        muteSharedStream(false);
+      } else {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+          state.liveSharedStream = stream;
+        } catch (micErr) {
+          const denied = micErr?.name === "NotAllowedError" || micErr?.name === "PermissionDeniedError";
+          if (denied) {
+            state.liveUserStopped = true;
+            setLivePhase("ERROR", "MIC BLOCKED");
+            setLiveErrorHint("Allow Microphone permission in your browser/app settings, then tap the orb.");
+            return;
+          }
+          if (isAutoRetry) {
+            setLivePhase("PAUSED", "READY • TAP TO SPEAK");
+            state.liveMicGrantedOnce = false;
+            return;
+          }
+          setLivePhase("ERROR", "MIC BUSY");
+          setLiveErrorHint("Could not access microphone right now — tap the orb to retry.");
           return;
         }
-        setLivePhase("ERROR", "MIC PERMISSION DENIED");
-        setLiveErrorHint("Enable Microphone access in your device or browser settings, or type your question below.");
       }
+      if (!isLiveOverlayOpen() || state.liveUserStopped || state.liveTtsSpeaking || state.liveAbortCtrl) {
+        muteSharedStream(true);
+        return;
+      }
+      state.liveMicGrantedOnce = true;
+      state.liveAudioStream = stream;
+      state.liveAudioChunks = [];
+      let mr;
+      try {
+        const preferredMime = pickRecorderMimeType();
+        mr = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+      } catch (_) {
+        // Retry once without mimeType option if the device rejected the codec
+        try {
+          mr = new MediaRecorder(stream);
+        } catch (_2) {
+          muteSharedStream(true);
+          state.liveAudioStream = null;
+          setLivePhase("ERROR", "RECORDER ERROR");
+          setLiveErrorHint("Could not start audio recorder. Type your question below.");
+          return;
+        }
+      }
+      mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.liveAudioChunks.push(e.data); };
+      mr.onstop = () => {
+        if (state.liveSharedStream !== stream) {
+          try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        }
+      };
+      state.liveAudioRecorder = mr;
+      state.liveAudioSeconds = 0;
+      state.liveVadActive = false;
+      let vadHasSpoken = false;
+      let vadLastSpeechAt = Date.now();
+      const vadStartedAt = Date.now();
+      let noiseFloor = 0.012;
+      let noiseSamples = 0;
+
+      try {
+        mr.start(200);
+      } catch (_) {
+        releaseSharedStream();
+        state.liveAudioRecorder = null;
+        state.liveAudioStream = null;
+        if (!isAutoRetry) scheduleLiveAutoListen(600);
+        return;
+      }
+      const nextTurnNum = (state.liveTurnCount || 0) + 1;
+      const mb = document.getElementById("liveMicActionBtn");
+      if (mb) mb.textContent = "Send Audio (0s)";
+      setLivePhase("LISTENING", state.liveTurnCount > 0 ? `TURN ${nextTurnNum} • LISTENING...` : "LISTENING • SPEAK NOW");
+
+      // Web Audio AnalyserNode VAD driven by setInterval (immune to background rAF throttling!)
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          if (ctx.state === "suspended") ctx.resume().catch(() => {});
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          src.connect(analyser);
+          state.liveVadCtx = ctx;
+          const samples = new Uint8Array(analyser.fftSize);
+          const orb = document.getElementById("liveVoiceOrb");
+          const tickVad = () => {
+            if (state.liveAudioRecorder !== mr || !isLiveOverlayOpen()) {
+              teardownLiveVad();
+              return;
+            }
+            if (ctx.state === "suspended") ctx.resume().catch(() => {});
+            analyser.getByteTimeDomainData(samples);
+            let sum = 0;
+            for (let i = 0; i < samples.length; i++) {
+              const v = (samples[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / samples.length);
+            const now = Date.now();
+            const elapsed = now - vadStartedAt;
+            if (elapsed < 450 && !vadHasSpoken) {
+              noiseSamples++;
+              noiseFloor = ((noiseFloor * (noiseSamples - 1)) + Math.min(rms, 0.045)) / noiseSamples;
+            }
+            const threshold = Math.max(0.025, noiseFloor * 2.5);
+            if (rms > threshold && elapsed > 260) {
+              vadLastSpeechAt = now;
+              if (!vadHasSpoken) {
+                vadHasSpoken = true;
+                state.liveVadActive = true;
+                setLivePhase("LISTENING", `TURN ${nextTurnNum} • HEARING YOU...`);
+              }
+              orb?.classList.add("vad-speech");
+            } else {
+              orb?.classList.remove("vad-speech");
+            }
+            // Auto-send ~1.4s after user finishes speaking
+            if (vadHasSpoken && (now - vadLastSpeechAt) >= 1400) {
+              stopLiveAudioCapture(false);
+              return;
+            }
+            // Silence recycle: NEVER stop permanently — cleanly re-arm listening!
+            if (!vadHasSpoken && elapsed >= 10000) {
+              stopLiveAudioCapture(true);
+              if (state.liveAutoListen && !state.liveUserStopped) {
+                setLivePhase("PAUSED", `TURN ${nextTurnNum} • LISTENING...`);
+                scheduleLiveAutoListen(350);
+              } else {
+                setLivePhase("PAUSED", "PAUSED • TAP ORB TO SPEAK");
+              }
+            }
+          };
+          state.liveVadIntervalId = setInterval(tickVad, 110);
+        }
+      } catch (_) {
+        setLiveErrorHint("Tap the orb when you finish speaking to send.");
+      }
+
+      clearInterval(state.liveAudioTimerId);
+      state.liveAudioTimerId = setInterval(() => {
+        if (state.liveAudioRecorder !== mr) return;
+        state.liveAudioSeconds++;
+        const btn = document.getElementById("liveMicActionBtn");
+        if (btn) btn.textContent = `Send Audio (${state.liveAudioSeconds}s)`;
+        if (state.liveAudioSeconds >= 25) stopLiveAudioCapture(false);
+      }, 1000);
     }
 
     function stopLiveAudioCapture(cancelOnly) {
       clearInterval(state.liveAudioTimerId);
       state.liveAudioTimerId = 0;
+      teardownLiveVad();
       const mr = state.liveAudioRecorder;
       state.liveAudioRecorder = null;
+      const oldStream = state.liveAudioStream;
+      state.liveAudioStream = null;
       state.liveLastStopAt = Date.now();
       const mb = document.getElementById("liveMicActionBtn");
-      if (mb) mb.textContent = state.liveUseAudioFallback ? "Tap to Record" : "Start Listening";
-      if (!mr) return;
+      if (mb) mb.textContent = state.liveUseAudioFallback ? "Tap to Speak" : "Start Listening";
+      // Keep warm shared stream alive (just muted) for instant, permission-safe Turn 2+ listening!
+      if (state.liveSharedStream && oldStream === state.liveSharedStream) {
+        muteSharedStream(true);
+      }
+      if (!mr) {
+        if (oldStream && oldStream !== state.liveSharedStream) {
+          try { oldStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        }
+        return;
+      }
       if (cancelOnly) {
-        mr.onstop = () => { try { mr.stream.getTracks().forEach((t) => t.stop()); } catch (_) {} };
+        mr.onstop = () => {
+          if (oldStream && oldStream !== state.liveSharedStream) {
+            try { oldStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+          }
+        };
         try { if (mr.state !== "inactive") mr.stop(); } catch (_) {}
         state.liveAudioChunks = [];
         return;
       }
       const dur = Math.max(1, state.liveAudioSeconds);
       mr.onstop = () => {
-        try { mr.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        if (oldStream && oldStream !== state.liveSharedStream) {
+          try { oldStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        }
         const rawMime = mr.mimeType || state.liveAudioChunks[0]?.type || "audio/webm";
         const cleanMime = rawMime.split(";")[0] || "audio/webm";
         const blob = new Blob(state.liveAudioChunks, { type: cleanMime });
         state.liveAudioChunks = [];
-        if (!blob || blob.size < 128) {
-          setLivePhase("PAUSED", "AUDIO TOO SHORT • TRY AGAIN");
+        if (!blob || blob.size < 180) {
+          setLivePhase("PAUSED", "LISTENING AGAIN...");
+          if (state.liveAutoListen && !state.liveUserStopped) scheduleLiveAutoListen(420);
           return;
         }
         const reader = new FileReader();
         reader.onload = () => {
           const dataUrl = String(reader.result || "");
           const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-          if (b64.length < 40) { setLivePhase("PAUSED", "NO AUDIO CAPTURED"); return; }
+          if (b64.length < 60) {
+            setLivePhase("PAUSED", "LISTENING AGAIN...");
+            if (state.liveAutoListen && !state.liveUserStopped) scheduleLiveAutoListen(420);
+            return;
+          }
           handleLiveSpokenTurn(`🎤 Live Voice (${dur}s)`, { inlineData: { mimeType: cleanMime, data: b64 } });
+        };
+        reader.onerror = () => {
+          if (state.liveAutoListen && !state.liveUserStopped) finishLiveTurnToListen("LISTENING AGAIN...");
         };
         reader.readAsDataURL(blob);
       };
@@ -9966,6 +10479,7 @@
 
     window.toggleLiveListening = function () {
       unlockLiveSpeechAudio();
+      state.liveMicStartedOnce = true;
       if (state.liveAudioRecorder) {
         stopLiveAudioCapture(false);
         return;
@@ -9974,12 +10488,14 @@
         state.liveUserStopped = true;
         clearLiveAutoTimer();
         stopLiveListening(true, true);
+        releaseSharedStream();
         return;
       }
       state.liveUserStopped = false;
       state.liveNoSpeechRetries = 0;
       state.liveSilentEndRetries = 0;
       state.liveStartRetries = 0;
+      state.liveConsecutiveSrFailures = 0;
       if (state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) {
         startLiveAudioCapture(false);
       } else {
@@ -9993,7 +10509,7 @@
       if (userInitiated) state.liveUserStopped = true;
       const btn = document.getElementById("liveMicActionBtn");
       if (btn && !state.liveAudioRecorder) {
-        btn.textContent = state.liveUseAudioFallback ? "Tap to Record" : "Start Listening";
+        btn.textContent = state.liveUseAudioFallback ? "Tap to Speak" : "Start Listening";
       }
       if (state.recognition) {
         const old = state.recognition;
@@ -10011,6 +10527,7 @@
 
     window.sendLiveTextPrompt = function () {
       unlockLiveSpeechAudio();
+      state.liveMicStartedOnce = true;
       const inp = document.getElementById("liveTextInput");
       const val = (inp?.value || "").trim();
       if (!val) return;
@@ -10023,6 +10540,7 @@
       const val = String(text || "").trim();
       if (!val) return;
       unlockLiveSpeechAudio();
+      state.liveMicStartedOnce = true;
       stopLiveListening(false, true);
       stopLiveAudioCapture(true);
       handleLiveSpokenTurn(val);
@@ -10035,29 +10553,39 @@
         return;
       }
       if (!navigator.onLine) {
-        setLivePhase("ERROR", "OFFLINE");
-        setLiveErrorHint("You are offline. Reconnect to talk with BlockMaster Live.");
+        setLivePhase("PAUSED", "OFFLINE • WAITING");
+        setLiveErrorHint("You are offline. Reconnect and I'll resume listening automatically.");
         return;
       }
       abortActiveLiveTurn();
+      muteSharedStream(true);
       const turnSeq = state.liveTurnSeq;
       state.liveTurnCount = (state.liveTurnCount || 0) + 1;
+      const turnLabel = `Turn ${state.liveTurnCount}`;
       state.liveNoSpeechRetries = 0;
       state.liveSilentEndRetries = 0;
       state.liveStartRetries = 0;
       state.liveUserStopped = false;
+      state.liveThinkingStartedAt = Date.now();
       setLiveTurnBadge(state.liveTurnCount);
       const ctrl = new AbortController();
       state.liveAbortCtrl = ctrl;
       const startedAt = performance.now();
       let firstTokenRecorded = false;
 
-      document.getElementById("liveUserCaption").textContent = "You: " + spoken;
-      document.getElementById("liveAiCaption").textContent = "Listening & thinking...";
+      // Capture guaranteed in-memory multi-turn history BEFORE adding this turn
+      const historySnapshot = Array.isArray(state.liveSessionHistory) && state.liveSessionHistory.length
+        ? state.liveSessionHistory.slice(-12)
+        : state.aiMessages.slice(-8);
+
+      appendLiveTranscriptBubble("user", spoken, turnLabel);
+      const aiBodyEl = appendLiveTranscriptBubble("model", "Listening & thinking...", turnLabel);
+      const uc = document.getElementById("liveUserCaption");
+      if (uc) { uc.textContent = ""; uc.style.display = "none"; }
       setLiveErrorHint("");
       setLiveLatency(0);
       state.liveStreamDone = false;
-      setLivePhase("THINKING", "RESPONDING FAST...");
+      setLivePhase("THINKING", `${turnLabel.toUpperCase()} • RESPONDING...`);
 
       // Persist user message asynchronously without delaying Gemini TTFT
       const convSavePromise = reserveQuotaAndSaveUserMsg(spoken).catch(() => null);
@@ -10075,10 +10603,12 @@
         : [{ text: spoken }];
 
       let spokenBuffer = "";
+      let queuedAnySpeech = false;
       const flushCompleteSentences = (isFinal = false) => {
         if (turnSeq !== state.liveTurnSeq) return;
         if (isFinal) {
           if (spokenBuffer.trim()) {
+            queuedAnySpeech = true;
             enqueueLiveSentence(spokenBuffer.trim());
             spokenBuffer = "";
           }
@@ -10086,55 +10616,101 @@
         }
         const match = spokenBuffer.match(/^([\s\S]*?[.!?])(?:\s+|$)([\s\S]*)$/);
         if (match && match[1].trim().length >= 16) {
+          queuedAnySpeech = true;
           enqueueLiveSentence(match[1].trim());
           spokenBuffer = match[2] || "";
         }
       };
 
-      try {
-        const reply = await callGeminiRest({
-          parts,
-          systemText: sysPrompt,
-          isVoiceTurn: true,
-          thinkingLevel: "MINIMAL",
-          maxOutputTokens: 280,
-          abortSignal: ctrl.signal,
-          onChunk: (delta, full) => {
-            if (turnSeq !== state.liveTurnSeq) return;
-            if (!firstTokenRecorded) {
-              firstTokenRecorded = true;
-              setLiveLatency(performance.now() - startedAt);
-            }
-            const cleanedFull = cleanSpokenText(full);
-            if (cleanedFull) document.getElementById("liveAiCaption").textContent = cleanedFull;
-            spokenBuffer += delta;
-            flushCompleteSentences(false);
+      const runOnce = () => callGeminiRest({
+        parts,
+        systemText: sysPrompt,
+        isVoiceTurn: true,
+        overrideHistory: historySnapshot,
+        thinkingLevel: "MINIMAL",
+        maxOutputTokens: 280,
+        abortSignal: ctrl.signal,
+        onChunk: (delta, full) => {
+          if (turnSeq !== state.liveTurnSeq) return;
+          if (!firstTokenRecorded) {
+            firstTokenRecorded = true;
+            setLiveLatency(performance.now() - startedAt);
           }
-        });
+          const cleanedFull = cleanSpokenText(full);
+          if (cleanedFull && aiBodyEl) {
+            aiBodyEl.textContent = cleanedFull;
+            scrollLiveTranscriptToBottom();
+          }
+          spokenBuffer += delta;
+          flushCompleteSentences(false);
+        }
+      });
+
+      try {
+        let reply = "";
+        try {
+          reply = await runOnce();
+        } catch (firstErr) {
+          if (turnSeq !== state.liveTurnSeq || ctrl.signal.aborted || !navigator.onLine) throw firstErr;
+          // One automatic silent retry on transient timeouts/5xx so Live Voice stays seamless
+          spokenBuffer = "";
+          queuedAnySpeech = false;
+          if (aiBodyEl) {
+            aiBodyEl.textContent = "Reconnecting quickly...";
+            scrollLiveTranscriptToBottom();
+          }
+          await new Promise((r) => setTimeout(r, 600));
+          if (turnSeq !== state.liveTurnSeq || ctrl.signal.aborted) return;
+          reply = await runOnce();
+        }
 
         if (turnSeq !== state.liveTurnSeq) return;
+        if (state.liveAbortCtrl === ctrl) state.liveAbortCtrl = null;
+        state.liveThinkingStartedAt = 0;
         if (!firstTokenRecorded) setLiveLatency(performance.now() - startedAt);
-        const cleanReply = cleanSpokenText(reply);
-        document.getElementById("liveAiCaption").textContent = cleanReply || "Sorry, I didn't get a response. Please try again.";
+
+        const cleanReply = cleanSpokenText(reply) || "I didn't catch a full answer that time. I'm still listening — go ahead and try again.";
+        if (aiBodyEl) {
+          aiBodyEl.textContent = cleanReply;
+          scrollLiveTranscriptToBottom();
+        }
+        state.liveSessionHistory = (state.liveSessionHistory || []).concat([
+          { role: "user", text: spoken },
+          { role: "model", text: cleanReply }
+        ]).slice(-12);
+
         state.liveStreamDone = true;
         flushCompleteSentences(true);
-        if (!state.liveTtsSpeaking && state.liveTtsQueue.length === 0) {
-          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : (state.liveUseAudioFallback ? "READY • TAP TO RECORD" : (state.liveAutoListen ? "LISTENING NEXT..." : "TAP ORB TO SPEAK")));
-          scheduleLiveAutoListen(850);
+        if (!queuedAnySpeech && cleanReply && !state.liveMuted) {
+          queuedAnySpeech = true;
+          enqueueLiveSentence(cleanReply);
         }
-        // Save AI reply in background so TTS never waits on Firestore
+        if (!state.liveTtsSpeaking && state.liveTtsQueue.length === 0) {
+          finishLiveTurnToListen();
+        }
         convSavePromise.then((convId) => {
           if (convId && cleanReply) return saveAiModelMsg(convId, cleanReply);
         }).catch(() => {});
       } catch (err) {
         if (turnSeq !== state.liveTurnSeq || ctrl.signal.aborted) return;
+        if (state.liveAbortCtrl === ctrl) state.liveAbortCtrl = null;
+        state.liveThinkingStartedAt = 0;
+        const friendlyErr = "Sorry, my connection hiccuped briefly. I'm still listening — go ahead.";
+        if (aiBodyEl) {
+          aiBodyEl.textContent = (err?.message ? `${err.message} ` : "") + "I'm still listening.";
+          scrollLiveTranscriptToBottom();
+        }
         state.liveStreamDone = true;
+        state.liveTtsQueue = [];
         state.liveTtsSpeaking = false;
-        setLivePhase("ERROR", "COULD NOT REACH AI");
-        document.getElementById("liveAiCaption").textContent = err.message || "Error connecting to AI.";
-        setLiveErrorHint("Tap the orb to try again, or check your connection.");
+        if (!state.liveMuted && navigator.onLine) {
+          enqueueLiveSentence(friendlyErr);
+        } else {
+          finishLiveTurnToListen("LISTENING AGAIN...");
+        }
       } finally {
         if (state.liveAbortCtrl === ctrl) state.liveAbortCtrl = null;
+        if (state.livePhase === "THINKING" && !state.liveAbortCtrl) state.liveThinkingStartedAt = 0;
       }
     }
 

@@ -1326,11 +1326,12 @@
     <div class="live-shell" style="gap:10px;">
       <div class="row-between">
         <div>
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="font-weight:800;font-size:16px;">BlockMaster Live</span>
+            <span id="liveTurnBadge" class="live-latency-pill" style="display:none;background:rgba(37,99,235,0.22);border-color:rgba(96,165,250,0.45);color:#BFDBFE;">Turn 1</span>
             <span id="liveLatencyBadge" class="live-latency-pill"></span>
           </div>
-          <div id="liveStatusSubtitle" style="font-size:11.5px;color:#93C5FD;">Fast Hands-Free Engineering Voice</div>
+          <div id="liveStatusSubtitle" style="font-size:11.5px;color:#93C5FD;">Hands-Free Multi-Turn Engineering Voice</div>
         </div>
         <button type="button" onclick="closeLiveVoiceOverlay()" class="btn btn-subtle" style="min-height:40px;padding:6px 14px;">End</button>
       </div>
@@ -1359,6 +1360,12 @@
         <button type="button" id="liveMicActionBtn" class="btn btn-primary" style="flex:1;min-width:140px;max-width:210px;min-height:44px;border-radius:999px;" onclick="toggleLiveListening()">Start Listening</button>
         <button type="button" id="liveMuteBtn" class="btn btn-subtle" style="min-height:44px;padding:0 15px;border-radius:999px;" onclick="toggleLiveMute()">Mute Audio</button>
         <button type="button" id="liveTestVoiceBtn" class="btn btn-subtle" style="min-height:44px;padding:0 14px;border-radius:999px;" onclick="testLiveVoiceAudio()" aria-label="Test voice loudness and clarity">Test Voice</button>
+      </div>
+
+      <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;" aria-label="Quick voice prompts">
+        <button type="button" class="cad-pill" style="font-size:11.5px;min-height:36px;padding:0 11px;" onclick="sendLiveQuickPrompt('Summarize my active project total blocks, cement, and sand.')">Total blocks?</button>
+        <button type="button" class="cad-pill" style="font-size:11.5px;min-height:36px;padding:0 11px;" onclick="sendLiveQuickPrompt('Check wall slenderness and long span risks for my current plan.')">Slenderness check</button>
+        <button type="button" class="cad-pill" style="font-size:11.5px;min-height:36px;padding:0 11px;" onclick="sendLiveQuickPrompt('Give me quick lintel bearing and mortar mix tips for this project.')">Lintel &amp; mix tips</button>
       </div>
 
       <form class="live-text-row" onsubmit="event.preventDefault();sendLiveTextPrompt();">
@@ -1563,10 +1570,16 @@
       liveTtsQueue: [],
       liveTtsSpeaking: false,
       liveTtsWatchdogId: 0,
+      liveTtsKeepAliveId: 0,
       liveTtsUtteranceId: 0,
       liveAutoTimerId: 0,
       liveNoSpeechRetries: 0,
+      liveSilentEndRetries: 0,
       liveStartRetries: 0,
+      liveLastStopAt: 0,
+      liveUserStopped: false,
+      liveTurnCount: 0,
+      liveMicGrantedOnce: false,
       liveStreamDone: true,
       liveAudioRecorder: null,
       liveAudioChunks: [],
@@ -7835,12 +7848,31 @@
     }
 
     async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, isExtraction, includeHistory = true, onChunk, thinkingLevel, timeoutMs, forceStream = false, abortSignal }) {
-      const historyContents = includeHistory
-        ? state.aiMessages.slice(-(isVoiceTurn ? 6 : 16)).map((m) => ({
+      const rawHistory = includeHistory
+        ? state.aiMessages.slice(-(isVoiceTurn ? 8 : 18)).map((m) => ({
             role: m.role === "user" ? "user" : "model",
-            parts: [{ text: isVoiceTurn ? String(m.text || "").slice(0, 360) : m.text }]
-          }))
+            text: isVoiceTurn ? String(m.text || "").slice(0, 400) : String(m.text || "")
+          })).filter((m) => m.text.trim())
         : [];
+      // Normalize alternating roles & prevent duplicate trailing user prompt (common during live voice race)
+      const currentText = parts.map((p) => (typeof p?.text === "string" ? p.text.trim() : "")).filter(Boolean).join(" ").trim();
+      const historyContents = [];
+      for (const m of rawHistory) {
+        if (historyContents.length && historyContents[historyContents.length - 1].role === m.role) {
+          historyContents[historyContents.length - 1].parts[0].text += "\n" + m.text;
+        } else {
+          historyContents.push({ role: m.role, parts: [{ text: m.text }] });
+        }
+      }
+      if (historyContents.length && historyContents[0].role === "model") historyContents.shift();
+      if (historyContents.length && historyContents[historyContents.length - 1].role === "user") {
+        const lastTxt = (historyContents[historyContents.length - 1].parts[0].text || "").trim();
+        if (currentText && (lastTxt === currentText || lastTxt.startsWith("🎤 Live Voice"))) {
+          historyContents.pop();
+        } else {
+          historyContents.push({ role: "model", parts: [{ text: "Understood." }] });
+        }
+      }
       historyContents.push({ role: "user", parts });
 
       const useStream = Boolean(onChunk || forceStream);
@@ -8122,8 +8154,15 @@
       "     * Briefly summarize what you see (true building shape, wings/recesses, walls, rooms, horizontal door/window positions, and any schedule sizes found), explicitly list which heights are missing (wall height and/or window sill heights), and ask the user whether they want to enter their own heights OR have you proceed using smart Nigerian architectural defaults (3.0m wall height, 0.9m standard sill, 1.6m WC/bath high sill, 0.0–0.3m staircase/full-height).",
       "     * Whenever you ask the user for missing wall/sill heights, end your reply with the exact token [[NEEDS_HEIGHT_INPUT]] on its own line (you MAY include BOTH [[NEEDS_HEIGHT_INPUT]] and [[NEEDS_ZONE_INPUT:[...]]] on separate lines if both are unclear!).",
       "   - STRUCTURAL & BIM SOFTWARE EXPORTS (ProtaStructure, CSC Orion, AutoCAD DXF/DWG, Revit/ArchiCAD IFC, ETABS, SAP2000, STAAD, Excel/CSV schedules): parse vector segments, angled/diagonal runs, chord-sampled curves/bulges, grid axes, beam/column/wall spans, storey definitions, wall-snapped opening offsets, masonry infill runs, spaces/slabs/railings, and member schedules accurately; distinguish RC beams/columns/slabs from infill masonry walls.",
-      "   - Always present BOTH a Storey-by-Storey Breakdown AND a Combined Building Total in meters so measurements sync straight to the 3D Calculator.",
-      "2. Exact Nigeria NIS 87 Block & Molding Math (ZERO mistakes):",
+      "   - ENGINEERING SELF-CHECK PROTOCOL (DO THIS ON EVERY PLAN ANALYSIS):",
+      "     * Envelope Closure Check: confirm North exterior segments ≈ South exterior segments, and East ≈ West (accounting for bays, porches, or L/T/U recesses).",
+      "     * Dimension Chain Audit: verify individual room/bay dimensions + wall thicknesses reconcile against the printed overall length/width; flag discrepancies clearly.",
+      "     * Service Core & Wet Areas: verify dividing walls around every WC, En-Suite, Bath, Kitchen, Pantry, Store, Lobby, Wardrobe, and Staircase (never lump them into one open box).",
+      "     * Structural Symbol Reading: ignore dashed roof eaves/void lines as block walls; note solid/hatched RC columns, lintels, staircases, and slab edges separately.",
+      "     * Multi-Storey Alignment: compare floor-to-floor height vs clear masonry height (minus slab/beam depth) and identify double-height voids or landing windows.",
+      "   - DESIGN CODE AWARENESS: Block Master supports 6 global standards selectable per project — NIS 87:2007 + BS/NBC (12.5mm joint, h/t≤27, 6.0m span), Eurocode 6/2 (10mm, h/t≤27), BS 5628/8110 (10mm, BESMM4/NRM2), US TMS 402/ACI 318 (9.5mm, h/t≤25, 200mm bearing), SANS 10164/10100 (10mm), and IS 1905/456 (10mm, 5.0m max span). Respect the active project's code when discussing joints, slenderness warnings, unbraced spans, and RC lintels.",
+      "   - Always present: (a) Building Summary & Shape/Closure Check, (b) Storey-by-Storey Wall & Opening Breakdown in meters, (c) Combined Building Totals (blocks, cement, sharp sand, optional laying mortar/plaster/RC lintels), and (d) Risk/Warning Notes (slenderness, long spans, missing heights).",
+      "2. Exact Nigeria NIS 87 Block & Molding Math (default unless another code is active — ZERO mistakes):",
       "   - Block face area with 12.5mm mortar joint = ((BlockLengthMm + 12.5)/1000) * ((BlockHeightMm + 12.5)/1000). Standard 450x225mm = 0.4625 * 0.2375 = 0.10984375 m2/block (~9.104 blocks/m2).",
       "   - Net Area = max(0, sum(L * H for INCLUDED walls only) - sum(individual opening widthM * heightM)).",
       "   - Required Blocks = ceil((NetArea / BlockFaceAreaWithMortar) * (1 + Wastage%/100)) (default 10%).",
@@ -8770,6 +8809,26 @@
         });
       });
 
+      // 2b. Gentle orthogonal axis straightening (within ±2.8° of H/V only — preserves true angled/diagonal walls!)
+      let orthoSnapped = 0;
+      keep.forEach((it) => {
+        if (!it.hasValidCoords || !it.seg) return;
+        const s = it.seg;
+        const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.45) return;
+        const deg = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI);
+        if (deg > 0.15 && deg <= 2.8 || (deg >= 177.2 && deg < 179.85)) {
+          const midY = round2((s.y1 + s.y2) / 2);
+          s.y1 = midY; s.y2 = midY;
+          orthoSnapped++;
+        } else if (Math.abs(deg - 90) > 0.15 && Math.abs(deg - 90) <= 2.8) {
+          const midX = round2((s.x1 + s.x2) / 2);
+          s.x1 = midX; s.x2 = midX;
+          orthoSnapped++;
+        }
+      });
+
       // 4. Sync snapped lengths and count open (unconnected) endpoints
       let openEnds = 0, minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
       const allCoordSegs = keep.filter((it) => it.hasValidCoords && it.seg).map((it) => it.seg);
@@ -8808,6 +8867,7 @@
           wallCount: keep.length,
           cornersSnapped,
           tJointsSnapped,
+          orthoSnapped,
           mergedDuplicates,
           openEnds,
           widthM: Number.isFinite(minX) ? round2(maxX - minX) : 0,
@@ -9085,7 +9145,7 @@
           btn.textContent = "Reading plan (1/2)...";
           try {
             const img = await loadImageFromBase64(mediaB64, mediaMime);
-            ruledB64 = buildRuledPlanImageB64(img, 1280);
+            ruledB64 = buildRuledPlanImageB64(img, 1440);
             const surveyRaw = await callGeminiRest({
               parts: [
                 { inlineData: { mimeType: "image/jpeg", data: ruledB64 } },
@@ -9158,6 +9218,8 @@
             "- ZONES: Populate `zone` (`main`, `porch`, `veranda`, `balcony`, `parapet`, `carport`, `curve`, `bay`, `wing`, `fence`, `outbuilding`, `stair`) and `included` (`false` if user excluded an open zone).",
             "- Openings array on each wall: `{ type: \"door\"|\"window\", tag, offsetM, widthM, heightM, sillM, inferred }`. Use actual corner offsetM (never auto-center). Do not overlap openings.",
             "- Also populate `doorWidthM/doorHeightM/windowWidthM/windowHeightM`, `doorPositions/windowPositions`, and `assumedHeightsNote` if heights were inferred.",
+            "- ENVELOPE CLOSURE & CHAIN CHECK: Ensure North exterior walls sum ≈ South, and East ≈ West (accounting for true L/T/U recesses or porches). Reconcile interior room widths against the overall building dimensions.",
+            "- WET-CORE & SERVICE WALLS: Include dividing walls for WC, En-Suite, Bath, Kitchen, Pantry, Store, Lobby, Wardrobe, and Staircase walls. Ignore dashed roof eaves/overhangs and RC columns as blockwork.",
             "- Up to 200 unique masonry wall segments across all storeys.",
             structBlock,
             "",
@@ -9165,7 +9227,7 @@
             conversationSummary
           ].join("\n")
         });
-        const extractSystemText = "You are a precision architectural CAD/BIM multi-storey digitizer. Return strict JSON wall geometry in meters with footprintShape, slabPolygons, storeyCount, floorIndex/zone/included per wall, shared building origin, ALL interior room partitions, exact per-opening offsetM/sillM/widthM/heightM/tag/inferred records, and zero duplicate partitions on any floor.";
+        const extractSystemText = "You are a precision architectural CAD/BIM multi-storey digitizer. Verify envelope closure, dimension-chain totals, and wet-area/stair dividing walls before emitting JSON. Return strict JSON wall geometry in meters with footprintShape, slabPolygons, storeyCount, floorIndex/zone/included per wall, shared building origin, ALL interior room partitions, exact per-opening offsetM/sillM/widthM/heightM/tag/inferred records, and zero duplicate partitions on any floor.";
         let jsonStr = "";
         try {
           jsonStr = await callGeminiRest({
@@ -9197,14 +9259,56 @@
         }
         const parsed = safeParseJsonObject(jsonStr);
         const nextProject = sanitizeAndBuildExtractedProject(parsed, state.user.uid);
+        // Scale cross-check against verified Step 1 printed dimensions (fixes subtle zoom/ruler drift in 2D/3D)
+        let scaleAdjusted = false;
+        try {
+          if (survey && survey.overallWidthM >= 3 && survey.overallDepthM >= 3 && nextProject.wallLayoutJson) {
+            const segs = JSON.parse(nextProject.wallLayoutJson);
+            if (Array.isArray(segs) && segs.length >= 3) {
+              let mxX = 0, mxY = 0;
+              segs.forEach((s) => { mxX = Math.max(mxX, s.x1 || 0, s.x2 || 0); mxY = Math.max(mxY, s.y1 || 0, s.y2 || 0); });
+              const sx = mxX > 1 ? survey.overallWidthM / mxX : 1;
+              const sy = mxY > 1 ? survey.overallDepthM / mxY : 1;
+              const driftX = Math.abs(sx - 1), driftY = Math.abs(sy - 1);
+              if ((driftX > 0.16 && driftX < 0.85) || (driftY > 0.16 && driftY < 0.85)) {
+                const effSx = (sx >= 0.45 && sx <= 2.2) ? sx : 1;
+                const effSy = (sy >= 0.45 && sy <= 2.2) ? sy : 1;
+                const avgS = round2((effSx + effSy) / 2);
+                const wallsArr = parseWallDimensions(nextProject);
+                const scaledSegs = segs.map((s, idx) => {
+                  const nx1 = round2((s.x1 || 0) * effSx), ny1 = round2((s.y1 || 0) * effSy);
+                  const nx2 = round2((s.x2 || 0) * effSx), ny2 = round2((s.y2 || 0) * effSy);
+                  const nLen = round2(Math.max(0.4, Math.hypot(nx2 - nx1, ny2 - ny1)));
+                  const oldLen = Math.max(0.4, Math.hypot((s.x2 || 0) - (s.x1 || 0), (s.y2 || 0) - (s.y1 || 0)));
+                  const lenRatio = nLen / oldLen;
+                  const newOps = Array.isArray(s.openings)
+                    ? s.openings.map((op) => clampOpeningToWall({ ...op, offsetM: round2((Number(op.offsetM) || 0) * lenRatio) }, nLen, wallsArr[idx]?.height || 3.0))
+                    : s.openings;
+                  if (wallsArr[idx]) wallsArr[idx] = { ...wallsArr[idx], length: nLen };
+                  return { ...s, x1: nx1, y1: ny1, x2: nx2, y2: ny2, openings: newOps };
+                });
+                nextProject.wallLayoutJson = JSON.stringify(scaledSegs);
+                nextProject.wallDimensionsText = serializeWalls(wallsArr);
+                if (nextProject.slabPolygonsJson) {
+                  const sps = JSON.parse(nextProject.slabPolygonsJson);
+                  nextProject.slabPolygonsJson = JSON.stringify(sps.map((sp) => ({ ...sp, pts: (sp.pts || []).map(([px, py]) => [round2(px * effSx), round2(py * effSy)]) })));
+                }
+                scaleAdjusted = avgS !== 1;
+              }
+            }
+          }
+        } catch (_) {}
         // Attach room labels & calibration metadata for the 2D Plan Check view
+        let snapStats = {};
         try {
           const prevSum = nextProject.planSummaryJson ? JSON.parse(nextProject.planSummaryJson) : {};
+          snapStats = prevSum;
           const rooms = survey && Array.isArray(survey.rooms) ? survey.rooms : [];
           nextProject.planSummaryJson = JSON.stringify({
             ...prevSum,
             roomCount: rooms.length,
             rooms: rooms.slice(0, 40),
+            scaleAdjusted,
             calib: survey ? { uMin: survey.uMin ?? 60, vMin: survey.vMin ?? 60, uMax: survey.uMax ?? 940, vMax: survey.vMax ?? 940 } : null,
             usedFallback: Boolean(usedFallback)
           });
@@ -9217,10 +9321,13 @@
         closeAiOverlay();
         switchTab(1);
         const storeyMsg = nextProject.storeyCount > 1 ? ` across ${nextProject.storeyCount} storeys` : "";
+        const snapMsg = ((snapStats.cornersSnapped || 0) + (snapStats.tJointsSnapped || 0) + (snapStats.orthoSnapped || 0)) > 0
+          ? ` (${(snapStats.cornersSnapped || 0) + (snapStats.tJointsSnapped || 0)} joints snapped${scaleAdjusted ? ", scale calibrated" : ""})`
+          : (scaleAdjusted ? " (scale calibrated)" : "");
         const hasInferredSills = parseWallLayouts(nextProject).some((s) => Array.isArray(s.openings) && s.openings.some((o) => o.type === "window" && o.inferred));
         showToast(hasInferredSills
-          ? `Loaded ${nextProject.wallCount} walls${storeyMsg}! Check 2D Plan & Elevation Editor for assumed sill (~) heights.`
-          : `Loaded ${nextProject.wallCount} walls${storeyMsg} into 2D/3D Calculator!`);
+          ? `Loaded ${nextProject.wallCount} walls${storeyMsg}${snapMsg}. Verify assumed sill (~) heights in 2D Plan.`
+          : `Loaded ${nextProject.wallCount} walls${storeyMsg}${snapMsg} into 2D/3D Calculator!`);
       } catch (err) {
         showToast(err.message || "Could not extract 3D geometry.");
       } finally {
@@ -9283,23 +9390,65 @@
         state.liveAutoTimerId = 0;
       }
     }
+    function setLiveTurnBadge(count) {
+      const el = document.getElementById("liveTurnBadge");
+      if (!el) return;
+      if (!count || count < 1) { el.style.display = "none"; return; }
+      el.textContent = `Turn ${count}`;
+      el.style.display = "inline-flex";
+    }
     function scheduleLiveAutoListen(delayMs = 850) {
       clearLiveAutoTimer();
-      if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) return;
+      if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUserStopped) return;
+      if (state.liveUseAudioFallback && !state.liveMicGrantedOnce) return;
+      // Ensure Android/iOS audio route finishes settling after TTS/mic teardown
+      const sinceStop = Date.now() - (state.liveLastStopAt || 0);
+      const waitMs = Math.max(delayMs, sinceStop < 450 ? (480 - sinceStop) : 0);
+      const expectedSeq = state.liveTurnSeq || 0;
       state.liveAutoTimerId = setTimeout(() => {
         state.liveAutoTimerId = 0;
-        if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUseAudioFallback) return;
+        if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUserStopped) return;
+        if ((state.liveTurnSeq || 0) !== expectedSeq) return;
         if (state.liveRunning || state.liveTtsSpeaking || state.liveAbortCtrl || state.liveAudioRecorder) return;
         if (state.livePhase === "PAUSED") {
-          startSpeechRecognition();
+          if (state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) {
+            // Audio-note fallback mode: only auto-restart safely if mic was already granted in this session
+            if (state.liveMicGrantedOnce) startLiveAudioCapture(true);
+          } else {
+            startSpeechRecognition();
+          }
         }
-      }, delayMs);
+      }, waitMs);
+    }
+    function stopLiveTtsKeepAlive() {
+      if (state.liveTtsKeepAliveId) {
+        clearInterval(state.liveTtsKeepAliveId);
+        state.liveTtsKeepAliveId = 0;
+      }
+    }
+    function startLiveTtsKeepAlive() {
+      stopLiveTtsKeepAlive();
+      if (!("speechSynthesis" in window)) return;
+      // Classic Chromium/Android PWA workaround preventing speechSynthesis from silently pausing mid-utterance
+      state.liveTtsKeepAliveId = setInterval(() => {
+        if (!state.liveTtsSpeaking || !isLiveOverlayOpen()) {
+          stopLiveTtsKeepAlive();
+          return;
+        }
+        try {
+          if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+            window.speechSynthesis.resume();
+          }
+        } catch (_) {}
+      }, 3500);
     }
     function cancelLiveTtsQueue() {
       state.liveTtsUtteranceId = (state.liveTtsUtteranceId || 0) + 1;
       state.liveTtsQueue = [];
       state.liveTtsSpeaking = false;
       state.liveStreamDone = true;
+      window.__bmActiveLiveUtt = null;
+      stopLiveTtsKeepAlive();
       clearLiveAutoTimer();
       if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
       if ("speechSynthesis" in window) {
@@ -9341,6 +9490,12 @@
       }
       unlockLiveSpeechAudio();
       state.liveUseAudioFallback = !isSpeechRecognitionAvailable();
+      state.liveUserStopped = false;
+      state.liveNoSpeechRetries = 0;
+      state.liveSilentEndRetries = 0;
+      state.liveStartRetries = 0;
+      state.liveTurnCount = 0;
+      setLiveTurnBadge(0);
       document.getElementById("liveVoiceOverlay").classList.add("open");
       updateLiveGenderUI();
       updateLiveAutoUI();
@@ -9355,7 +9510,8 @@
       }
     };
     window.closeLiveVoiceOverlay = function () {
-      stopLiveListening();
+      state.liveUserStopped = true;
+      stopLiveListening(true);
       stopLiveAudioCapture(true);
       abortActiveLiveTurn();
       document.getElementById("liveVoiceOverlay").classList.remove("open");
@@ -9497,9 +9653,10 @@
       if (state.liveMuted || !("speechSynthesis" in window)) {
         state.liveTtsQueue = [];
         state.liveTtsSpeaking = false;
+        stopLiveTtsKeepAlive();
         if (state.liveStreamDone) {
-          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : (state.liveUseAudioFallback ? "READY • TAP TO RECORD" : "TAP ORB TO SPEAK"));
-          if (!state.liveUseAudioFallback) scheduleLiveAutoListen(650);
+          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : (state.liveUseAudioFallback ? "READY • TAP TO RECORD" : "LISTENING NEXT..."));
+          scheduleLiveAutoListen(650);
         }
         return;
       }
@@ -9507,19 +9664,23 @@
       const next = state.liveTtsQueue.shift();
       if (!next) {
         if (state.liveStreamDone) {
-          setLivePhase("PAUSED", state.liveUseAudioFallback ? "READY • TAP TO RECORD" : "TAP ORB TO SPEAK");
-          if (!state.liveUseAudioFallback) scheduleLiveAutoListen(900);
+          stopLiveTtsKeepAlive();
+          window.__bmActiveLiveUtt = null;
+          setLivePhase("PAUSED", state.liveUseAudioFallback ? (state.liveMicGrantedOnce && state.liveAutoListen ? "READY • LISTENING NEXT" : "READY • TAP TO RECORD") : (state.liveAutoListen ? "LISTENING NEXT..." : "TAP ORB TO SPEAK"));
+          scheduleLiveAutoListen(850);
         }
         return;
       }
 
       // Release mic before speaking so mobile devices route audio to loudspeaker instead of quiet earpiece
       clearLiveAutoTimer();
-      if (state.liveRunning) stopLiveListening();
+      if (state.liveRunning) stopLiveListening(false);
       if (state.liveAudioRecorder) stopLiveAudioCapture(true);
 
       const myUttId = (state.liveTtsUtteranceId = (state.liveTtsUtteranceId || 0) + 1);
       const utt = new SpeechSynthesisUtterance(next);
+      // Persist active utterance globally so Chromium/Android GC never drops onend mid-sentence
+      window.__bmActiveLiveUtt = utt;
       const v = pickSpeechVoice(state.liveGender);
       if (v) {
         utt.voice = v;
@@ -9532,22 +9693,25 @@
       utt.rate = 0.96;
       state.liveTtsSpeaking = true;
       setLivePhase("SPEAKING", "SPEAKING • TAP ORB TO INTERRUPT");
+      startLiveTtsKeepAlive();
 
       let finished = false;
       const finishChunk = (fromWatchdog = false) => {
         if (finished || myUttId !== state.liveTtsUtteranceId) return;
         finished = true;
+        if (window.__bmActiveLiveUtt === utt) window.__bmActiveLiveUtt = null;
         if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
         if (fromWatchdog && "speechSynthesis" in window) {
           try { window.speechSynthesis.cancel(); } catch (_) {}
         }
         state.liveTtsSpeaking = false;
+        state.liveLastStopAt = Date.now();
         drainLiveTtsQueue();
       };
       utt.onend = () => finishChunk(false);
       utt.onerror = () => finishChunk(false);
       // Watchdog prevents stuck SPEAKING state on iOS/Android PWAs when onend silently drops
-      const maxWaitMs = Math.max(5000, Math.min(24000, next.length * 125));
+      const maxWaitMs = Math.max(4500, Math.min(22000, next.length * 118));
       if (state.liveTtsWatchdogId) clearTimeout(state.liveTtsWatchdogId);
       state.liveTtsWatchdogId = setTimeout(() => finishChunk(true), maxWaitMs);
 
@@ -9574,11 +9738,12 @@
       if (!SR) {
         state.liveUseAudioFallback = true;
         updateLiveModeHint();
-        startLiveAudioCapture();
+        startLiveAudioCapture(false);
         return;
       }
+      state.liveUserStopped = false;
       clearLiveAutoTimer();
-      stopLiveListening();
+      stopLiveListening(false, true);
       if ("speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
         try { window.speechSynthesis.cancel(); } catch (_) {}
       }
@@ -9587,11 +9752,12 @@
       try { rec = new SR(); } catch (_) {
         state.liveUseAudioFallback = true;
         updateLiveModeHint();
-        startLiveAudioCapture();
+        startLiveAudioCapture(false);
         return;
       }
       rec.lang = "en-US";
       rec.interimResults = true;
+      rec.continuous = false;
       rec.maxAlternatives = 1;
       let latestTranscript = "";
       let handled = false;
@@ -9599,7 +9765,7 @@
       state.liveRunning = true;
       const micBtn = document.getElementById("liveMicActionBtn");
       if (micBtn) micBtn.textContent = "Stop Listening";
-      setLivePhase("LISTENING", "LISTENING...");
+      setLivePhase("LISTENING", state.liveTurnCount > 0 ? `TURN ${state.liveTurnCount + 1} • LISTENING...` : "LISTENING...");
 
       rec.onresult = (e) => {
         if (state.recognition !== rec) return;
@@ -9613,12 +9779,13 @@
         latestTranscript = (finalTxt || interim).trim();
         if (latestTranscript) {
           state.liveNoSpeechRetries = 0;
+          state.liveSilentEndRetries = 0;
           state.liveStartRetries = 0;
           document.getElementById("liveUserCaption").textContent = "You: " + latestTranscript;
         }
         if (finalTxt.trim() && !handled) {
           handled = true;
-          stopLiveListening();
+          stopLiveListening(false, false);
           handleLiveSpokenTurn(finalTxt.trim());
         }
       };
@@ -9626,23 +9793,45 @@
       rec.onerror = (e) => {
         if (state.recognition !== rec) return;
         const code = e?.error || "";
-        stopLiveListening();
-        if (handled || code === "aborted") return;
-        if (code === "no-speech") {
-          setLivePhase("PAUSED", "DIDN'T HEAR • TAP TO SPEAK");
-          if (state.liveAutoListen && (state.liveNoSpeechRetries || 0) < 1) {
-            state.liveNoSpeechRetries = (state.liveNoSpeechRetries || 0) + 1;
-            scheduleLiveAutoListen(600);
+        stopLiveListening(false, false);
+        if (handled) return;
+        if (code === "aborted") {
+          if (isLiveOverlayOpen() && state.liveAutoListen && !state.liveUserStopped && !state.liveTtsSpeaking && !state.liveAbortCtrl && (state.liveSilentEndRetries || 0) < 3) {
+            state.liveSilentEndRetries = (state.liveSilentEndRetries || 0) + 1;
+            setLivePhase("PAUSED", "RE-LISTENING...");
+            scheduleLiveAutoListen(700);
           }
           return;
         }
-        if (code === "not-allowed" || code === "audio-capture") {
+        if (code === "no-speech") {
+          if (state.liveAutoListen && !state.liveUserStopped && (state.liveNoSpeechRetries || 0) < 4) {
+            state.liveNoSpeechRetries = (state.liveNoSpeechRetries || 0) + 1;
+            setLivePhase("PAUSED", "STILL LISTENING...");
+            scheduleLiveAutoListen(550 + state.liveNoSpeechRetries * 220);
+          } else {
+            setLivePhase("PAUSED", "PAUSED • TAP ORB TO CONTINUE");
+            setLiveErrorHint("Still there? Tap the orb anytime to keep talking.");
+          }
+          return;
+        }
+        if (code === "not-allowed") {
+          state.liveUserStopped = true;
           setLivePhase("ERROR", "MIC BLOCKED");
           setLiveErrorHint("Allow Microphone permission in your browser/app settings, or type your question below.");
           return;
         }
+        if (code === "audio-capture" || code === "network") {
+          if (state.liveAutoListen && !state.liveUserStopped && (state.liveStartRetries || 0) < 2) {
+            state.liveStartRetries = (state.liveStartRetries || 0) + 1;
+            setLivePhase("PAUSED", "RECONNECTING MIC...");
+            scheduleLiveAutoListen(900);
+            return;
+          }
+          setLivePhase("PAUSED", "TAP ORB TO SPEAK");
+          setLiveErrorHint(code === "network" ? "Speech service hiccuped — tap the orb to speak again." : "Mic was briefly busy — tap the orb to continue.");
+          return;
+        }
         if (code === "service-not-allowed") {
-          // iOS Safari / standalone PWAs commonly throw service-not-allowed on SpeechRecognition
           if (isLiveAudioRecorderAvailable()) {
             state.liveUseAudioFallback = true;
             updateLiveModeHint();
@@ -9653,11 +9842,6 @@
             return;
           }
         }
-        if (code === "network") {
-          setLivePhase("PAUSED", "TAP ORB TO SPEAK");
-          setLiveErrorHint("Speech service hiccuped — tap the orb to speak again.");
-          return;
-        }
         setLivePhase("ERROR", "MIC ERROR");
         setLiveErrorHint(`Voice recognition error (${code || "unknown"}). Tap orb to retry or type below.`);
       };
@@ -9665,12 +9849,18 @@
       rec.onend = () => {
         if (state.recognition !== rec) return;
         const stillRunning = state.liveRunning;
-        if (stillRunning) stopLiveListening();
+        if (stillRunning) stopLiveListening(false, false);
         if (!handled && latestTranscript.trim()) {
           handled = true;
           handleLiveSpokenTurn(latestTranscript.trim());
-        } else if (!handled && isLiveOverlayOpen() && state.livePhase === "LISTENING") {
-          setLivePhase("PAUSED", "TAP ORB TO SPEAK");
+        } else if (!handled && isLiveOverlayOpen()) {
+          if (state.liveAutoListen && !state.liveUserStopped && !state.liveTtsSpeaking && !state.liveAbortCtrl && (state.liveSilentEndRetries || 0) < 4) {
+            state.liveSilentEndRetries = (state.liveSilentEndRetries || 0) + 1;
+            setLivePhase("PAUSED", "LISTENING AGAIN...");
+            scheduleLiveAutoListen(620);
+          } else {
+            setLivePhase("PAUSED", "TAP ORB TO SPEAK");
+          }
         }
       };
 
@@ -9678,12 +9868,11 @@
         rec.start();
         state.liveStartRetries = 0;
       } catch (startErr) {
-        stopLiveListening();
-        // Mobile browsers often throw InvalidStateError briefly while releasing audio after TTS
-        if ((startErr?.name === "InvalidStateError" || /already started/i.test(String(startErr?.message || ""))) && (state.liveStartRetries || 0) < 2) {
+        stopLiveListening(false, true);
+        if ((startErr?.name === "InvalidStateError" || /already started/i.test(String(startErr?.message || ""))) && (state.liveStartRetries || 0) < 3) {
           state.liveStartRetries = (state.liveStartRetries || 0) + 1;
           setLivePhase("PAUSED", "RECONNECTING MIC...");
-          scheduleLiveAutoListen(750);
+          scheduleLiveAutoListen(800);
           return;
         }
         state.liveStartRetries = 0;
@@ -9692,16 +9881,20 @@
       }
     }
 
-    async function startLiveAudioCapture() {
+    async function startLiveAudioCapture(isAutoRetry = false) {
       if (!isLiveAudioRecorderAvailable()) {
-        setLivePhase("ERROR", "MIC UNAVAILABLE");
-        setLiveErrorHint("This browser does not support microphone capture. Use the text box below.");
-        document.getElementById("liveTextInput")?.focus();
+        if (!isAutoRetry) {
+          setLivePhase("ERROR", "MIC UNAVAILABLE");
+          setLiveErrorHint("This browser does not support microphone capture. Use the text box below.");
+          document.getElementById("liveTextInput")?.focus();
+        }
         return;
       }
+      state.liveUserStopped = false;
       setLiveErrorHint("");
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.liveMicGrantedOnce = true;
         state.liveAudioChunks = [];
         const preferredMime = pickRecorderMimeType();
         const mr = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
@@ -9723,6 +9916,11 @@
           if (state.liveAudioSeconds >= 25) stopLiveAudioCapture(false);
         }, 1000);
       } catch (_) {
+        if (isAutoRetry) {
+          // Graceful fallback if iOS Safari blocks background getUserMedia without a tap gesture
+          setLivePhase("PAUSED", "READY • TAP TO RECORD");
+          return;
+        }
         setLivePhase("ERROR", "MIC PERMISSION DENIED");
         setLiveErrorHint("Enable Microphone access in your device or browser settings, or type your question below.");
       }
@@ -9733,6 +9931,7 @@
       state.liveAudioTimerId = 0;
       const mr = state.liveAudioRecorder;
       state.liveAudioRecorder = null;
+      state.liveLastStopAt = Date.now();
       const mb = document.getElementById("liveMicActionBtn");
       if (mb) mb.textContent = state.liveUseAudioFallback ? "Tap to Record" : "Start Listening";
       if (!mr) return;
@@ -9772,18 +9971,26 @@
         return;
       }
       if (state.liveRunning) {
-        stopLiveListening();
+        state.liveUserStopped = true;
+        clearLiveAutoTimer();
+        stopLiveListening(true, true);
         return;
       }
+      state.liveUserStopped = false;
+      state.liveNoSpeechRetries = 0;
+      state.liveSilentEndRetries = 0;
+      state.liveStartRetries = 0;
       if (state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) {
-        startLiveAudioCapture();
+        startLiveAudioCapture(false);
       } else {
         startSpeechRecognition();
       }
     };
 
-    function stopLiveListening() {
+    function stopLiveListening(userInitiated = false, useAbort = false) {
       state.liveRunning = false;
+      state.liveLastStopAt = Date.now();
+      if (userInitiated) state.liveUserStopped = true;
       const btn = document.getElementById("liveMicActionBtn");
       if (btn && !state.liveAudioRecorder) {
         btn.textContent = state.liveUseAudioFallback ? "Tap to Record" : "Start Listening";
@@ -9791,7 +9998,11 @@
       if (state.recognition) {
         const old = state.recognition;
         state.recognition = null;
-        try { old.onresult = null; old.onerror = null; old.onend = null; old.stop(); } catch (_) {}
+        try {
+          old.onresult = null; old.onerror = null; old.onend = null;
+          if (useAbort && typeof old.abort === "function") old.abort();
+          else old.stop();
+        } catch (_) {}
       }
       if (state.livePhase === "LISTENING" && !state.liveAudioRecorder) {
         setLivePhase("PAUSED", "TAP ORB TO SPEAK");
@@ -9804,7 +10015,15 @@
       const val = (inp?.value || "").trim();
       if (!val) return;
       inp.value = "";
-      stopLiveListening();
+      stopLiveListening(false, true);
+      stopLiveAudioCapture(true);
+      handleLiveSpokenTurn(val);
+    };
+    window.sendLiveQuickPrompt = function (text) {
+      const val = String(text || "").trim();
+      if (!val) return;
+      unlockLiveSpeechAudio();
+      stopLiveListening(false, true);
       stopLiveAudioCapture(true);
       handleLiveSpokenTurn(val);
     };
@@ -9822,6 +10041,12 @@
       }
       abortActiveLiveTurn();
       const turnSeq = state.liveTurnSeq;
+      state.liveTurnCount = (state.liveTurnCount || 0) + 1;
+      state.liveNoSpeechRetries = 0;
+      state.liveSilentEndRetries = 0;
+      state.liveStartRetries = 0;
+      state.liveUserStopped = false;
+      setLiveTurnBadge(state.liveTurnCount);
       const ctrl = new AbortController();
       state.liveAbortCtrl = ctrl;
       const startedAt = performance.now();
@@ -9841,6 +10066,7 @@
       const sysPrompt = [
         "You are BlockMaster Live, a fast, warm civil engineering voice assistant inside Block Master.",
         "Reply in 2 to 3 crisp, natural spoken sentences with NO markdown, NO asterisks, NO bullet lists.",
+        "Remember earlier turns in this conversation and answer follow-up questions directly.",
         projCtx ? projCtx : ""
       ].filter(Boolean).join(" ");
 
@@ -9893,8 +10119,8 @@
         state.liveStreamDone = true;
         flushCompleteSentences(true);
         if (!state.liveTtsSpeaking && state.liveTtsQueue.length === 0) {
-          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : (state.liveUseAudioFallback ? "READY • TAP TO RECORD" : "TAP ORB TO SPEAK"));
-          if (!state.liveUseAudioFallback) scheduleLiveAutoListen(850);
+          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : (state.liveUseAudioFallback ? "READY • TAP TO RECORD" : (state.liveAutoListen ? "LISTENING NEXT..." : "TAP ORB TO SPEAK")));
+          scheduleLiveAutoListen(850);
         }
         // Save AI reply in background so TTS never waits on Firestore
         convSavePromise.then((convId) => {

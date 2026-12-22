@@ -284,7 +284,7 @@ module.exports = async function handler(req, res) {
         const cleanBody = buildPayloadWithThinking(payload.body, model, isVoiceTurn);
         if (isExtraction && model.includes("2.5-flash") && !cleanBody.generationConfig?.thinkingConfig) {
           cleanBody.generationConfig = cleanBody.generationConfig || {};
-          cleanBody.generationConfig.thinkingConfig = { thinkingBudget: 512 };
+          cleanBody.generationConfig.thinkingConfig = { thinkingBudget: 1024 };
         }
         let upstream;
         try {

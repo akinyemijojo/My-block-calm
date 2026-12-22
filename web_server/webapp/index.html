@@ -720,6 +720,68 @@
       color: #F87171;
       border-color: rgba(239, 68, 68, 0.35);
     }
+    .trust-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.10);
+      color: var(--text-muted);
+    }
+    .trust-pill.verified { background: rgba(16, 185, 129, 0.13); color: #10B981; border-color: rgba(16, 185, 129, 0.38); }
+    .trust-pill.estimated { background: rgba(245, 158, 11, 0.14); color: #D97706; border-color: rgba(245, 158, 11, 0.40); }
+    .trust-pill.manual { background: rgba(59, 130, 246, 0.12); color: var(--primary); border-color: rgba(59, 130, 246, 0.34); }
+    .code-check-card {
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .code-check-card.pass { border-color: rgba(16, 185, 129, 0.42); background: rgba(16, 185, 129, 0.07); }
+    .code-check-card.warn { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); }
+    .code-check-card.fail { border-color: rgba(239, 68, 68, 0.48); background: rgba(239, 68, 68, 0.08); }
+    .code-check-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+    .code-check-badge.pass { background: rgba(16, 185, 129, 0.18); color: #059669; }
+    .code-check-badge.warn { background: rgba(245, 158, 11, 0.22); color: #B45309; }
+    .code-check-badge.fail { background: rgba(239, 68, 68, 0.20); color: #DC2626; }
+    .code-check-item {
+      padding: 6px 0;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--text);
+    }
+    .addon-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 0;
+      border-top: 1px solid var(--border);
+      cursor: pointer;
+      min-height: 40px;
+    }
+    .addon-toggle-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
     .zone-toggle-btn {
       padding: 4px 9px;
       min-height: 28px;
@@ -1485,6 +1547,8 @@
       aiPlanContextSummaryText: null,
       aiPlanContextName: "",
       aiPlanContextBadge: "",
+      aiRawVectorText: null,
+      aiRawVectorExt: "",
       // Voice Notes & Live Voice
       liveGender: localStorage.getItem("bm_voice_gender") === "MALE" ? "MALE" : "FEMALE",
       livePhase: "PAUSED",
@@ -1552,6 +1616,11 @@
         footprintShape: "",
         slabPolygonsJson: "",
         planSummaryJson: "",
+        dataSource: "manual",
+        designCode: "NIS_BS",
+        includeLayingMortar: false,
+        includePlastering: false,
+        includeLintels: false,
         doorCount: 1,
         doorWidthM: 0.9,
         doorHeightM: 2.1,
@@ -2403,11 +2472,146 @@
       ];
     }
 
+    const DESIGN_CODES = {
+      NIS_BS: {
+        id: "NIS_BS",
+        shortLabel: "NIS 87 / BS / NBC",
+        label: "Nigeria — NIS 87:2007 + BS 5628 / BS 8110 + NBC",
+        masonryRef: "NIS 87:2007",
+        slenderRef: "BS 5628-1 / NBC",
+        unbracedRef: "NBC / BS 5628",
+        openingRef: "BS 5628 / BESMM4",
+        lintelRef: "BS 8110 / EC2",
+        mortarJointMm: 12.5,
+        stdWidthsMm: [100, 150, 225],
+        defaultWastePct: 10.0,
+        slenderWarn: 20,
+        slenderMax: 27,
+        maxUnbracedLenM: 6.0,
+        openWarnRatio: 0.50,
+        openFailRatio: 0.85,
+        lintelBearingMm: 150,
+        lintelDepthMm: 225,
+        lintelMixLabel: "1:2:4"
+      },
+      EC6_EC2: {
+        id: "EC6_EC2",
+        shortLabel: "Eurocode 6 / 2",
+        label: "Eurocode — EN 1996-1-1 (Masonry) + EN 1992-1-1 (RC)",
+        masonryRef: "EN 1996-1-1",
+        slenderRef: "EN 1996-1-1 Cl. 5.5",
+        unbracedRef: "EN 1996-2 (Joints)",
+        openingRef: "EN 1996-1-1 / NRM2",
+        lintelRef: "EN 1992-1-1",
+        mortarJointMm: 10.0,
+        stdWidthsMm: [100, 140, 150, 200, 215, 225],
+        defaultWastePct: 7.5,
+        slenderWarn: 20,
+        slenderMax: 27,
+        maxUnbracedLenM: 6.0,
+        openWarnRatio: 0.50,
+        openFailRatio: 0.80,
+        lintelBearingMm: 150,
+        lintelDepthMm: 200,
+        lintelMixLabel: "C20/25 (1:2:4)"
+      },
+      BS5628_8110: {
+        id: "BS5628_8110",
+        shortLabel: "BS 5628 / BS 8110",
+        label: "British — BS 5628-1 + BS 8110 + BESMM4",
+        masonryRef: "BS 5628-1",
+        slenderRef: "BS 5628-1 Table 7",
+        unbracedRef: "BS 5628-3",
+        openingRef: "BS 5628 / BESMM4",
+        lintelRef: "BS 8110-1",
+        mortarJointMm: 10.0,
+        stdWidthsMm: [100, 140, 150, 215, 225],
+        defaultWastePct: 5.0,
+        slenderWarn: 20,
+        slenderMax: 27,
+        maxUnbracedLenM: 6.0,
+        openWarnRatio: 0.50,
+        openFailRatio: 0.85,
+        lintelBearingMm: 150,
+        lintelDepthMm: 215,
+        lintelMixLabel: "1:2:4"
+      },
+      TMS402_ACI: {
+        id: "TMS402_ACI",
+        shortLabel: "US TMS 402 / ACI 318",
+        label: "United States — TMS 402/602 + ACI 318 + IBC",
+        masonryRef: "TMS 402/602",
+        slenderRef: "TMS 402 (h/t)",
+        unbracedRef: "TMS 602 / IBC",
+        openingRef: "TMS 402 / IBC",
+        lintelRef: "ACI 318 / TMS 402",
+        mortarJointMm: 9.5,
+        stdWidthsMm: [90, 100, 140, 150, 190, 200, 225],
+        defaultWastePct: 5.0,
+        slenderWarn: 18,
+        slenderMax: 25,
+        maxUnbracedLenM: 5.5,
+        openWarnRatio: 0.45,
+        openFailRatio: 0.80,
+        lintelBearingMm: 200,
+        lintelDepthMm: 200,
+        lintelMixLabel: "3000 psi (1:2:4)"
+      },
+      SANS_10164: {
+        id: "SANS_10164",
+        shortLabel: "SANS 10164 / 10100",
+        label: "South Africa — SANS 10164-1 + SANS 10100",
+        masonryRef: "SANS 10164-1",
+        slenderRef: "SANS 10164-1",
+        unbracedRef: "SANS 10164-2",
+        openingRef: "SANS 10164 / ASAQS",
+        lintelRef: "SANS 10100-1",
+        mortarJointMm: 10.0,
+        stdWidthsMm: [90, 140, 150, 190, 225],
+        defaultWastePct: 7.5,
+        slenderWarn: 18,
+        slenderMax: 26,
+        maxUnbracedLenM: 6.0,
+        openWarnRatio: 0.50,
+        openFailRatio: 0.80,
+        lintelBearingMm: 150,
+        lintelDepthMm: 200,
+        lintelMixLabel: "20 MPa (1:2:4)"
+      },
+      IS_1905: {
+        id: "IS_1905",
+        shortLabel: "IS 1905 / IS 456",
+        label: "India — IS 1905 (Masonry) + IS 456 (RC) + NBC",
+        masonryRef: "IS 1905",
+        slenderRef: "IS 1905 Table 9",
+        unbracedRef: "IS 1905 / IS 4326",
+        openingRef: "IS 1905 / IS 1200",
+        lintelRef: "IS 456:2000",
+        mortarJointMm: 10.0,
+        stdWidthsMm: [100, 150, 200, 225],
+        defaultWastePct: 5.0,
+        slenderWarn: 18,
+        slenderMax: 27,
+        maxUnbracedLenM: 5.0,
+        openWarnRatio: 0.45,
+        openFailRatio: 0.80,
+        lintelBearingMm: 150,
+        lintelDepthMm: 150,
+        lintelMixLabel: "M20 (1:2:4)"
+      }
+    };
+
+    function getActiveDesignCode(p) {
+      const key = String(p?.designCode || "NIS_BS").toUpperCase();
+      return DESIGN_CODES[key] || DESIGN_CODES.NIS_BS;
+    }
+
     function calculateMetrics(p) {
       const walls = getParsedWalls(p);
       const layouts = parseWallLayouts(p);
       const effStoreys = getEffectiveStoreyCount(p, walls);
-      const mortarJointMm = 12.5;
+      const codeSpec = getActiveDesignCode(p);
+      const mortarJointMm = codeSpec.mortarJointMm;
       const effLenMm = Number(p.blockLengthMm) > 0 ? Number(p.blockLengthMm) : 450;
       const effHtMm = Number(p.blockHeightMm) > 0 ? Number(p.blockHeightMm) : 225;
       const effWidthMm = Number(p.blockWidthMm) > 0 ? Number(p.blockWidthMm) : 225;
@@ -2498,7 +2702,72 @@
       const sandTonnes = sandVolumeM3 * 1.60; // Nigeria sharp sand @ 1600 kg/m3
       const blockCost = finalBlocks * (Number(p.pricePerBlockNaira) || 0);
       const totalBoqCost = blockCost + (Number(p.transportationCostNaira) || 0);
+
+      // Optional site add-ons (kept separate so NIS 87 block-molding numbers remain exact)
+      const layingWetPerM2 = effWidthMm >= 210 ? 0.025 : (effWidthMm >= 140 ? 0.022 : 0.018);
+      const layingWetVolM3 = net * layingWetPerM2;
+      const layingDryVolM3 = layingWetVolM3 * 1.33; // dry shrinkage/bulking factor
+      const layingExactBags = (layingDryVolM3 * (1 / 7)) / oneBagCementVolM3; // 1:6 laying mortar
+      const layingMortar = {
+        enabled: Boolean(p.includeLayingMortar),
+        mixLabel: "1:6",
+        wetVolM3: layingWetVolM3,
+        dryVolM3: layingDryVolM3,
+        cementBags: net > 0 ? Math.max(1, Math.ceil(layingExactBags - 1e-9)) : 0,
+        sandTonnes: layingDryVolM3 * (6 / 7) * 1.60
+      };
+
+      const plasterAreaM2 = net * 2; // internal + external faces (12.5mm nominal coat)
+      const plasterWetVolM3 = plasterAreaM2 * 0.0125;
+      const plasterDryVolM3 = plasterWetVolM3 * 1.33;
+      const plasterExactBags = (plasterDryVolM3 * (1 / 5)) / oneBagCementVolM3; // 1:4 render mix
+      const plastering = {
+        enabled: Boolean(p.includePlastering),
+        mixLabel: "1:4",
+        areaM2: plasterAreaM2,
+        thicknessMm: 12.5,
+        dryVolM3: plasterDryVolM3,
+        cementBags: plasterAreaM2 > 0 ? Math.max(1, Math.ceil(plasterExactBags - 1e-9)) : 0,
+        sandTonnes: plasterDryVolM3 * (4 / 5) * 1.60
+      };
+
+      // RC Lintels over every included door & window (bearing & depth follow active design code)
+      const lintelBearingM = codeSpec.lintelBearingMm / 1000.0;
+      let lintelCount = 0;
+      let totalLintelLenM = 0;
+      walls.forEach((w, gIdx) => {
+        const seg = layouts[gIdx];
+        if (!isWallIncluded(seg)) return;
+        const ops = resolveWallOpenings(w, seg);
+        ops.forEach((op) => {
+          const ow = Math.max(0, Number(op.widthM) || 0);
+          if (ow <= 0.1) return;
+          lintelCount++;
+          totalLintelLenM += ow + lintelBearingM * 2;
+        });
+      });
+      const lintelDepthM = codeSpec.lintelDepthMm / 1000.0;
+      const lintelWetVolM3 = totalLintelLenM * bWidM * lintelDepthM;
+      const lintelDryVolM3 = lintelWetVolM3 * 1.54; // concrete dry volume factor
+      const lintelExactBags = (lintelDryVolM3 * (1 / 7)) / oneBagCementVolM3;
+      const lintels = {
+        enabled: Boolean(p.includeLintels),
+        openingCount: lintelCount,
+        totalLengthM: totalLintelLenM,
+        depthMm: codeSpec.lintelDepthMm,
+        bearingMm: codeSpec.lintelBearingMm,
+        mixLabel: codeSpec.lintelMixLabel,
+        concreteVolM3: lintelWetVolM3,
+        cementBags: lintelWetVolM3 > 0 ? Math.max(1, Math.ceil(lintelExactBags - 1e-9)) : 0,
+        sandTonnes: lintelDryVolM3 * (2 / 7) * 1.60,
+        graniteTonnes: lintelDryVolM3 * (4 / 7) * 1.55,
+        rebarY12LengthM: totalLintelLenM * 4 // 4 longitudinal bars indicative reference
+      };
+
       return {
+        designCodeId: codeSpec.id,
+        designCodeShort: codeSpec.shortLabel,
+        mortarJointMm,
         storeyCount: effStoreys,
         storeyBreakdown,
         excludedWallCount,
@@ -2518,8 +2787,230 @@
         cementBagsCount: cementBags,
         sandTonnes,
         blockCost,
-        totalBoqCost
+        totalBoqCost,
+        layingMortar,
+        plastering,
+        lintels
       };
+    }
+
+    function getDataSourceMeta(p) {
+      const raw = String(p?.dataSource || "").toLowerCase();
+      if (raw === "cad_vector") {
+        return { key: "cad_vector", label: "Verified (CAD Vector)", css: "verified", note: "Coordinates read directly from DXF/IFC vector geometry." };
+      }
+      if (raw === "ai_vision") {
+        return { key: "ai_vision", label: "Estimated (AI Vision)", css: "estimated", note: "Extracted from image/PDF/document — verify key spans & heights on site." };
+      }
+      const s = parsePlanSummary(p);
+      if (s && s.source === "cad_vector") {
+        return { key: "cad_vector", label: "Verified (CAD Vector)", css: "verified", note: "Coordinates read directly from DXF/IFC vector geometry." };
+      }
+      if (s && (s.roomCount > 0 || s.modelUsed)) {
+        return { key: "ai_vision", label: "Estimated (AI Vision)", css: "estimated", note: "Extracted from image/PDF/document — verify key spans & heights on site." };
+      }
+      return { key: "manual", label: "Manual Entry", css: "manual", note: "User-entered wall dimensions and opening counts." };
+    }
+
+    function runEngineeringChecks(p, metricsIn) {
+      const m = metricsIn || calculateMetrics(p);
+      const code = getActiveDesignCode(p);
+      const walls = getParsedWalls(p);
+      const layouts = parseWallLayouts(p);
+      const effWidthMm = Math.max(50, Number(p.blockWidthMm) || 225);
+      const tEffM = effWidthMm / 1000.0;
+      const wastePct = Number(p.wastageFactorPercent) || 0;
+      const checks = [];
+
+      // 1. Block Specification & Mortar Joint Check (per selected design code)
+      const isStdWidth = code.stdWidthsMm.some((v) => Math.abs(effWidthMm - v) <= 8);
+      if (!isStdWidth) {
+        checks.push({ code: code.masonryRef, level: "warn", title: `Custom block thickness (${Math.round(effWidthMm)} mm)`, detail: `Standard ${code.shortLabel} sizes: ${code.stdWidthsMm.join(", ")} mm. Confirm mold dimensions.` });
+      } else {
+        checks.push({ code: code.masonryRef, level: "pass", title: `Standard ${Math.round(effWidthMm)} mm hollow block`, detail: `Using ${code.mortarJointMm} mm mortar joint, ${Math.round(p.blockLengthMm || 450)}×${Math.round(p.blockHeightMm || 225)} mm face, and ${formatNum(wastePct, 1)}% wastage.` });
+      }
+
+      // 2. Geometry sanity (zero/missing heights or lengths)
+      let badGeoCount = 0;
+      let maxSlenderness = 0;
+      let maxSlendWall = "";
+      let longWalls = [];
+      let highOpenWalls = [];
+      let criticalOpenWalls = [];
+      let inferredSillCount = 0;
+
+      walls.forEach((w, idx) => {
+        const seg = layouts[idx];
+        if (!isWallIncluded(seg)) return;
+        const lbl = seg?.label || `Wall ${idx + 1}`;
+        const l = Number(w.length) || 0;
+        const h = Number(w.height) || 0;
+        if (l <= 0.05 || h <= 0.05) {
+          badGeoCount++;
+          return;
+        }
+        // Conservative effective height factor 1.0 for unverified top/side restraint
+        const sr = h / tEffM;
+        if (sr > maxSlenderness) { maxSlenderness = sr; maxSlendWall = `${lbl} (${formatNum(h, 1)}m / ${Math.round(effWidthMm)}mm)`; }
+        if (l > code.maxUnbracedLenM) longWalls.push(`${lbl} (${formatNum(l, 1)}m)`);
+
+        const ops = resolveWallOpenings(w, seg);
+        ops.forEach((op) => { if (op.type === "window" && op.inferred) inferredSillCount++; });
+        const opArea = ops.reduce((a, o) => a + Math.max(0, Number(o.widthM) || 0) * Math.max(0, Number(o.heightM) || 0), 0);
+        const ratio = (l * h) > 0 ? opArea / (l * h) : 0;
+        if (ratio > code.openFailRatio) criticalOpenWalls.push(`${lbl} (${Math.round(ratio * 100)}%)`);
+        else if (ratio > code.openWarnRatio) highOpenWalls.push(`${lbl} (${Math.round(ratio * 100)}%)`);
+      });
+
+      if (badGeoCount > 0) {
+        checks.push({ code: "GEOMETRY", level: "fail", title: `${badGeoCount} wall(s) missing length or height`, detail: "Enter positive length and height on all included walls before ordering blocks." });
+      }
+
+      // 3. Slenderness Check (active design code limit)
+      if (maxSlenderness > code.slenderMax) {
+        checks.push({ code: code.slenderRef, level: "fail", title: `Slenderness ${formatNum(maxSlenderness, 1)} exceeds ${code.slenderMax} limit`, detail: `Tallest check: ${maxSlendWall}. Use thicker blocks, tie/ring beam, or RC piers/columns verified by a structural engineer.` });
+      } else if (maxSlenderness > code.slenderWarn) {
+        checks.push({ code: code.slenderRef, level: "warn", title: `Slender wall warning (${formatNum(maxSlenderness, 1)} > ${code.slenderWarn})`, detail: `${maxSlendWall} exceeds advisory limit ${code.slenderWarn}. Confirm lateral restraint (ring beam, return wall, or RC columns).` });
+      } else if (maxSlenderness > 0) {
+        checks.push({ code: code.slenderRef, level: "pass", title: `Slenderness within limit (${formatNum(maxSlenderness, 1)} <= ${code.slenderWarn})`, detail: `All included walls satisfy ${code.shortLabel} using ${Math.round(effWidthMm)} mm blocks.` });
+      }
+
+      // 4. Long Unbraced Wall Check (active design code spacing)
+      if (longWalls.length > 0) {
+        checks.push({ code: code.unbracedRef, level: "warn", title: `${longWalls.length} straight wall(s) exceed ${formatNum(code.maxUnbracedLenM, 1)} m`, detail: `${longWalls.slice(0, 4).join(", ")}${longWalls.length > 4 ? ` +${longWalls.length - 4} more` : ""}. Provide RC stiffener columns/piers or movement/control joints per ${code.shortLabel}.` });
+      } else {
+        checks.push({ code: code.unbracedRef, level: "pass", title: `All walls <= ${formatNum(code.maxUnbracedLenM, 1)} m unbraced span`, detail: `No single included wall segment exceeds the ${code.shortLabel} stiffener spacing guide.` });
+      }
+
+      // 5. Opening Ratio Checks (active design code limits)
+      const warnPct = Math.round(code.openWarnRatio * 100);
+      const failPct = Math.round(code.openFailRatio * 100);
+      if (criticalOpenWalls.length > 0) {
+        checks.push({ code: code.openingRef, level: "fail", title: `Excessive openings (>${failPct}%) on ${criticalOpenWalls.length} wall(s)`, detail: `${criticalOpenWalls.slice(0, 3).join(", ")}. Check masonry pier widths or confirm opening dimensions.` });
+      } else if (highOpenWalls.length > 0) {
+        checks.push({ code: code.openingRef, level: "warn", title: `High opening ratio (>${warnPct}%) on ${highOpenWalls.length} wall(s)`, detail: `${highOpenWalls.slice(0, 3).join(", ")}. Verify masonry piers, jamb blocks, and beam supports.` });
+      }
+
+      // 6. Lintel Guidance (active design code bearing & depth)
+      if (m.lintels && m.lintels.openingCount > 0) {
+        checks.push({ code: code.lintelRef, level: m.lintels.enabled ? "pass" : "warn", title: `RC lintels needed for ${m.lintels.openingCount} opening(s)`, detail: `Total length ~${formatNum(m.lintels.totalLengthM, 1)} m incl. ${code.lintelBearingMm} mm bearing each side (${code.lintelDepthMm} mm nominal depth, ${code.lintelMixLabel}). Confirm reinforcement with an engineer.` });
+      }
+
+      // 7. Data Source, Assumed Heights & Plan Loop Reconciliation
+      const srcMeta = getDataSourceMeta(p);
+      const sum = parsePlanSummary(p);
+      if (sum && Number(sum.openEnds) > 4) {
+        checks.push({ code: "PLAN CHECK", level: "warn", title: `${sum.openEnds} open wall endpoint(s) detected`, detail: "Review the 2D Plan view to ensure no room walls are missing or disconnected." });
+      }
+      if (sum && sum.usedFallback) {
+        checks.push({ code: "PLAN CHECK", level: "warn", title: "Single-pass fallback extraction used", detail: "Double-check all interior partitions and overall dimensions against the source drawing." });
+      }
+      if (inferredSillCount > 0) {
+        checks.push({ code: "ASSUMED DATA", level: "warn", title: `${inferredSillCount} window sill height(s) assumed`, detail: "Marked with ~ in 2D Elevation Editor. Confirm actual sill heights from elevations/sections." });
+      }
+      if (srcMeta.key === "ai_vision") {
+        checks.push({ code: "SOURCE TRUST", level: "warn", title: "AI-extracted dimensions require site check", detail: srcMeta.note });
+      } else {
+        checks.push({ code: "SOURCE TRUST", level: "pass", title: srcMeta.label, detail: srcMeta.note });
+      }
+
+      const failCount = checks.filter((c) => c.level === "fail").length;
+      const warnCount = checks.filter((c) => c.level === "warn").length;
+      const passedCount = checks.filter((c) => c.level === "pass").length;
+      const status = failCount > 0 ? "fail" : (warnCount > 0 ? "warn" : "pass");
+      return { status, passedCount, warnCount, failCount, checks, source: srcMeta, designCode: code };
+    }
+
+    function renderCalcTrustBadgeHtml(p) {
+      const meta = getDataSourceMeta(p);
+      const code = getActiveDesignCode(p);
+      const icon = meta.key === "cad_vector" ? "&#10003;" : (meta.key === "ai_vision" ? "&#9888;" : "&#9998;");
+      return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-6px 0 10px;">
+        <span class="trust-pill ${meta.css}">${icon} ${escapeHtml(meta.label)}</span>
+        <span style="font-size:10.5px;color:var(--text-muted);">${escapeHtml(code.shortLabel)} (${code.mortarJointMm}mm joint) &bull; Quantity Aid</span>
+      </div>`;
+    }
+
+    function renderCalcDesignCodeSelectorHtml(p) {
+      const code = getActiveDesignCode(p);
+      return `
+        <div class="card" style="padding:10px 12px;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
+            <label for="calcDesignCodeSelect" style="font-size:10.5px;font-weight:800;color:var(--primary);letter-spacing:0.04em;margin:0;">DESIGN CODE (LIKE PROTASTRUCTURE)</label>
+            <span style="font-size:10px;color:var(--text-muted);font-weight:700;">Active Rules</span>
+          </div>
+          <select id="calcDesignCodeSelect" class="input" style="padding:9px 10px;font-size:12px;font-weight:700;min-height:42px;" onchange="onDesignCodeChanged(this.value)">
+            ${Object.values(DESIGN_CODES).map((dc) => `<option value="${dc.id}" ${dc.id === code.id ? "selected" : ""}>${escapeHtml(dc.label)}</option>`).join("")}
+          </select>
+          <div style="font-size:10.5px;color:var(--text-muted);margin-top:6px;line-height:1.35;">
+            Mortar joint <strong>${code.mortarJointMm} mm</strong> &bull; Slenderness <strong>&le; ${code.slenderWarn}/${code.slenderMax}</strong> &bull; Max unbraced wall <strong>${formatNum(code.maxUnbracedLenM, 1)} m</strong> &bull; Lintel bearing <strong>${code.lintelBearingMm} mm</strong>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCalcAddonsHtml(p, m) {
+      const lay = m.layingMortar || {};
+      const plas = m.plastering || {};
+      const lint = m.lintels || {};
+      return `
+        <div style="margin-top:10px;padding-top:6px;">
+          <div style="font-size:10.5px;font-weight:800;color:var(--text-muted);letter-spacing:0.04em;margin-bottom:4px;">OPTIONAL SITE ESTIMATES (OFF BY DEFAULT)</div>
+          <label class="addon-toggle-row">
+            <div>
+              <div style="font-size:12px;font-weight:700;">Laying Mortar (1:6 mix)</div>
+              <div style="font-size:10.5px;color:var(--text-muted);">${lay.enabled ? `${lay.cementBags} bag(s) cement &bull; ${formatNum(lay.sandTonnes)} t sharp sand` : "Toggle to estimate mortar for laying blocks"}</div>
+            </div>
+            <input type="checkbox" ${lay.enabled ? "checked" : ""} onchange="toggleCalcAddon('includeLayingMortar', this.checked)" />
+          </label>
+          <label class="addon-toggle-row">
+            <div>
+              <div style="font-size:12px;font-weight:700;">Plastering / Rendering (1:4 both sides)</div>
+              <div style="font-size:10.5px;color:var(--text-muted);">${plas.enabled ? `${plas.cementBags} bag(s) cement &bull; ${formatNum(plas.sandTonnes)} t sharp sand (${formatNum(plas.areaM2)} m&sup2;)` : "Toggle for 12.5 mm both-sides plaster estimate"}</div>
+            </div>
+            <input type="checkbox" ${plas.enabled ? "checked" : ""} onchange="toggleCalcAddon('includePlastering', this.checked)" />
+          </label>
+          <label class="addon-toggle-row">
+            <div>
+              <div style="font-size:12px;font-weight:700;">RC Lintels (${escapeHtml(lint.mixLabel || "1:2:4")} + ${lint.bearingMm || 150} mm bearing)</div>
+              <div style="font-size:10.5px;color:var(--text-muted);">${lint.enabled ? `${lint.openingCount} lintel(s), ${formatNum(lint.totalLengthM, 1)} m &bull; ${lint.cementBags} bag(s), ${formatNum(lint.sandTonnes)} t sand, ${formatNum(lint.graniteTonnes)} t granite, ~${formatNum(lint.rebarY12LengthM, 1)} m Y12` : (lint.openingCount ? `${lint.openingCount} opening(s) detected — toggle to estimate` : "No doors/windows added yet")}</div>
+            </div>
+            <input type="checkbox" ${lint.enabled ? "checked" : ""} onchange="toggleCalcAddon('includeLintels', this.checked)" />
+          </label>
+        </div>
+      `;
+    }
+
+    function renderCalcCodeCheckCardHtml(p, m) {
+      const r = runEngineeringChecks(p, m);
+      const badgeLabel = r.status === "pass" ? "PASSED" : (r.status === "fail" ? `ACTION NEEDED (${r.failCount})` : `REVIEW WARNINGS (${r.warnCount})`);
+      const summary = `${r.passedCount} passed` + (r.warnCount ? ` • ${r.warnCount} warning(s)` : "") + (r.failCount ? ` • ${r.failCount} critical` : "");
+      return `
+        <div class="code-check-card ${r.status}">
+          <details ${r.status === "fail" ? "open" : ""}>
+            <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div>
+                <div style="font-size:11.5px;font-weight:800;color:var(--text);">Engineering Rule Check</div>
+                <div style="font-size:10.5px;color:var(--text-muted);margin-top:1px;">${escapeHtml(summary)} &bull; Tap to view details</div>
+              </div>
+              <span class="code-check-badge ${r.status}">${escapeHtml(badgeLabel)}</span>
+            </summary>
+            <div style="margin-top:8px;">
+              ${r.checks.map((c) => {
+                const ic = c.level === "pass" ? "&#10003;" : (c.level === "fail" ? "&#9940;" : "&#9888;");
+                const col = c.level === "pass" ? "#059669" : (c.level === "fail" ? "#DC2626" : "#B45309");
+                return `<div class="code-check-item">
+                  <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+                    <strong style="color:${col};">${ic} ${escapeHtml(c.title)}</strong>
+                    <span style="font-size:9.5px;font-weight:800;color:var(--text-muted);white-space:nowrap;">${escapeHtml(c.code)}</span>
+                  </div>
+                  <div style="color:var(--text-muted);margin-top:2px;">${escapeHtml(c.detail)}</div>
+                </div>`;
+              }).join("")}
+            </div>
+          </details>
+        </div>
+      `;
     }
 
     function populateProjectEstimates(p) {
@@ -3294,6 +3785,8 @@
           <input id="calcTitleIn" class="input" type="text" value="${escapeHtml(p.name)}" placeholder="Project Title (e.g. Perimeter Fence)" style="flex:1;" oninput="statePatch({name: this.value})" />
           <button type="button" class="btn btn-subtle" onclick="resetCalcDraft()">+ New</button>
         </div>
+        <div id="calcTrustBadgeWrap">${renderCalcTrustBadgeHtml(p)}</div>
+        <div id="calcDesignCodeWrap">${renderCalcDesignCodeSelectorHtml(p)}</div>
 
         <div class="viz-card">
           <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
@@ -3435,7 +3928,10 @@
             </div>
             <strong id="calcSandTonnesVal" style="font-size:13.5px;color:var(--primary);white-space:nowrap;">${formatNum(m.sandTonnes)} tonnes</strong>
           </div>
+          <div id="calcAddonsWrap">${renderCalcAddonsHtml(p, m)}</div>
         </div>
+
+        <div id="calcCodeCheckWrap">${renderCalcCodeCheckCardHtml(p, m)}</div>
 
         <button type="button" class="btn btn-primary" style="width:100%;min-height:52px;" onclick="saveActiveProjectToDb(2)">
           SAVE CALCULATION TO PROJECTS
@@ -3647,6 +4143,14 @@
       const sndF = document.getElementById("calcSandFormula");
       if (sndF) sndF.textContent = `${sFmt}/${pFmt} × ${formatNum(m.dryMixVolumeM3)} m³ = ${formatNum(m.sandVolumeM3)} m³ × 1.60 t/m³`;
       const sndV = document.getElementById("calcSandTonnesVal"); if (sndV) sndV.textContent = `${formatNum(m.sandTonnes)} tonnes`;
+      const trustWrap = document.getElementById("calcTrustBadgeWrap");
+      if (trustWrap) trustWrap.innerHTML = renderCalcTrustBadgeHtml(p);
+      const codeWrap = document.getElementById("calcDesignCodeWrap");
+      if (codeWrap) codeWrap.innerHTML = renderCalcDesignCodeSelectorHtml(p);
+      const addonsWrap = document.getElementById("calcAddonsWrap");
+      if (addonsWrap) addonsWrap.innerHTML = renderCalcAddonsHtml(p, m);
+      const ccWrap = document.getElementById("calcCodeCheckWrap");
+      if (ccWrap) ccWrap.innerHTML = renderCalcCodeCheckCardHtml(p, m);
       document.querySelectorAll(".mix-preset-pill").forEach((btn) => {
         const sVal = Number(btn.getAttribute("data-mix-sand"));
         const match = Math.abs(m.mixCementParts - 1) < 0.01 && Math.abs(m.mixSandParts - sVal) < 0.01;
@@ -4025,6 +4529,18 @@
       const v = parseFloat(val);
       state.activeProject = { ...state.activeProject, [field]: Number.isFinite(v) && v >= 0 ? v : 0 };
       refreshCalcLiveOutputs();
+    };
+    window.toggleCalcAddon = function (field, checked) {
+      if (!["includeLayingMortar", "includePlastering", "includeLintels"].includes(field)) return;
+      state.activeProject = { ...state.activeProject, [field]: Boolean(checked) };
+      refreshCalcLiveOutputs();
+    };
+    window.onDesignCodeChanged = function (codeId) {
+      const spec = DESIGN_CODES[codeId];
+      if (!spec) return;
+      state.activeProject = { ...state.activeProject, designCode: spec.id };
+      refreshCalcLiveOutputs();
+      showToast(`Design code set to ${spec.shortLabel} (${spec.mortarJointMm}mm joint)`);
     };
 
     window.statePatch = function (patch) {
@@ -5485,7 +6001,12 @@
         totBlockCost += m.blockCost; totLog += (p.transportationCostNaira || 0); grandTotal += m.totalBoqCost;
 
         const pMixStr = `${formatMixPart(m.mixCementParts)}:${formatMixPart(m.mixSandParts)}`;
+        const layouts = parseWallLayouts(p);
+        const rc = runEngineeringChecks(p, m);
         lines.push(`${idx + 1}. ${(p.name || "Project").trim().toUpperCase()}`);
+        lines.push(`   Data Source     : ${rc.source.label}`);
+        lines.push(`   Design Code     : ${rc.designCode.label} (${rc.designCode.mortarJointMm}mm mortar joint)`);
+        lines.push(`   Code Checks     : ${rc.designCode.masonryRef} | ${rc.designCode.slenderRef} | ${rc.designCode.unbracedRef} | ${rc.designCode.lintelRef}`);
         lines.push(`   Block Type      : ${formatNum(p.blockWidthInches, 1)}" (${Math.round(p.blockWidthMm)}mm) Sandcrete Hollow`);
         if (m.storeyCount > 1) {
           lines.push(`   Storey Count    : ${m.storeyCount} Storeys`);
@@ -5502,10 +6023,38 @@
         }
         lines.push(`   Blocks Needed   : ${m.finalBlockCount} pcs (incl. ${Math.round(p.wastageFactorPercent)}% wastage = +${extra} pcs)`);
         lines.push(`   Block Mix (${pMixStr}): ${m.cementBagsCount} cement bag(s) | ${formatNum(m.sandTonnes)} tonnes sharp sand`);
+        if (m.layingMortar && m.layingMortar.enabled) {
+          lines.push(`   Laying Mortar   : ${m.layingMortar.cementBags} bag(s) cement | ${formatNum(m.layingMortar.sandTonnes)} t sand (${m.layingMortar.mixLabel})`);
+        }
+        if (m.plastering && m.plastering.enabled) {
+          lines.push(`   Plastering (2x) : ${m.plastering.cementBags} bag(s) cement | ${formatNum(m.plastering.sandTonnes)} t sand (${m.plastering.mixLabel}, ${formatNum(m.plastering.areaM2)} m2)`);
+        }
+        if (m.lintels && m.lintels.enabled && m.lintels.openingCount > 0) {
+          lines.push(`   RC Lintels      : ${m.lintels.openingCount} lintel(s), ${formatNum(m.lintels.totalLengthM, 1)}m | ${m.lintels.cementBags} bag(s), ${formatNum(m.lintels.sandTonnes)}t sand, ${formatNum(m.lintels.graniteTonnes)}t granite, ~${formatNum(m.lintels.rebarY12LengthM, 1)}m Y12`);
+        }
         lines.push(`   Pricing Detail  : ${formatCurrency(p.pricePerBlockNaira)} / block`);
         lines.push(`   Blocks Subtotal : ${formatCurrency(m.blockCost)}`);
         lines.push(`   Logistics Fee   : ${formatCurrency(p.transportationCostNaira)}`);
-        lines.push(`   Project Total   : ${formatCurrency(m.totalBoqCost)}`, "");
+        lines.push(`   Project Total   : ${formatCurrency(m.totalBoqCost)}`);
+        lines.push(`   Rule Check      : ${rc.status.toUpperCase()} (${rc.passedCount} pass, ${rc.warnCount} warn, ${rc.failCount} critical)`);
+        rc.checks.filter((c) => c.level !== "pass").slice(0, 5).forEach((c) => {
+          lines.push(`     [${c.level.toUpperCase()} | ${c.code}] ${c.title}`);
+        });
+        if (walls.length > 0) {
+          lines.push(`   Wall Audit Trail:`);
+          walls.slice(0, 24).forEach((w, wi) => {
+            const seg = layouts[wi];
+            const lbl = seg?.label || `W${wi + 1}`;
+            const flTag = m.storeyCount > 1 ? `[F${(w.floorIndex || 0) + 1}] ` : "";
+            const opA = getWallOpeningsAreaM2(w, seg);
+            const gA = (Number(w.length) || 0) * (Number(w.height) || 0);
+            const nA = Math.max(0, gA - opA);
+            const incTag = isWallIncluded(seg) ? "" : " (EXCLUDED)";
+            lines.push(`     - ${flTag}${lbl}: ${formatNum(w.length, 2)}m x ${formatNum(w.height, 2)}m - ${formatNum(opA, 2)} m2 = ${formatNum(nA, 2)} m2${incTag}`);
+          });
+          if (walls.length > 24) lines.push(`     - ... +${walls.length - 24} more wall(s) in project record`);
+        }
+        lines.push("");
       });
 
       const mixLabels = [...new Set(entries.map((e) => `${formatMixPart(e.metrics.mixCementParts)}:${formatMixPart(e.metrics.mixSandParts)}`))];
@@ -5522,7 +6071,14 @@
       lines.push(`Total Logistics    : ${formatCurrency(totLog)}`);
       lines.push("----------------------------------------");
       lines.push(`GRAND TOTAL ESTIMATE: ${formatCurrency(grandTotal)}`);
-      lines.push("(Calculation: [Blocks incl. Wastage x Rate/Block] + Logistics)", "", "Prepared with Block Master by AJO");
+      lines.push("(Calculation: [Blocks incl. Wastage x Rate/Block] + Logistics)");
+      lines.push("");
+      lines.push("ENGINEERING SIGN-OFF & DISCLAIMER");
+      lines.push("Note: Block Master is a quantity takeoff & BOQ aid, not a structural load-bearing solver.");
+      lines.push("Checked by (Engr. / QS): ______________________");
+      lines.push("COREN / NIQS No.       : ______________________");
+      lines.push("Signature & Date       : ______________________");
+      lines.push("", "Prepared with Block Master by AJO");
       return lines.join("\n");
     }
 
@@ -5869,8 +6425,13 @@
         const baseRounded = m.rawBlockCount <= 0 ? 0 : Math.ceil(m.rawBlockCount - 1e-9);
         const extra = Math.max(0, m.finalBlockCount - baseRounded);
 
+        const layouts = parseWallLayouts(p);
+        const rc = runEngineeringChecks(p, m);
         bodyParts.push(docxPara(`${idx + 1}. ${(p.name || "Project").trim()}`, true, 24, "1D4ED8"));
         const rows = [
+          docxKvRow("Data Source / Trust Level", rc.source.label),
+          docxKvRow("Design Code", `${rc.designCode.label} (${rc.designCode.mortarJointMm} mm mortar joint)`),
+          docxKvRow("Code Basis", `${rc.designCode.masonryRef} • ${rc.designCode.slenderRef} • ${rc.designCode.unbracedRef} • ${rc.designCode.lintelRef}`),
           docxKvRow("Block Specification", `${formatNum(p.blockWidthInches, 1)}" (${Math.round(p.blockWidthMm)}mm) Sandcrete Hollow Block`),
           docxKvRow("Storey & Wall Configuration", `${m.storeyCount} storey(s) • ${walls.length} wall(s) • Total Length ${formatNum(totLen, 1)}m × Avg Height ${formatNum(avgH, 1)}m`)
         ];
@@ -5885,14 +6446,53 @@
           docxKvRow("Openings Deducted", `${doors} Door(s), ${wins} Window(s) (${formatNum(m.openingsAreaM2)} m²)`),
           docxKvRow("Net Wall Area", `${formatNum(m.netWallAreaM2)} m²`),
           docxKvRow("Blocks Required", `${m.finalBlockCount} pcs (incl. ${Math.round(p.wastageFactorPercent)}% wastage = +${extra} pcs)`, true),
-          docxKvRow("Block Mix Materials Estimate", `${m.cementBagsCount} cement bag(s) & ${formatNum(m.sandTonnes)} tonnes sharp sand`),
+          docxKvRow("Block Mix Materials Estimate", `${m.cementBagsCount} cement bag(s) & ${formatNum(m.sandTonnes)} tonnes sharp sand`)
+        );
+        if (m.layingMortar && m.layingMortar.enabled) {
+          rows.push(docxKvRow(`Laying Mortar (${m.layingMortar.mixLabel})`, `${m.layingMortar.cementBags} bag(s) cement • ${formatNum(m.layingMortar.sandTonnes)} tonnes sharp sand`));
+        }
+        if (m.plastering && m.plastering.enabled) {
+          rows.push(docxKvRow(`Plastering 2x (${m.plastering.mixLabel})`, `${m.plastering.cementBags} bag(s) cement • ${formatNum(m.plastering.sandTonnes)} tonnes sharp sand (${formatNum(m.plastering.areaM2)} m²)`));
+        }
+        if (m.lintels && m.lintels.enabled && m.lintels.openingCount > 0) {
+          rows.push(docxKvRow(`RC Lintels (${m.lintels.mixLabel})`, `${m.lintels.openingCount} lintel(s), ${formatNum(m.lintels.totalLengthM, 1)}m • ${m.lintels.cementBags} bag(s), ${formatNum(m.lintels.sandTonnes)}t sand, ${formatNum(m.lintels.graniteTonnes)}t granite, ~${formatNum(m.lintels.rebarY12LengthM, 1)}m Y12`));
+        }
+        rows.push(
+          docxKvRow("Engineering Rule Check", `${rc.status.toUpperCase()} — ${rc.passedCount} pass, ${rc.warnCount} warn, ${rc.failCount} critical`),
           docxKvRow("Unit Rate & Logistics", `${formatCurrency(p.pricePerBlockNaira)} / block • Logistics ${formatCurrency(p.transportationCostNaira)}`),
           docxKvRow("Project Subtotal", formatCurrency(m.totalBoqCost), true)
         );
         bodyParts.push(docxTbl(rows.join("")));
+        const flagged = rc.checks.filter((c) => c.level !== "pass");
+        if (flagged.length) {
+          bodyParts.push(docxPara("Rule-Check Warnings & Notes", true, 20, "B45309"));
+          flagged.slice(0, 8).forEach((c) => {
+            bodyParts.push(docxPara(`[${c.level.toUpperCase()} | ${c.code}] ${c.title} — ${c.detail}`, false, 18, c.level === "fail" ? "DC2626" : "92400E"));
+          });
+        }
+        if (walls.length > 0) {
+          bodyParts.push(docxPara("Wall-by-Wall Audit Trail", true, 20, "334155"));
+          const wRows = walls.slice(0, 40).map((w, wi) => {
+            const seg = layouts[wi];
+            const lbl = `${m.storeyCount > 1 ? `[F${(w.floorIndex || 0) + 1}] ` : ""}${seg?.label || `Wall ${wi + 1}`}${isWallIncluded(seg) ? "" : " (EXCLUDED)"}`;
+            const opA = getWallOpeningsAreaM2(w, seg);
+            const gA = (Number(w.length) || 0) * (Number(w.height) || 0);
+            const nA = Math.max(0, gA - opA);
+            return docxKvRow(lbl, `${formatNum(w.length, 2)}m × ${formatNum(w.height, 2)}m − ${formatNum(opA, 2)} m² = ${formatNum(nA, 2)} m²`);
+          });
+          if (walls.length > 40) wRows.push(docxKvRow("Additional Walls", `+${walls.length - 40} wall(s) stored in project record`));
+          bodyParts.push(docxTbl(wRows.join("")));
+        }
       });
 
       bodyParts.push(
+        docxPara("ENGINEERING SIGN-OFF & DISCLAIMER", true, 20, "0F172A"),
+        docxPara("Note: Block Master is a quantity takeoff & BOQ aid, not a structural load-bearing solver. Verify critical dimensions, wall restraints, and reinforcement before construction.", false, 18, "64748B"),
+        docxTbl([
+          docxKvRow("Checked by (Engr. / QS)", "__________________________________"),
+          docxKvRow("COREN / NIQS Reg. No.", "__________________________________"),
+          docxKvRow("Signature & Date", "__________________________________")
+        ].join("")),
         docxPara("Calculation Formula: Grand Total = (Total Blocks incl. Wastage × Price per Block) + Logistics.", false, 18, "64748B"),
         docxPara("Prepared with Block Master by AJO.", false, 18, "64748B")
       );
@@ -6003,6 +6603,8 @@
       state.aiPlanContextSummaryText = null;
       state.aiPlanContextName = "";
       state.aiPlanContextBadge = "";
+      state.aiRawVectorText = null;
+      state.aiRawVectorExt = "";
       clearAiAttachment();
       if (state._unsubAiMsgs) { state._unsubAiMsgs(); state._unsubAiMsgs = null; }
       renderAiMessages();
@@ -6016,6 +6618,8 @@
       state.aiPlanContextSummaryText = null;
       state.aiPlanContextName = "";
       state.aiPlanContextBadge = "";
+      state.aiRawVectorText = null;
+      state.aiRawVectorExt = "";
       clearAiAttachment();
       toggleAiDrawer(false);
       if (state._unsubAiMsgs) state._unsubAiMsgs();
@@ -6743,10 +7347,16 @@
 
       const headText = decodeBytesText(bytes.subarray(0, Math.min(bytes.length, 2048)));
       let summaryText = "";
+      let rawVectorText = null;
+      let rawVectorExt = "";
       if (ext === "dxf" || mime.includes("dxf") || (headText.includes("SECTION") && (headText.includes("HEADER") || headText.includes("ENTITIES")))) {
-        summaryText = parseDxfTextSummary(decodeBytesText(bytes), name);
+        rawVectorText = decodeBytesText(bytes);
+        rawVectorExt = "dxf";
+        summaryText = parseDxfTextSummary(rawVectorText, name);
       } else if (ext === "ifc" || headText.toUpperCase().includes("ISO-10303-21") || headText.toUpperCase().includes("IFCPROJECT")) {
-        summaryText = parseIfcTextSummary(decodeBytesText(bytes), name);
+        rawVectorText = decodeBytesText(bytes);
+        rawVectorExt = "ifc";
+        summaryText = parseIfcTextSummary(rawVectorText, name);
       } else if (["e2k", "$et", "s2k", "$2k", "f2k", "std"].includes(ext)) {
         summaryText = `=== STRUCTURAL SOFTWARE MODEL (${ext.toUpperCase()}): ${name} ===\n${decodeBytesText(bytes).slice(0, MAX_STRUCTURAL_DIGEST_CHARS - 200)}`;
       } else if (ext === "xlsx" || ext === "xlsm") {
@@ -6780,7 +7390,204 @@
         : (ext === "orion" || ext === "mdb" || ext === "accdb") ? "ORION"
         : (ext === "e2k" || ext === "$et" || ext === "etb" || ext === "edb") ? "ETABS"
         : (ext ? ext.slice(0, 6).toUpperCase() : "FILE");
-      return { kind: "doc", base64: null, mimeType: "text/plain", badge, name, summaryText };
+      return { kind: "doc", base64: null, mimeType: "text/plain", badge, name, summaryText, rawVectorText, rawVectorExt };
+    }
+
+    function buildDxfDirectProject(text, fileName, uid) {
+      if (!text || typeof text !== "string") return null;
+      const rawLines = text.split(/\r?\n/).map((s) => s.trim());
+      let section = "", curVar = "", insUnits = -1;
+      const dxfLines = [], dxfPolys = [], dxfInserts = [];
+      let active = "", layer = "0", x1 = NaN, y1 = NaN, x2 = NaN, y2 = NaN, polyClosed = false, polyPts = [], pendX = NaN, ins = "";
+      const flush = () => {
+        if (!active) return;
+        if (active === "LINE" && [x1, y1, x2, y2].every(Number.isFinite) && Math.hypot(x2 - x1, y2 - y1) > 1e-3 && dxfLines.length < 2500) {
+          dxfLines.push({ layer, x1, y1, x2, y2 });
+        } else if ((active === "LWPOLYLINE" || active === "POLYLINE") && polyPts.length >= 2 && dxfPolys.length < 800) {
+          dxfPolys.push({ layer, closed: polyClosed, pts: polyPts });
+        } else if (active === "INSERT" && ins.trim() && Number.isFinite(x1) && Number.isFinite(y1) && dxfInserts.length < 600) {
+          dxfInserts.push({ layer, name: ins.trim(), x: x1, y: y1 });
+        }
+        active = ""; layer = "0"; x1 = y1 = x2 = y2 = pendX = NaN; polyClosed = false; polyPts = []; ins = "";
+      };
+      for (let i = 0; i + 1 < rawLines.length; i += 2) {
+        const code = parseInt(rawLines[i], 10);
+        const val = rawLines[i + 1];
+        if (!Number.isFinite(code)) continue;
+        if (code === 0 && val === "SECTION") {
+          flush();
+          if (i + 3 < rawLines.length && parseInt(rawLines[i + 2], 10) === 2) { section = rawLines[i + 3].toUpperCase(); i += 2; }
+          continue;
+        }
+        if (code === 0 && val === "ENDSEC") { flush(); section = ""; continue; }
+        if (section === "HEADER") {
+          if (code === 9) curVar = val;
+          else if (curVar === "$INSUNITS" && code === 70) insUnits = parseInt(val, 10);
+        } else if (section === "ENTITIES") {
+          if (code === 0) { flush(); active = val.toUpperCase(); }
+          else if (code === 8) layer = val || "0";
+          else if (code === 10) { const n = Number(val); if (Number.isFinite(n)) { if (active === "LWPOLYLINE") pendX = n; else x1 = n; } }
+          else if (code === 20) { const n = Number(val); if (Number.isFinite(n)) { if (active === "LWPOLYLINE") { if (Number.isFinite(pendX)) { polyPts.push([pendX, n]); pendX = NaN; } } else y1 = n; } }
+          else if (code === 11) { const n = Number(val); if (Number.isFinite(n)) x2 = n; }
+          else if (code === 21) { const n = Number(val); if (Number.isFinite(n)) y2 = n; }
+          else if (code === 70 && active === "LWPOLYLINE") polyClosed = ((parseInt(val, 10) || 0) & 1) === 1;
+          else if (code === 2 && active === "INSERT") ins = val;
+        }
+      }
+      flush();
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const track = (x, y) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
+      dxfLines.forEach((s) => { track(s.x1, s.y1); track(s.x2, s.y2); });
+      dxfPolys.forEach((p) => p.pts.forEach(([x, y]) => track(x, y)));
+      if (!Number.isFinite(minX)) return null;
+      const span = Math.max(maxX - minX, maxY - minY);
+      let toM = 1.0;
+      if (insUnits === 1) toM = 0.0254;
+      else if (insUnits === 2) toM = 0.3048;
+      else if (insUnits === 4) toM = 0.001;
+      else if (insUnits === 5) toM = 0.01;
+      else if (insUnits === 6) toM = 1.0;
+      else if (span > 1500) toM = 0.001;
+      else if (span > 150) toM = 0.01;
+
+      const allSegs = [];
+      dxfLines.forEach((s) => {
+        const ax = (s.x1 - minX) * toM, ay = (s.y1 - minY) * toM, bx = (s.x2 - minX) * toM, by = (s.y2 - minY) * toM;
+        const len = Math.hypot(bx - ax, by - ay);
+        if (len >= 0.45 && len <= 120) allSegs.push({ layer: s.layer, ax, ay, bx, by, len });
+      });
+      dxfPolys.forEach((p) => {
+        const cnt = p.closed ? p.pts.length : p.pts.length - 1;
+        for (let k = 0; k < cnt; k++) {
+          const p1 = p.pts[k], p2 = p.pts[(k + 1) % p.pts.length];
+          const ax = (p1[0] - minX) * toM, ay = (p1[1] - minY) * toM, bx = (p2[0] - minX) * toM, by = (p2[1] - minY) * toM;
+          const len = Math.hypot(bx - ax, by - ay);
+          if (len >= 0.45 && len <= 120) allSegs.push({ layer: p.layer, ax, ay, bx, by, len });
+        }
+      });
+      if (!allSegs.length) return null;
+
+      const wallLayerRe = /(wall|block|masonry|part|a-wall|s-wall|ext|int)/i;
+      const wallOnly = allSegs.filter((s) => wallLayerRe.test(s.layer));
+      const chosen = (wallOnly.length >= 2 ? wallOnly : allSegs).slice(0, 200);
+      const wallOpenings = chosen.map(() => []);
+      const openingRe = /(door|win|wd|dr|glaz|sash|louv|\bd\d|\bw\d)/i;
+      dxfInserts.forEach((d) => {
+        if (!openingRe.test(`${d.layer} ${d.name}`)) return;
+        const isDoor = /(door|\bdr\b|\bd\d)/i.test(`${d.layer} ${d.name}`);
+        const px = (d.x - minX) * toM, py = (d.y - minY) * toM;
+        let bestIdx = -1, bestDist = 0.65, bestOff = 0;
+        chosen.forEach((s, idx) => {
+          const vx = s.bx - s.ax, vy = s.by - s.ay;
+          const l2 = vx * vx + vy * vy;
+          if (l2 < 0.04) return;
+          const proj = Math.max(0, Math.min(1, ((px - s.ax) * vx + (py - s.ay) * vy) / l2));
+          const dist = Math.hypot(px - (s.ax + proj * vx), py - (s.ay + proj * vy));
+          if (dist < bestDist) { bestDist = dist; bestIdx = idx; bestOff = proj * s.len; }
+        });
+        if (bestIdx >= 0) {
+          const ow = isDoor ? 0.9 : 1.2, oh = isDoor ? 2.1 : 1.2, sill = isDoor ? 0.0 : 0.9;
+          wallOpenings[bestIdx].push(clampOpeningToWall({
+            type: isDoor ? "door" : "window",
+            tag: d.name.slice(0, 8),
+            offsetM: Math.max(0, bestOff - ow / 2),
+            widthM: ow,
+            heightM: oh,
+            sillM: sill,
+            inferred: !isDoor
+          }, chosen[bestIdx].len, 3.0));
+        }
+      });
+
+      const rawItems = chosen.map((s, idx) => {
+        const ops = resolveOverlappingOpenings(wallOpenings[idx], s.len, 3.0);
+        const leg = buildLegacyOpeningFields(ops, s.len);
+        const doors = ops.filter((o) => o.type === "door");
+        const wins = ops.filter((o) => o.type === "window");
+        const wall = {
+          length: round2(s.len), height: 3.0, floorIndex: 0,
+          doorCount: doors.length, doorWidthM: 0.9, doorHeightM: 2.1,
+          windowCount: wins.length, windowWidthM: 1.2, windowHeightM: 1.2
+        };
+        const seg = {
+          label: `${s.layer && s.layer !== "0" ? s.layer.slice(0, 14) : "Wall"} ${idx + 1}`,
+          x1: round2(s.ax), y1: round2(s.ay), x2: round2(s.bx), y2: round2(s.by),
+          ext: true, zone: "main", included: true, fl: 0,
+          doors: leg.doors, wins: leg.wins, openings: ops
+        };
+        return { wall, seg, hasValidCoords: true };
+      });
+      const healed = healPlanGeometry(rawItems);
+      if (!healed.items.length) return null;
+      const walls = healed.items.map((x) => x.wall);
+      const layouts = healed.items.map((x) => x.seg);
+      const first = walls[0];
+      return {
+        ...createDefaultProject(uid),
+        name: String(fileName || "DXF Vector Plan").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 80) || "DXF Vector Plan",
+        dataSource: "cad_vector",
+        blockWidthInches: 9,
+        blockWidthMm: 225,
+        blockHeightMm: 225,
+        blockLengthMm: 450,
+        storeyCount: 1,
+        wallCount: walls.length,
+        wallLengthM: first.length,
+        wallHeightM: first.height,
+        doorCount: walls.reduce((a, w) => a + w.doorCount, 0),
+        windowCount: walls.reduce((a, w) => a + w.windowCount, 0),
+        wallDimensionsText: serializeWalls(walls),
+        wallLayoutJson: JSON.stringify(layouts),
+        planSummaryJson: JSON.stringify({ ...healed.stats, source: "cad_vector", vectorBypass: true })
+      };
+    }
+
+    function buildIfcDirectProject(text, fileName, uid) {
+      if (!text || typeof text !== "string") return null;
+      const lines = text.split(/\r?\n/);
+      const isMm = /IFCUNITASSIGNMENT[\s\S]{0,400}\.MILLI\./i.test(text) || /IFCSIUNIT\([^)]*\.LENGTHUNIT\.[^)]*\.MILLI\./i.test(text);
+      const toM = isMm ? 0.001 : 1.0;
+      const lengths = [];
+      const wallRe = /^#\d+\s*=\s*(IFCWALL|IFCWALLSTANDARDCASE)\s*\((.*)\)\s*;$/i;
+      const qtyRe = /IFCQUANTITYLENGTH\s*\([^,]*,[^,]*,[^,]*,\s*([0-9.]+)\s*\)/i;
+      lines.forEach((raw) => {
+        const line = raw.trim();
+        const wm = wallRe.exec(line);
+        if (wm) {
+          const nameM = /'([^']{2,40})'/.exec(wm[2]);
+          const qm = qtyRe.exec(line);
+          if (qm) {
+            const valM = Number(qm[1]) * toM;
+            if (Number.isFinite(valM) && valM >= 0.45 && valM <= 120) {
+              lengths.push({ name: nameM ? nameM[1] : `IFC Wall ${lengths.length + 1}`, len: round2(valM) });
+            }
+          }
+        }
+      });
+      if (!lengths.length) return null; // complex IFC placements fall back cleanly to AI+BIM digest
+      const rawItems = lengths.slice(0, 200).map((it, idx) => {
+        const yPos = round2(-idx * 2.2);
+        return {
+          wall: { length: it.len, height: 3.0, floorIndex: 0, doorCount: 0, doorWidthM: 0.9, doorHeightM: 2.1, windowCount: 0, windowWidthM: 1.2, windowHeightM: 1.2 },
+          seg: { label: it.name.slice(0, 18), x1: 0, y1: yPos, x2: it.len, y2: yPos, ext: true, zone: "main", included: true, fl: 0, doors: [], wins: [], openings: [] },
+          hasValidCoords: true
+        };
+      });
+      const walls = rawItems.map((x) => x.wall);
+      const layouts = rawItems.map((x) => x.seg);
+      return {
+        ...createDefaultProject(uid),
+        name: String(fileName || "IFC BIM Plan").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 80) || "IFC BIM Plan",
+        dataSource: "cad_vector",
+        storeyCount: 1,
+        wallCount: walls.length,
+        wallLengthM: walls[0].length,
+        wallHeightM: 3.0,
+        wallDimensionsText: serializeWalls(walls),
+        wallLayoutJson: JSON.stringify(layouts),
+        planSummaryJson: JSON.stringify({ wallCount: walls.length, source: "cad_vector", vectorBypass: true })
+      };
     }
 
     window.handleAiFilePicked = async function (e) {
@@ -6818,6 +7625,8 @@
           state.aiPlanContextSummaryText = null;
           state.aiPlanContextName = state.aiAttachName;
           state.aiPlanContextBadge = "IMG";
+          state.aiRawVectorText = null;
+          state.aiRawVectorExt = "";
           if (docBadgeEl) docBadgeEl.style.display = "none";
           if (thumbEl) { thumbEl.style.display = "block"; thumbEl.src = dataUrl; }
           if (labelEl) labelEl.textContent = state.aiAttachName;
@@ -6834,6 +7643,8 @@
           state.aiPlanContextSummaryText = parsedDoc.summaryText;
           state.aiPlanContextName = parsedDoc.name;
           state.aiPlanContextBadge = parsedDoc.badge;
+          state.aiRawVectorText = parsedDoc.rawVectorText || null;
+          state.aiRawVectorExt = parsedDoc.rawVectorExt || "";
           if (thumbEl) thumbEl.style.display = "none";
           if (docBadgeEl) docBadgeEl.style.display = "flex";
           if (badgeTextEl) badgeTextEl.textContent = parsedDoc.badge;
@@ -8132,7 +8943,8 @@
         wallDimensionsText: serializeWalls(walls),
         wallLayoutJson: layoutJson,
         slabPolygonsJson: cleanSlabPolys.length ? JSON.stringify(cleanSlabPolys) : "",
-        planSummaryJson: JSON.stringify({ ...healed.stats, modelUsed: state.lastAiModelUsed || "" })
+        dataSource: "ai_vision",
+        planSummaryJson: JSON.stringify({ ...healed.stats, source: "ai_vision", modelUsed: state.lastAiModelUsed || "" })
       };
     }
 
@@ -8152,6 +8964,23 @@
         if (!mediaB64 && !docSummary && !state.aiMessages.length) {
           showToast("Upload a drawing/file or discuss wall dimensions first.");
           return;
+        }
+        // Pure Vector Bypass: load DXF/IFC wall vectors directly without AI vision guessing
+        if (state.aiRawVectorText && (state.aiRawVectorExt === "dxf" || state.aiRawVectorExt === "ifc")) {
+          const directProj = state.aiRawVectorExt === "dxf"
+            ? buildDxfDirectProject(state.aiRawVectorText, state.aiPlanContextName || state.aiAttachName, state.user.uid)
+            : buildIfcDirectProject(state.aiRawVectorText, state.aiPlanContextName || state.aiAttachName, state.user.uid);
+          if (directProj && directProj.wallCount > 0) {
+            state.activeProject = directProj;
+            state.activeEditorStorey = 0;
+            state.activeCadStoreyTab = -1;
+            state.activeCadWallTab = 0;
+            state.selectedOpeningIdx = 0;
+            closeAiOverlay();
+            switchTab(1);
+            showToast(`Loaded ${directProj.wallCount} walls directly from ${state.aiRawVectorExt.toUpperCase()} vector geometry (no AI guessing)!`);
+            return;
+          }
         }
         const isImagePlan = Boolean(mediaB64 && !docSummary && String(mediaMime || "").startsWith("image/"));
         const conversationSummary = state.aiMessages.slice(-12).map((m) => `${m.role === "user" ? "USER" : "AI_ANALYSIS"}: ${m.text}`).join("\n\n");

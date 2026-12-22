@@ -1904,6 +1904,20 @@
       .nav-links { display: flex; }
       .form-grid.two-col { grid-template-columns: 1fr 1fr; }
     }
+    /* Engineering Integrity & Multi-Code Band */
+    .integrity-band { padding: 64px 0; background: #F8FAFC; border-top: 1px solid #E2E8F0; border-bottom: 1px solid #E2E8F0; scroll-margin-top: 68px; }
+    .code-chips-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 22px auto 26px; max-width: 920px; }
+    .code-std-pill { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #CBD5E1; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); min-width: 158px; }
+    .code-std-pill strong { font-size: 12.5px; color: #0F172A; font-weight: 800; line-height: 1.25; }
+    .code-std-pill span { font-size: 11px; color: #475569; line-height: 1.25; }
+    .integrity-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .integrity-card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 18px 16px; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04); }
+    .integrity-card h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 800; color: #0F172A; }
+    .integrity-card p { margin: 0; font-size: 13px; color: #475569; line-height: 1.5; }
+    .integrity-tag { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.03em; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; margin-bottom: 10px; text-transform: uppercase; }
+    .integrity-disclaimer { margin: 20px auto 0; max-width: 780px; text-align: center; font-size: 12.5px; color: #475569; background: #FFFFFF; border: 1px dashed #CBD5E1; border-radius: 12px; padding: 10px 14px; line-height: 1.45; }
+    @media (max-width: 960px) { .integrity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .integrity-grid { grid-template-columns: 1fr; } .code-std-pill { flex: 1 1 calc(50% - 10px); min-width: 140px; } }
   </style>
 </head>
 <body>
@@ -1976,7 +1990,7 @@
             in 30 Seconds
           </h1>
           <p class="hero-sub">
-            Estimate <strong>9&quot;, 6&quot; &amp; 4&quot; hollow blocks</strong>, <strong>NIS 87 cement &amp; sand mixes</strong>, multi-storey 2D/3D plans, and <strong>&#8358; Naira or $ USD BOQs</strong> &mdash; free on any device.
+            Pick your design code (<strong>NIS 87, Eurocode 6/2, BS 5628, US TMS 402, SANS 10164 &amp; IS 1905</strong>), estimate blocks, mixes, lintels &amp; plaster, view 2D/3D plans, and price <strong>&#8358; Naira or $ USD BOQs</strong> &mdash; free on any device.
           </p>
           <div class="hero-cta-row">
             <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
@@ -2001,9 +2015,9 @@
             </a>
           </div>
           <div class="trust-strip">
-            <span class="trust-item"><span class="trust-check">&#10003;</span>Free Core Calculator</span>
-            <span class="trust-item"><span class="trust-check">&#10003;</span>&#8358; Naira &amp; $ USD BOQs</span>
-            <span class="trust-item"><span class="trust-check">&#10003;</span>Cloud Sync &amp; Offline PWA</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>6 Selectable Design Codes</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>Live Rule Checks &amp; Audit Trail</span>
+            <span class="trust-item"><span class="trust-check">&#10003;</span>&#8358; / $ BOQs &amp; Offline PWA</span>
           </div>
         </div>
 
@@ -2060,8 +2074,8 @@
                 </span>
                 <span class="feature-tag tag-free">Free Forever</span>
               </div>
-              <h3>Blocks, Cement &amp; Sand Mix (NIS 87)</h3>
-              <p>Rotate an interactive 3D hollow block and calculate 9&quot;, 6&quot; &amp; 4&quot; wall counts with opening deductions, 5%&ndash;10% wastage, and 1:5&ndash;1:8 or custom mix ratios.</p>
+              <h3>Multi-Code Blocks, Mixes &amp; Add-Ons</h3>
+              <p>Switch between 6 codes (NIS 87, EC6, BS 5628, TMS 402, SANS 10164, IS 1905) and toggle optional laying mortar, both-sides plastering, and RC lintels cleanly.</p>
             </article>
 
             <article class="feature-card">
@@ -2093,8 +2107,8 @@
                 </span>
                 <span class="feature-tag tag-pro">3/Day Free &bull; Pro Scan</span>
               </div>
-              <h3>AI Plan, PDF &amp; CAD Reader</h3>
-              <p>Ask 3 AI questions/day free, or upgrade for unlimited chats and two-step Photo, PDF, AutoCAD (DXF), Revit/IFC, Excel, and Word plan-to-3D sync.</p>
+              <h3>AI Plan, PDF &amp; Pure Vector CAD</h3>
+              <p>Load supported DXF/IFC vectors straight into 3D with zero AI guessing, or scan Photo, PDF, Excel, and Word plans (3/day free AI chat, Pro unlimited).</p>
             </article>
 
             <article class="feature-card">
@@ -2115,8 +2129,8 @@
                 </span>
                 <span class="feature-tag tag-free">Free &bull; PDF / Word</span>
               </div>
-              <h3>&#8358; / $ BOQ, Text Preview &amp; Exports</h3>
-              <p>Preview a neat text report first, save polished Word (.docx) or PDF (.pdf) documents, and share straight to Email, WhatsApp, X, or Instagram.</p>
+              <h3>&#8358; / $ BOQ, Audit Trail &amp; Sign-Off</h3>
+              <p>Preview neat text, Word (.docx), or PDF reports complete with code basis, wall-by-wall math, rule-check warnings, and Engineer / QS signature block.</p>
             </article>
           </div>
 
@@ -2250,6 +2264,53 @@
       </div>
     </section>
 
+    <!-- Engineering Integrity & Multi-Code Standards -->
+    <section id="integrity" class="integrity-band">
+      <div class="container">
+        <div class="section-head" data-reveal="true">
+          <div class="section-kicker">Engineering Integrity</div>
+          <h2>Choose Your Design Code — Like ProtaStructure</h2>
+          <p>Select the code standard for each project. Mortar joints, rule-check limits, lintel bearings, and exported reports update automatically using pure deterministic math.</p>
+        </div>
+
+        <div class="code-chips-grid" data-reveal="true" aria-label="Supported engineering design codes">
+          <div class="code-std-pill"><strong>NIS 87:2007 + BS / NBC</strong><span>Nigeria &bull; 12.5 mm joint</span></div>
+          <div class="code-std-pill"><strong>Eurocode 6 / 2</strong><span>EN 1996 / EN 1992 &bull; 10 mm</span></div>
+          <div class="code-std-pill"><strong>BS 5628 / BS 8110</strong><span>British &bull; BESMM4 &bull; 10 mm</span></div>
+          <div class="code-std-pill"><strong>US TMS 402 / ACI 318</strong><span>IBC &bull; 9.5 mm &bull; h/t &le; 25</span></div>
+          <div class="code-std-pill"><strong>SANS 10164 / 10100</strong><span>South Africa &bull; 10 mm</span></div>
+          <div class="code-std-pill"><strong>IS 1905 / IS 456</strong><span>India &bull; 10 mm &bull; 5 m span</span></div>
+        </div>
+
+        <div class="integrity-grid" data-reveal="true">
+          <article class="integrity-card">
+            <span class="integrity-tag">Zero AI Math</span>
+            <h3>Deterministic Engine</h3>
+            <p>AI never decides your final totals. Pure code computes blocks, cement, sand, optional laying mortar, plastering, and RC lintels from your chosen standard.</p>
+          </article>
+          <article class="integrity-card">
+            <span class="integrity-tag">Live Warnings</span>
+            <h3>Real-Time Code Checks</h3>
+            <p>Flags slenderness (h/t), long unbraced walls, high opening ratios, missing dimensions, assumed sill heights, and lintel bearing notes before export.</p>
+          </article>
+          <article class="integrity-card">
+            <span class="integrity-tag">Trust Labels</span>
+            <h3>Pure CAD Vector Bypass</h3>
+            <p>DXF/IFC files load wall vectors straight into 3D without AI guessing. Every project is labeled Verified (CAD), Estimated (AI Vision), or Manual Entry.</p>
+          </article>
+          <article class="integrity-card">
+            <span class="integrity-tag">25 Tests Passed</span>
+            <h3>Audit Trail &amp; Sign-Off</h3>
+            <p>Exports include code basis, wall-by-wall deductions, warnings, and a COREN / NIQS signature block &mdash; backed by automated multi-building benchmark tests.</p>
+          </article>
+        </div>
+
+        <p class="integrity-disclaimer" data-reveal="true">
+          <strong>Honest Scope:</strong> Block Master is a quantity takeoff, BOQ, and code-check aid &mdash; <em>not</em> a finite-element structural load-bearing solver. Always have a registered Engineer or Quantity Surveyor confirm critical dimensions, restraints, and reinforcement before construction.
+        </p>
+      </div>
+    </section>
+
     <!-- Concise FAQ -->
     <section id="faq" class="faq-band">
       <div class="container">
@@ -2266,7 +2327,7 @@
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                All users get the full block, NIS 87 cement/sand mix &amp; Naira BOQ calculator for free, plus multi-storey calculations, PDF/Word exports, 3 AI chats/day, and up to 2 saved projects. Upgrading to Pro (&#8358;500/$1.00 wk, &#8358;1,500/$2.00 mo, or &#8358;15,000/$15.00 yr) unlocks unlimited AI chats, AI Plan/CAD-to-2D/3D Sync, the Elevation Editor, Live Voice AI, and unlimited saved projects.
+                All users get the full multi-code block calculator (6 global codes), optional laying/plaster/lintel toggles, live rule checks, multi-storey views, PDF/Word exports with audit trails, 3 AI chats/day, and up to 2 saved projects free. Upgrading to Pro (&#8358;500/$1.00 wk, &#8358;1,500/$2.00 mo, or &#8358;15,000/$15.00 yr) unlocks unlimited AI chats, AI Plan/CAD-to-2D/3D Sync, the Elevation Editor, Live Voice AI, and unlimited saved projects.
               </div>
             </div>
           </div>

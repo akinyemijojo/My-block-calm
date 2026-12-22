@@ -568,8 +568,20 @@ async function handler(req, res) {
 
   if (req.method === "GET") {
     if (action === "config") {
+      const hasServiceAccount = Boolean((process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim());
+      let serviceAccountValid = false;
+      if (hasServiceAccount) {
+        try {
+          getServiceAccount();
+          serviceAccountValid = true;
+        } catch (_) {
+          serviceAccountValid = false;
+        }
+      }
       res.status(200).json({
         configured: Boolean(secretKey),
+        hasServiceAccount,
+        serviceAccountValid,
         plans: Object.values(PLANS).map((p) => ({
           id: p.id,
           label: p.label,

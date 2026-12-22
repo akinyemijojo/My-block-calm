@@ -2223,6 +2223,36 @@
       .sample-code-pill { font-size: 11px; padding: 6px 9px; }
       .sample-code-bar-lbl { width: 100%; margin-bottom: 2px; }
     }
+    /* Streamlined Unified Design Codes + Live Sample BOQ Band */
+    .codes-simple-band { padding: 54px 0; background: #F8FAFC; color: #0F172A; border-top: 1px solid #E2E8F0; border-bottom: 1px solid #E2E8F0; scroll-margin-top: 68px; }
+    .codes-simple-band .section-kicker { color: #1D4ED8; }
+    .codes-simple-band .section-head { margin-bottom: 20px; }
+    .codes-simple-band .section-head h2 { color: #0F172A; font-size: clamp(22px, 3vw, 32px); }
+    .codes-simple-band .section-head p { color: #475569; font-size: 14.5px; margin-top: 6px; }
+    .codes-pill-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 auto 20px; max-width: 820px; }
+    .codes-pill-btn { appearance: none; border: 1.5px solid #CBD5E1; background: #FFFFFF; color: #1E293B; font-size: 12.5px; font-weight: 800; padding: 8px 14px; border-radius: 999px; cursor: pointer; min-height: 40px; transition: all 0.16s ease; }
+    .codes-pill-btn:hover { border-color: #2563EB; color: #1D4ED8; background: #EFF6FF; }
+    .codes-pill-btn.active { background: #0F172A; border-color: #0F172A; color: #FFFFFF; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16); }
+    .sample-mini-card { max-width: 880px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 20px; padding: 20px 22px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06); scroll-margin-top: 84px; }
+    .sample-mini-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+    .sample-mini-head h3 { margin: 0; font-size: 16.5px; font-weight: 800; color: #0F172A; }
+    .sample-mini-kicker { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #1D4ED8; margin-bottom: 2px; }
+    .sample-mini-badge { font-size: 11.5px; font-weight: 800; color: #1D4ED8; background: #EFF6FF; border: 1px solid #DBEAFE; padding: 5px 11px; border-radius: 999px; white-space: nowrap; }
+    .sample-mini-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .sample-mini-stat { background: #F8FAFC; border: 1px solid #E2E8F0; border-top: 3px solid #2563EB; border-radius: 14px; padding: 13px 12px; text-align: center; }
+    .sample-mini-val { font-size: clamp(18px, 2.3vw, 22px); font-weight: 900; color: #0F172A; line-height: 1.15; transition: opacity 0.16s ease, transform 0.16s ease; }
+    .sample-mini-lbl { font-size: 11.5px; font-weight: 700; color: #475569; margin-top: 3px; }
+    .sample-mini-addons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin-top: 13px; padding: 10px 12px; border-radius: 12px; background: #F8FAFC; border: 1px dashed #CBD5E1; font-size: 12px; color: #334155; }
+    .sample-mini-addons strong { color: #0F172A; font-weight: 800; }
+    .sample-mini-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #F1F5F9; }
+    .sample-mini-trust { font-size: 11.8px; font-weight: 700; color: #475569; }
+    .sample-mini-note { max-width: 780px; margin: 12px auto 0; text-align: center; font-size: 11.5px; color: #64748B; line-height: 1.45; }
+    @media (max-width: 640px) {
+      .codes-simple-band { padding: 40px 0; }
+      .sample-mini-card { padding: 16px 14px; border-radius: 16px; }
+      .sample-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sample-mini-foot { justify-content: center; text-align: center; }
+    }
   </style>
 </head>
 <body>
@@ -2636,213 +2666,71 @@
       </div>
     </section>
 
-    <!-- Engineering Integrity & Multi-Code Carousel (Placed directly after How It Works) -->
-    <section id="integrity" class="integrity-band">
+    <!-- Streamlined Design Codes & Live Sample BOQ Preview -->
+    <section id="integrity" class="codes-simple-band">
       <div class="container">
         <div class="section-head" data-reveal="true">
-          <div class="section-kicker">6 Supported Masonry &amp; RC Standards</div>
+          <div class="section-kicker">6 Supported Standards</div>
           <h2>Choose Your Design Code &mdash; Like Structural Softwares</h2>
-          <p>Your chosen standard is not just a label &mdash; it drives block counts, mortar joints, safety warnings, RC lintel bearings, and exported BOQ clauses using pure deterministic code.</p>
+          <p>Tap a standard to watch blocks, mortar, lintel bearings &amp; limits update live with pure deterministic math.</p>
         </div>
 
-        <div class="code-impact-strip" data-reveal="true" aria-label="How design codes affect your calculations">
-          <div class="code-impact-item">
-            <strong>Joint Size &rarr; Block Count</strong>
-            <span>12.5 mm, 10 mm, or 9.5 mm joints adjust exact blocks/m&sup2; and laying mortar volume.</span>
-          </div>
-          <div class="code-impact-item">
-            <strong>Limits &rarr; Live Code Checks</strong>
-            <span>Slenderness (h/t) &amp; unbraced wall span warnings shift automatically per standard.</span>
-          </div>
-          <div class="code-impact-item">
-            <strong>RC Spec &rarr; Lintels &amp; Reports</strong>
-            <span>Minimum lintel depth, end bearings, mix grade &amp; BOQ clauses update in every export.</span>
-          </div>
+        <div class="codes-pill-row" role="tablist" aria-label="Select design code" data-reveal="true">
+          <button type="button" class="codes-pill-btn sample-code-pill active" aria-selected="true" onclick="selectSampleCode(0)">NIS 87 <span style="opacity:.65;font-weight:600;">12.5mm</span></button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(1)">Eurocode 6 <span style="opacity:.65;font-weight:600;">10mm</span></button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(2)">BS 5628 <span style="opacity:.65;font-weight:600;">10mm</span></button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(3)">US TMS 402 <span style="opacity:.65;font-weight:600;">9.5mm</span></button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(4)">SANS 10164 <span style="opacity:.65;font-weight:600;">10mm</span></button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(5)">IS 1905 <span style="opacity:.65;font-weight:600;">10mm</span></button>
         </div>
 
-        <div class="codes-carousel-wrap" data-reveal="true">
-          <div class="codes-carousel-head">
-            <span class="integrity-subhead-title">Tap Any Standard to Preview Its Live Effect Below</span>
-            <div class="codes-mini-nav">
-              <button type="button" class="codes-mini-btn" aria-label="Previous design code" onclick="slideCodes(-1)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <button type="button" class="codes-mini-btn" aria-label="Next design code" onclick="slideCodes(1)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="codes-carousel" id="codesCarousel" role="region" aria-label="Supported engineering design codes carousel">
-            <article class="code-std-pill is-active" role="button" tabindex="0" onclick="goToCode(0)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToCode(0);}" style="cursor:pointer;">
-              <div>
-                <div class="code-std-top"><span class="code-region">Nigeria</span><span class="code-joint">12.5 mm joint</span></div>
-                <strong style="margin-top:8px;">NIS 87:2007 + BS / NBC</strong>
-                <div class="code-std-effect">~9.10 blocks/m&sup2; &bull; 150 mm lintel bearing &bull; C20/25</div>
-              </div>
-              <div class="code-std-meta">Default &bull; BS 5628-1 / NBC &bull; h/t &le; 27 &bull; 6.0 m span</div>
-            </article>
-            <article class="code-std-pill" role="button" tabindex="0" onclick="goToCode(1)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToCode(1);}" style="cursor:pointer;">
-              <div>
-                <div class="code-std-top"><span class="code-region">Europe</span><span class="code-joint">10 mm joint</span></div>
-                <strong style="margin-top:8px;">Eurocode 6 / 2</strong>
-                <div class="code-std-effect">~9.25 blocks/m&sup2; &bull; EN 1992 lintel specs &bull; C20/25</div>
-              </div>
-              <div class="code-std-meta">EN 1996-1-1 / EN 1992 &bull; h/t &le; 27 &bull; 6.0 m span</div>
-            </article>
-            <article class="code-std-pill" role="button" tabindex="0" onclick="goToCode(2)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToCode(2);}" style="cursor:pointer;">
-              <div>
-                <div class="code-std-top"><span class="code-region">UK / Comm.</span><span class="code-joint">10 mm joint</span></div>
-                <strong style="margin-top:8px;">BS 5628 / BS 8110</strong>
-                <div class="code-std-effect">BESMM4 / NRM2 deductions &bull; 150 mm end bearing</div>
-              </div>
-              <div class="code-std-meta">British Standard &bull; h/t &le; 27 &bull; Grade C25 RC</div>
-            </article>
-            <article class="code-std-pill" role="button" tabindex="0" onclick="goToCode(3)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToCode(3);}" style="cursor:pointer;">
-              <div>
-                <div class="code-std-top"><span class="code-region">United States</span><span class="code-joint">9.5 mm joint</span></div>
-                <strong style="margin-top:8px;">US TMS 402 / ACI 318</strong>
-                <div class="code-std-effect">~9.28 blocks/m&sup2; &bull; h/t &le; 25 &bull; 200 mm bearing</div>
-              </div>
-              <div class="code-std-meta">IBC Standard &bull; 3/8&quot; joint &bull; 3000 psi RC</div>
-            </article>
-            <article class="code-std-pill" role="button" tabindex="0" onclick="goToCode(4)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToCode(4);}" style="cursor:pointer;">
-              <div>
-                <div class="code-std-top"><span class="code-region">South Africa</span><span class="code-joint">10 mm joint</span></div>
-                <strong style="margin-top:8px;">SANS 10164 / 10100</strong>
-                <div class="code-std-effect">SABS mortar &amp; wall restraint checks &bull; 25 MPa RC</div>
-              </div>
-              <div class="code-std-meta">SABS Masonry &amp; RC &bull; h/t &le; 27 &bull; 6.0 m span</div>
-            </article>
-            <article class="code-std-pill" role="button" tabindex="0" onclick="goToCode(5)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToCode(5);}" style="cursor:pointer;">
-              <div>
-                <div class="code-std-top"><span class="code-region">India</span><span class="code-joint">10 mm joint</span></div>
-                <strong style="margin-top:8px;">IS 1905 / IS 456</strong>
-                <div class="code-std-effect">Stricter 5.0 m wall limit &amp; stiffener flags &bull; M20</div>
-              </div>
-              <div class="code-std-meta">BIS Standard &bull; h/t &le; 27 &bull; 5.0 m max span</div>
-            </article>
-          </div>
-          <div class="codes-dots" id="codesDots" role="tablist" aria-label="Design code slides"></div>
-        </div>
-
-        <div class="trust-switcher" data-reveal="true">
-          <div class="trust-tabs" role="tablist" aria-label="4 layers of calculation trust">
-            <button type="button" class="trust-tab active" onclick="selectIntegrityLayer(0)">Zero AI Math</button>
-            <button type="button" class="trust-tab" onclick="selectIntegrityLayer(1)">Live Warnings</button>
-            <button type="button" class="trust-tab" onclick="selectIntegrityLayer(2)">CAD Bypass</button>
-            <button type="button" class="trust-tab" onclick="selectIntegrityLayer(3)">Audit &amp; 25 Tests</button>
-          </div>
-          <div class="trust-panel" id="trustPanel">
-            <div class="integrity-icon" aria-hidden="true" id="trustPanelIcon">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/></svg>
-            </div>
-            <div class="trust-panel-body">
-              <h3 id="trustPanelTitle">Deterministic Engine (Zero AI Math)</h3>
-              <p id="trustPanelDesc">AI never decides your final totals. Pure code computes blocks, cement, sharp sand, optional laying mortar, plastering, and RC lintels directly from your selected design standard.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="integrity-disclaimer" data-reveal="true">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          <div><strong>Honest Scope &amp; Privacy:</strong> Block Master is a quantity takeoff, BOQ, and code-check aid &mdash; <em>not</em> a finite-element structural solver. Always confirm critical dimensions, restraints, and reinforcement with a registered Engineer or QS. Your uploaded drawings stay private in your account with zero resale or third-party ad tracking.</div>
-        </div>
-
-        <div style="text-align:center;">
-          <a href="#sample-output" class="flow-bridge">See Live Output on a 3-Bedroom Bungalow Below &darr;</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- Illustrative Sample Output Snapshot (Placed directly below Design Codes) -->
-    <section id="sample-output" class="sample-band">
-      <div class="container">
-        <div class="sample-card" data-reveal="true">
-          <div class="sample-head">
+        <div id="sample-output" class="sample-mini-card" data-reveal="true">
+          <div class="sample-mini-head">
             <div>
-              <div class="section-kicker" style="text-align:left;margin-bottom:4px;">Sample BOQ Result Preview</div>
-              <h3>Typical 3-Bedroom Bungalow (9&quot; Hollow Blocks)</h3>
+              <div class="sample-mini-kicker">Sample BOQ Preview</div>
+              <h3>3-Bedroom Bungalow &bull; 9&quot; Hollow Blocks (245 m&sup2;)</h3>
             </div>
-            <span class="sample-badge" id="sampleCodeBadge">NIS 87:2007 &bull; 12.5 mm &bull; 1:6 Mix &bull; 10% Waste</span>
+            <span class="sample-mini-badge" id="sampleCodeBadge">NIS 87:2007 &bull; h/t &le; 27 &bull; 6.0 m</span>
           </div>
 
-          <div class="sample-code-bar" role="tablist" aria-label="Switch design code for sample BOQ">
-            <span class="sample-code-bar-lbl">Try Code:</span>
-            <button type="button" class="sample-code-pill active" onclick="selectSampleCode(0)">NIS 87 (12.5 mm)</button>
-            <button type="button" class="sample-code-pill" onclick="selectSampleCode(1)">Eurocode 6 (10 mm)</button>
-            <button type="button" class="sample-code-pill" onclick="selectSampleCode(2)">BS 5628 (10 mm)</button>
-            <button type="button" class="sample-code-pill" onclick="selectSampleCode(3)">US TMS 402 (9.5 mm)</button>
-            <button type="button" class="sample-code-pill" onclick="selectSampleCode(4)">SANS 10164 (10 mm)</button>
-            <button type="button" class="sample-code-pill" onclick="selectSampleCode(5)">IS 1905 (10 mm)</button>
-          </div>
-
-          <div class="sample-stats">
-            <div class="sample-stat">
-              <div class="sample-stat-val">245 m&sup2;</div>
-              <div class="sample-stat-lbl">Net Wall Area</div>
-              <div class="sample-stat-sub">After doors &amp; windows</div>
+          <div class="sample-mini-grid">
+            <div class="sample-mini-stat">
+              <div class="sample-mini-val" id="sampleBlocksVal">2,454</div>
+              <div class="sample-mini-lbl" id="sampleBlocksSub">Blocks (+10% waste)</div>
             </div>
-            <div class="sample-stat">
-              <div class="sample-stat-val" id="sampleBlocksVal">2,454 pcs</div>
-              <div class="sample-stat-lbl">9&quot; Hollow Blocks</div>
-              <div class="sample-stat-sub" id="sampleBlocksSub">12.5 mm joint &bull; 9.10/m&sup2; + 10%</div>
+            <div class="sample-mini-stat">
+              <div class="sample-mini-val" id="sampleCementVal">193</div>
+              <div class="sample-mini-lbl">Molding Cement (bags)</div>
             </div>
-            <div class="sample-stat">
-              <div class="sample-stat-val" id="sampleCementVal">193 bags</div>
-              <div class="sample-stat-lbl">Molding Cement</div>
-              <div class="sample-stat-sub">50 kg OPC &bull; 1:6 vol. mix</div>
+            <div class="sample-mini-stat">
+              <div class="sample-mini-val" id="sampleSandVal">64.2 t</div>
+              <div class="sample-mini-lbl">Sharp Sand</div>
             </div>
-            <div class="sample-stat">
-              <div class="sample-stat-val" id="sampleSandVal">64.2 t</div>
-              <div class="sample-stat-lbl">Molding Sharp Sand</div>
-              <div class="sample-stat-sub">Dry compacted volume</div>
+            <div class="sample-mini-stat">
+              <div class="sample-mini-val" id="sampleMortarVal">34</div>
+              <div class="sample-mini-lbl">Laying Mortar (bags)</div>
             </div>
           </div>
 
-          <div class="sample-addons-head">
-            <span class="sample-addons-title">Optional Site Add-Ons (Toggle Inside Calculator)</span>
-            <span class="sample-status-pill" id="sampleCheckPill">&#10003; h/t &le; 27 &bull; 6.0 m span</span>
-          </div>
-          <div class="sample-addons-grid">
-            <div class="sample-addon">
-              <div class="sample-addon-top">
-                <span class="sample-addon-name">Laying Mortar (1:6)</span>
-                <span class="sample-addon-tag">Optional</span>
-              </div>
-              <div class="sample-addon-val" id="sampleMortarVal">34 bags</div>
-              <div class="sample-addon-meta" id="sampleMortarMeta">Bedding &amp; head joints &bull; 11.2 t sand</div>
-            </div>
-            <div class="sample-addon">
-              <div class="sample-addon-top">
-                <span class="sample-addon-name">Plastering (2 Sides)</span>
-                <span class="sample-addon-tag">Optional</span>
-              </div>
-              <div class="sample-addon-val">47 bags</div>
-              <div class="sample-addon-meta">12.5 mm render (490 m&sup2;) &bull; 10.4 t sand</div>
-            </div>
-            <div class="sample-addon">
-              <div class="sample-addon-top">
-                <span class="sample-addon-name">RC Lintels (14 Open.)</span>
-                <span class="sample-addon-tag">Optional</span>
-              </div>
-              <div class="sample-addon-val" id="sampleLintelVal">14 pcs</div>
-              <div class="sample-addon-meta" id="sampleLintelMeta">225&times;200 mm &bull; 150 mm bearing &bull; C20/25</div>
-            </div>
+          <div class="sample-mini-addons">
+            <span><strong>Plaster (2 sides):</strong> 47 bags</span>
+            <span aria-hidden="true">&bull;</span>
+            <span id="sampleLintelMeta"><strong>RC Lintels (14):</strong> 150 mm bearing &bull; C20/25</span>
+            <span aria-hidden="true">&bull;</span>
+            <span id="sampleDeltaNote" style="color:#1D4ED8;font-weight:700;">12.5 mm joint baseline</span>
           </div>
 
-          <div class="sample-delta-note" id="sampleDeltaNote">
-            Baseline NIS 87:2007 &mdash; switch any design code above to see exact deterministic shifts.
-          </div>
-
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid #E2E8F0;">
-            <p class="sample-note" style="margin:0;flex:1 1 280px;text-align:left;">
-              Computed live with Block Master&rsquo;s real deterministic formulas (450&times;225&times;225 mm hollow blocks, 67% solid fraction, 1:6 mix, 10% wastage) &mdash; price in <strong>&#8358; Naira</strong> or <strong>$ USD</strong>.
-            </p>
-            <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)" style="flex-shrink:0;padding:11px 18px;font-size:13px;border-radius:999px;">
-              Open App &amp; Run Your Plan &rarr;
+          <div class="sample-mini-foot">
+            <span class="sample-mini-trust">&#10003; Zero AI math &bull; CAD bypass &bull; 25 tests passed &bull; Private cloud</span>
+            <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)" style="padding:9px 16px;font-size:12.5px;border-radius:999px;min-height:40px;">
+              Open App &rarr;
             </button>
           </div>
         </div>
+
+        <p class="sample-mini-note" data-reveal="true">
+          Quantity takeoff &amp; code-check aid (1:6 mix, 10% wastage) &mdash; confirm critical restraints with a registered Engineer or QS.
+        </p>
       </div>
     </section>
 
@@ -4831,35 +4719,27 @@
       const bSub = document.getElementById("sampleBlocksSub");
       const cVal = document.getElementById("sampleCementVal");
       const sVal = document.getElementById("sampleSandVal");
-      const chk = document.getElementById("sampleCheckPill");
       const mVal = document.getElementById("sampleMortarVal");
-      const mMeta = document.getElementById("sampleMortarMeta");
       const lMeta = document.getElementById("sampleLintelMeta");
       const dNote = document.getElementById("sampleDeltaNote");
-      if (badge) badge.textContent = `${spec.label} • ${spec.jointMm} mm • 1:6 Mix • 10% Waste`;
-      [bVal, cVal, sVal].forEach((el) => { if (el) el.classList.add("is-updating"); });
+      if (badge) badge.textContent = `${spec.label} • h/t ≤ ${spec.ht} • ${spec.spanM.toFixed(1)} m`;
+      [bVal, cVal, sVal, mVal].forEach((el) => { if (el) el.classList.add("is-updating"); });
       setTimeout(() => {
-        if (bVal) bVal.textContent = `${r.blocks.toLocaleString("en-US")} pcs`;
-        if (bSub) bSub.textContent = `${spec.jointMm} mm joint • ${r.blocksPerM2.toFixed(2)}/m² + 10%`;
-        if (cVal) cVal.textContent = `${r.cementBags} bags`;
+        if (bVal) bVal.textContent = r.blocks.toLocaleString("en-US");
+        if (bSub) bSub.textContent = `Blocks (${r.blocksPerM2.toFixed(2)}/m² + 10%)`;
+        if (cVal) cVal.textContent = `${r.cementBags}`;
         if (sVal) sVal.textContent = `${r.sandTonnes.toFixed(1)} t`;
-        if (mVal) mVal.textContent = `${r.layBags} bags`;
-        if (mMeta) mMeta.textContent = `Bedding & head joints • ${r.laySand.toFixed(1)} t sand`;
-        [bVal, cVal, sVal].forEach((el) => { if (el) el.classList.remove("is-updating"); });
+        if (mVal) mVal.textContent = `${r.layBags}`;
+        [bVal, cVal, sVal, mVal].forEach((el) => { if (el) el.classList.remove("is-updating"); });
       }, 90);
-      if (chk) chk.innerHTML = `&#10003; h/t &le; ${spec.ht} &bull; ${spec.spanM.toFixed(1)} m span`;
-      if (lMeta) lMeta.innerHTML = `225&times;200 mm &bull; ${spec.bearingMm} mm bearing &bull; ${spec.rcGrade}`;
+      if (lMeta) lMeta.innerHTML = `<strong>RC Lintels (14):</strong> ${spec.bearingMm} mm bearing &bull; ${spec.rcGrade}`;
       if (dNote) {
         if (idx === 0) {
-          dNote.textContent = "Baseline NIS 87:2007 — switch any design code above to see exact deterministic shifts.";
+          dNote.textContent = "12.5 mm joint baseline";
         } else {
           const sign = diffBlocks > 0 ? "+" : "";
-          dNote.textContent = `vs NIS 87: ${sign}${diffBlocks} blocks (${spec.jointMm} mm joint) • ${spec.extra}`;
+          dNote.textContent = `${sign}${diffBlocks} blocks vs NIS 87 (${spec.jointMm} mm)`;
         }
-      }
-      if (!fromCarousel && typeof updateCodeDots === "function") {
-        codeActiveIdx = idx;
-        updateCodeDots(idx);
       }
     }
 
@@ -4922,7 +4802,6 @@
     initReveal();
     initDemoVisibilityObserver();
     initFeaturesCarousel();
-    initCodesCarousel();
     selectSampleCode(0, true);
     initScrollSpyAndTop();
     initHeroRotator();

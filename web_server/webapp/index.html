@@ -1355,9 +1355,10 @@
         <div id="liveErrorHint" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(239,68,68,0.28);font-size:11.5px;color:#FCA5A5;line-height:1.4;"></div>
       </div>
 
-      <div style="display:flex;justify-content:center;gap:10px;">
-        <button type="button" id="liveMicActionBtn" class="btn btn-primary" style="flex:1;max-width:220px;min-height:44px;border-radius:999px;" onclick="toggleLiveListening()">Start Listening</button>
-        <button type="button" id="liveMuteBtn" class="btn btn-subtle" style="min-height:44px;padding:0 16px;border-radius:999px;" onclick="toggleLiveMute()">Mute Audio</button>
+      <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="liveMicActionBtn" class="btn btn-primary" style="flex:1;min-width:140px;max-width:210px;min-height:44px;border-radius:999px;" onclick="toggleLiveListening()">Start Listening</button>
+        <button type="button" id="liveMuteBtn" class="btn btn-subtle" style="min-height:44px;padding:0 15px;border-radius:999px;" onclick="toggleLiveMute()">Mute Audio</button>
+        <button type="button" id="liveTestVoiceBtn" class="btn btn-subtle" style="min-height:44px;padding:0 14px;border-radius:999px;" onclick="testLiveVoiceAudio()" aria-label="Test voice loudness and clarity">Test Voice</button>
       </div>
 
       <form class="live-text-row" onsubmit="event.preventDefault();sendLiveTextPrompt();">
@@ -7780,8 +7781,10 @@
       return copy;
     }
 
-    async function readSseResponseStream(res, onChunk) {
-      const reader = res.body.getReader();
+    async function readSseResponseStream(res, onChunk, opts = {}) {
+      const { onActivity, allowPartialOnDrop = true, abortSignal } = opts || {};
+      const reader = res.body?.getReader?.();
+      if (!reader) return "";
       const decoder = new TextDecoder();
       let buf = "", full = "";
       const processLine = (rawLine) => {
@@ -7801,6 +7804,7 @@
       try {
         while (true) {
           const { value, done } = await reader.read();
+          if (typeof onActivity === "function") onActivity();
           if (done) break;
           buf += decoder.decode(value, { stream: true });
           const lines = buf.split("\n");
@@ -7811,6 +7815,12 @@
         if (buf.trim()) {
           for (const line of buf.split("\n")) processLine(line);
         }
+      } catch (streamErr) {
+        if (abortSignal?.aborted) throw streamErr;
+        if (allowPartialOnDrop && full.trim().length >= 8) {
+          return full.trim();
+        }
+        throw streamErr;
       } finally {
         try { reader.releaseLock?.(); } catch (_) {}
       }
@@ -7827,8 +7837,10 @@
       historyContents.push({ role: "user", parts });
 
       const useStream = Boolean(onChunk || forceStream);
-      const effTimeoutMs = timeoutMs || (isVoiceTurn ? 20000 : (useStream ? 70000 : 50000));
-      const resolvedMaxTokens = maxOutputTokens || (isVoiceTurn ? 280 : (responseMimeType === "application/json" ? 16384 : 4096));
+      const isJsonOutput = responseMimeType === "application/json";
+      const firstByteTimeoutMs = timeoutMs || (isVoiceTurn ? 28000 : (isJsonOutput ? 65000 : 50000));
+      const idleChunkTimeoutMs = isVoiceTurn ? 20000 : (isJsonOutput ? 45000 : 35000);
+      const resolvedMaxTokens = maxOutputTokens || (isVoiceTurn ? 280 : (isJsonOutput ? 16384 : 4096));
       const effThinkingLevel = thinkingLevel || (isVoiceTurn ? "MINIMAL" : undefined);
       const baseGenConfig = {
         maxOutputTokens: resolvedMaxTokens,
@@ -7843,9 +7855,22 @@
         generationConfig: baseGenConfig
       };
 
+      let sawPartialText = "";
+      const trackedOnChunk = (typeof onChunk === "function")
+        ? (delta, full) => {
+            if (full && full.trim()) sawPartialText = full.trim();
+            onChunk(delta, full);
+          }
+        : undefined;
+
       const makeSignal = () => {
         const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), effTimeoutMs);
+        let tid = 0;
+        const arm = (ms) => {
+          if (tid) clearTimeout(tid);
+          tid = setTimeout(() => ctrl.abort(), ms);
+        };
+        arm(firstByteTimeoutMs);
         let onOuterAbort = null;
         if (abortSignal) {
           if (abortSignal.aborted) ctrl.abort();
@@ -7856,8 +7881,10 @@
         }
         return {
           signal: ctrl.signal,
+          touch: () => arm(idleChunkTimeoutMs),
+          clearTimer: () => { if (tid) { clearTimeout(tid); tid = 0; } },
           cleanup: () => {
-            clearTimeout(tid);
+            if (tid) { clearTimeout(tid); tid = 0; }
             if (abortSignal && onOuterAbort) abortSignal.removeEventListener("abort", onOuterAbort);
           }
         };
@@ -7889,9 +7916,15 @@
                 const hdrModel = proxyRes.headers.get("X-BM-Model") || "";
                 if (hdrModel) state.lastAiModelUsed = hdrModel;
                 if (wantStream) {
-                  const streamed = await readSseResponseStream(proxyRes, onChunk);
+                  sig.touch();
+                  const streamed = await readSseResponseStream(proxyRes, trackedOnChunk, {
+                    onActivity: sig.touch,
+                    allowPartialOnDrop: !isJsonOutput,
+                    abortSignal
+                  });
                   if (streamed) return streamed;
                 } else {
+                  sig.touch();
                   const data = await proxyRes.json();
                   const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
                   if (txt.trim()) return txt.trim();
@@ -7914,6 +7947,7 @@
               }
             } catch (err) {
               if (abortSignal?.aborted) throw new Error("Cancelled.");
+              if (!isJsonOutput && sawPartialText.length >= 8) return sawPartialText;
               lastErr = err?.name === "AbortError" ? new Error("AI request timed out. Please try again.") : err;
               break;
             } finally {
@@ -7945,6 +7979,7 @@
               };
               let res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: sig.signal });
               if (res.status === 400 && responseSchema) {
+                sig.touch();
                 const retryBody = applyModelThinkingConfig({ ...baseBody, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } }, model, effThinkingLevel, isVoiceTurn);
                 res = await fetch(url, { method: "POST", headers, body: JSON.stringify(retryBody), signal: sig.signal });
               }
@@ -7954,15 +7989,22 @@
               }
               state.lastAiModelUsed = model;
               if (wantStream) {
-                const streamed = await readSseResponseStream(res, onChunk);
+                sig.touch();
+                const streamed = await readSseResponseStream(res, trackedOnChunk, {
+                  onActivity: sig.touch,
+                  allowPartialOnDrop: !isJsonOutput,
+                  abortSignal
+                });
                 if (streamed) return streamed;
               } else {
+                sig.touch();
                 const data = await res.json();
                 const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
                 if (txt.trim()) return txt.trim();
               }
             } catch (err) {
               if (abortSignal?.aborted) throw new Error("Cancelled.");
+              if (!isJsonOutput && sawPartialText.length >= 8) return sawPartialText;
               lastErr = err?.name === "AbortError" ? new Error("AI request timed out. Please try again.") : err;
             } finally {
               sig.cleanup();
@@ -7986,6 +8028,7 @@
                 : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(localGeminiKey)}`;
               let res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: sig.signal });
               if (res.status === 400 && responseSchema) {
+                sig.touch();
                 const retryBody = applyModelThinkingConfig({ ...baseBody, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } }, model, effThinkingLevel, isVoiceTurn);
                 res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retryBody), signal: sig.signal });
               }
@@ -7995,15 +8038,22 @@
               }
               state.lastAiModelUsed = model;
               if (wantStream) {
-                const streamed = await readSseResponseStream(res, onChunk);
+                sig.touch();
+                const streamed = await readSseResponseStream(res, trackedOnChunk, {
+                  onActivity: sig.touch,
+                  allowPartialOnDrop: !isJsonOutput,
+                  abortSignal
+                });
                 if (streamed) return streamed;
               } else {
+                sig.touch();
                 const data = await res.json();
                 const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
                 if (txt.trim()) return txt.trim();
               }
             } catch (err) {
               if (abortSignal?.aborted) throw new Error("Cancelled.");
+              if (!isJsonOutput && sawPartialText.length >= 8) return sawPartialText;
               lastErr = err?.name === "AbortError" ? new Error("AI request timed out. Please try again.") : err;
             } finally {
               sig.cleanup();
@@ -8015,8 +8065,9 @@
 
       const first = await attemptOnce(useStream);
       if (first) return first;
-      // Graceful fallback if stream was interrupted on a proxy/network
-      if (useStream && !abortSignal?.aborted && !sawAuthOrConfigBlock && (forceStream || isVoiceTurn)) {
+      if (!isJsonOutput && sawPartialText.length >= 8) return sawPartialText;
+      // Graceful fallback if stream produced nothing before dropping on a proxy/network
+      if (useStream && !abortSignal?.aborted && !sawAuthOrConfigBlock) {
         const retryNonStream = await attemptOnce(false);
         if (retryNonStream) return retryNonStream;
       }
@@ -8201,6 +8252,7 @@
       renderAiMessages();
 
       let reservedConvId = null;
+      let streamedReply = "";
       try {
         reservedConvId = await reserveQuotaAndSaveUserMsg(persistedText);
         const reply = await callGeminiRest({
@@ -8208,21 +8260,31 @@
           systemText: AI_SYSTEM_PROMPT,
           maxOutputTokens: hasPendingFile ? 6144 : 4096,
           thinkingLevel: hasPendingFile ? "MEDIUM" : undefined,
-          onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
+          onChunk: (_d, full) => {
+            if (full && full.trim()) streamedReply = full;
+            state.aiStreamingText = full;
+            renderAiMessages();
+          }
         });
         state.aiStreamingText = "";
         await saveAiModelMsg(reservedConvId, reply);
       } catch (err) {
-        state.aiStreamingText = "";
-        if (reservedConvId) {
-          state.aiFailedTurn = {
-            convId: reservedConvId,
-            parts,
-            hasPendingFile,
-            error: err.message || "AI request failed. Tap Retry."
-          };
+        if (streamedReply.trim().length >= 8 && reservedConvId) {
+          state.aiStreamingText = "";
+          await saveAiModelMsg(reservedConvId, streamedReply.trim());
+          showToast("Connection interrupted — kept the response received so far.");
+        } else {
+          state.aiStreamingText = "";
+          if (reservedConvId) {
+            state.aiFailedTurn = {
+              convId: reservedConvId,
+              parts,
+              hasPendingFile,
+              error: err.message || "AI request failed. Tap Retry."
+            };
+          }
+          showToast(err.message || "AI request failed");
         }
-        showToast(err.message || "AI request failed");
       } finally {
         state.aiBusy = false;
         renderAiMessages();
@@ -8240,20 +8302,31 @@
       state.aiBusy = true;
       state.aiStreamingText = "Retrying request...";
       renderAiMessages();
+      let streamedReply = "";
       try {
         const reply = await callGeminiRest({
           parts: fail.parts,
           systemText: AI_SYSTEM_PROMPT,
           maxOutputTokens: fail.hasPendingFile ? 6144 : 4096,
           thinkingLevel: fail.hasPendingFile ? "MEDIUM" : undefined,
-          onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
+          onChunk: (_d, full) => {
+            if (full && full.trim()) streamedReply = full;
+            state.aiStreamingText = full;
+            renderAiMessages();
+          }
         });
         state.aiStreamingText = "";
         if (fail.convId) await saveAiModelMsg(fail.convId, reply);
       } catch (err) {
-        state.aiStreamingText = "";
-        state.aiFailedTurn = { ...fail, error: err.message || "AI request failed again." };
-        showToast(err.message || "Retry failed");
+        if (streamedReply.trim().length >= 8 && fail.convId) {
+          state.aiStreamingText = "";
+          await saveAiModelMsg(fail.convId, streamedReply.trim());
+          showToast("Connection interrupted — kept the response received so far.");
+        } else {
+          state.aiStreamingText = "";
+          state.aiFailedTurn = { ...fail, error: err.message || "AI request failed again." };
+          showToast(err.message || "Retry failed");
+        }
       } finally {
         state.aiBusy = false;
         renderAiMessages();
@@ -8356,27 +8429,38 @@
             ? `Listen carefully to this voice note from the user and inspect the attached ${state.aiPlanContextBadge || "FILE"} structural data (${state.aiPlanContextName || "Plan"}). Answer their exact engineering/block question thoroughly using Nigeria NIS 87 metrics.\n\n[ATTACHED STRUCTURAL DATA]\n${state.aiPlanContextSummaryText}`
             : "Listen carefully to this voice note from the user and inspect any attached drawing/PDF. Answer their exact engineering/block question thoroughly using Nigeria NIS 87 metrics.";
           parts.push({ text: vnPrompt });
+          let streamedVoiceReply = "";
           try {
             reservedConvId = await reserveQuotaAndSaveUserMsg(label);
             const reply = await callGeminiRest({
               parts,
               systemText: AI_SYSTEM_PROMPT,
               maxOutputTokens: 4096,
-              onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
+              onChunk: (_d, full) => {
+                if (full && full.trim()) streamedVoiceReply = full;
+                state.aiStreamingText = full;
+                renderAiMessages();
+              }
             });
             state.aiStreamingText = "";
             await saveAiModelMsg(reservedConvId, reply);
           } catch (err) {
-            state.aiStreamingText = "";
-            if (reservedConvId) {
-              state.aiFailedTurn = {
-                convId: reservedConvId,
-                parts,
-                hasPendingFile: false,
-                error: err.message || "Could not process voice note."
-              };
+            if (streamedVoiceReply.trim().length >= 8 && reservedConvId) {
+              state.aiStreamingText = "";
+              await saveAiModelMsg(reservedConvId, streamedVoiceReply.trim());
+              showToast("Connection interrupted — kept the response received so far.");
+            } else {
+              state.aiStreamingText = "";
+              if (reservedConvId) {
+                state.aiFailedTurn = {
+                  convId: reservedConvId,
+                  parts,
+                  hasPendingFile: false,
+                  error: err.message || "Could not process voice note."
+                };
+              }
+              showToast(err.message || "Could not process voice note.");
             }
-            showToast(err.message || "Could not process voice note.");
           } finally {
             state.aiBusy = false;
             renderAiMessages();
@@ -9168,13 +9252,9 @@
       if (!("speechSynthesis" in window)) return;
       try {
         window.speechSynthesis.getVoices();
-        if (state.liveTtsUnlocked) return;
-        const u = new SpeechSynthesisUtterance(" ");
-        u.volume = 0;
-        u.rate = 2;
-        u.onend = () => { state.liveTtsUnlocked = true; };
-        u.onerror = () => { state.liveTtsUnlocked = true; };
-        window.speechSynthesis.speak(u);
+        if (typeof window.speechSynthesis.resume === "function") {
+          window.speechSynthesis.resume();
+        }
         state.liveTtsUnlocked = true;
       } catch (_) {}
     }
@@ -9293,18 +9373,28 @@
     function pickSpeechVoice(gender) {
       if (!("speechSynthesis" in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
       const en = voices.filter((v) => (v.lang || "").toLowerCase().startsWith("en"));
       const pool = en.length ? en : voices;
-      const maleHints = ["male", "daniel", "arthur", "oliver", "ryan", "guy", "davis", "brian", "george", "alex", "fred"];
-      const femHints = ["female", "samantha", "karen", "serena", "aria", "jenny", "sonia", "libby", "victoria", "kate", "ava", "moira"];
+      const maleHints = ["male", "daniel", "arthur", "oliver", "ryan", "guy", "davis", "brian", "george", "alex", "fred", "andrew", "matthew", "christopher", "eric", "steffan"];
+      const femHints = ["female", "samantha", "karen", "serena", "aria", "jenny", "sonia", "libby", "victoria", "kate", "ava", "moira", "emma", "michelle", "natasha", "susan", "zira"];
+      const clarityHints = ["natural", "neural", "enhanced", "premium", "google", "online", "wavenet", "studio", "samantha", "aria", "jenny", "sonia", "libby", "guy", "daniel", "oliver", "ryan", "davis", "andrew", "ava", "emma"];
+      const avoidHints = ["espeak", "compact", "fred", "whisper", "boing", "bells", "zarvox", "trinoids"];
       let best = null, bestScore = -999;
       pool.forEach((v) => {
         const n = (v.name || "").toLowerCase();
+        const lang = (v.lang || "").toLowerCase();
         const isM = maleHints.some((h) => n.includes(h) && !n.includes("female"));
         const isF = femHints.some((h) => n.includes(h));
-        let sc = v.localService ? 30 : 10;
-        if (gender === "FEMALE") sc += (isF ? 200 : 0) - (isM ? 180 : 0);
-        else sc += (isM ? 200 : 0) - (isF ? 180 : 0);
+        let sc = 0;
+        if (clarityHints.some((h) => n.includes(h))) sc += 75;
+        if (n.includes("natural") || n.includes("neural") || n.includes("enhanced") || n.includes("premium")) sc += 45;
+        if (n.includes("google")) sc += 30;
+        if (avoidHints.some((h) => n.includes(h))) sc -= 120;
+        if (lang === "en-ng" || lang === "en-gb" || lang === "en-us") sc += 20;
+        if (v.default) sc += 8;
+        if (gender === "FEMALE") sc += (isF ? 140 : 0) - (isM ? 150 : 0);
+        else sc += (isM ? 140 : 0) - (isF ? 150 : 0);
         if (sc > bestScore) { bestScore = sc; best = v; }
       });
       return best;
@@ -9313,10 +9403,56 @@
     function cleanSpokenText(raw) {
       return String(raw || "")
         .replace(/\[\[NEEDS_[^\]]+\]\]/g, "")
-        .replace(/[*_#`~>]+/g, "")
+        .replace(/\[([^\]]+)\]\((?:https?:\/\/|www\.)[^)]+\)/g, "$1")
+        .replace(/https?:\/\/\S+/g, "")
+        .replace(/[*_#`~>|]+/g, " ")
+        .replace(/₦\s*/g, "Naira ")
+        .replace(/\$\s*/g, "Dollars ")
+        .replace(/(\d+)\s*:\s*(\d+)/g, "$1 to $2")
+        .replace(/(\d+(?:\.\d+)?)\s*(?:m²|m2)\b/gi, "$1 square meters")
+        .replace(/(\d+(?:\.\d+)?)\s*(?:m³|m3)\b/gi, "$1 cubic meters")
+        .replace(/(\d+(?:\.\d+)?)\s*mm\b/gi, "$1 millimeters")
+        .replace(/(\d+(?:\.\d+)?)\s*cm\b/gi, "$1 centimeters")
+        .replace(/\b(\d+)\s*(?:"|″|-inch|-in)\b/gi, "$1 inch ")
+        .replace(/≤/g, " less than or equal to ")
+        .replace(/≥/g, " greater than or equal to ")
+        .replace(/×/g, " by ")
+        .replace(/&/g, " and ")
         .replace(/\s+/g, " ")
         .trim();
     }
+
+    function splitIntoSpokenChunks(text, maxLen = 190) {
+      const clean = cleanSpokenText(text);
+      if (!clean) return [];
+      if (clean.length <= maxLen) return [clean];
+      const out = [];
+      let rest = clean;
+      while (rest.length > maxLen) {
+        const slice = rest.slice(0, maxLen);
+        let cut = Math.max(slice.lastIndexOf(". "), slice.lastIndexOf("? "), slice.lastIndexOf("! "), slice.lastIndexOf("; "), slice.lastIndexOf(", "));
+        if (cut < 60) cut = slice.lastIndexOf(" ");
+        if (cut < 40) cut = maxLen;
+        out.push(rest.slice(0, cut + 1).trim());
+        rest = rest.slice(cut + 1).trim();
+      }
+      if (rest) out.push(rest);
+      return out.filter(Boolean);
+    }
+
+    window.testLiveVoiceAudio = function () {
+      unlockLiveSpeechAudio();
+      if (state.liveMuted) {
+        state.liveMuted = false;
+        const mb = document.getElementById("liveMuteBtn");
+        if (mb) mb.textContent = "Mute Audio";
+      }
+      stopLiveListening();
+      stopLiveAudioCapture(true);
+      cancelLiveTtsQueue();
+      state.liveStreamDone = true;
+      enqueueLiveSentence("BlockMaster Live voice check. Volume is set to full clarity for your project estimates.");
+    };
 
     function drainLiveTtsQueue() {
       if (!isLiveOverlayOpen()) { cancelLiveTtsQueue(); return; }
@@ -9338,21 +9474,34 @@
               if (isLiveOverlayOpen() && state.livePhase === "PAUSED" && !state.liveRunning && !state.liveTtsSpeaking && state.liveAutoListen) {
                 startSpeechRecognition();
               }
-            }, 350);
+            }, 420);
           }
         }
         return;
       }
 
+      // Release mic before speaking so mobile devices route audio to loudspeaker instead of quiet earpiece
+      if (state.liveRunning) stopLiveListening();
+      if (state.liveAudioRecorder) stopLiveAudioCapture(true);
+
       const utt = new SpeechSynthesisUtterance(next);
       const v = pickSpeechVoice(state.liveGender);
-      if (v) utt.voice = v;
-      utt.pitch = state.liveGender === "MALE" ? 0.9 : 1.05;
-      utt.rate = 1.08;
+      if (v) {
+        utt.voice = v;
+        if (v.lang) utt.lang = v.lang;
+      } else {
+        utt.lang = "en-US";
+      }
+      utt.volume = 1.0;
+      utt.pitch = state.liveGender === "MALE" ? 0.96 : 1.02;
+      utt.rate = 0.96;
       state.liveTtsSpeaking = true;
       setLivePhase("SPEAKING", "SPEAKING • TAP ORB TO INTERRUPT");
 
+      let finished = false;
       const finishChunk = () => {
+        if (finished) return;
+        finished = true;
         if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
         state.liveTtsSpeaking = false;
         drainLiveTtsQueue();
@@ -9360,11 +9509,14 @@
       utt.onend = finishChunk;
       utt.onerror = finishChunk;
       // Watchdog prevents stuck SPEAKING state on iOS/Android PWAs when onend silently drops
-      const maxWaitMs = Math.max(4500, Math.min(20000, next.length * 105));
+      const maxWaitMs = Math.max(5000, Math.min(24000, next.length * 125));
       if (state.liveTtsWatchdogId) clearTimeout(state.liveTtsWatchdogId);
       state.liveTtsWatchdogId = setTimeout(finishChunk, maxWaitMs);
 
       try {
+        if (typeof window.speechSynthesis.resume === "function") {
+          window.speechSynthesis.resume();
+        }
         window.speechSynthesis.speak(utt);
       } catch (_) {
         finishChunk();
@@ -9372,9 +9524,10 @@
     }
 
     function enqueueLiveSentence(sentence) {
-      const clean = cleanSpokenText(sentence);
-      if (!clean || state.liveMuted) return;
-      state.liveTtsQueue.push(clean);
+      if (state.liveMuted) return;
+      const chunks = splitIntoSpokenChunks(sentence, 190);
+      if (!chunks.length) return;
+      chunks.forEach((c) => state.liveTtsQueue.push(c));
       drainLiveTtsQueue();
     }
 

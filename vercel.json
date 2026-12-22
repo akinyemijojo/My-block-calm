@@ -3,6 +3,14 @@
   "framework": null,
   "buildCommand": null,
   "outputDirectory": "web_server",
+  "functions": {
+    "api/ai.js": {
+      "maxDuration": 60
+    },
+    "api/paystack.js": {
+      "maxDuration": 30
+    }
+  },
   "headers": [
     {
       "source": "/app-debug.apk",

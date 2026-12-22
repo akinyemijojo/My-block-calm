@@ -108,7 +108,17 @@ module.exports = async function handler(req, res) {
   const stream = Boolean(payload.stream);
   const isVoiceTurn = Boolean(payload.isVoiceTurn);
   const action = stream ? "streamGenerateContent?alt=sse" : "generateContent";
-  const perModelTimeoutMs = isVoiceTurn ? 20000 : (stream ? 60000 : 50000);
+  const perModelTimeoutMs = isVoiceTurn ? 20000 : (stream ? 45000 : 45000);
+  const requestStartedAt = Date.now();
+  const totalBudgetMs = isVoiceTurn ? 42000 : 54000;
+  let clientClosed = false;
+  req.on("close", () => {
+    if (!res.writableEnded) clientClosed = true;
+  });
+
+  function remainingMs() {
+    return Math.max(0, totalBudgetMs - (Date.now() - requestStartedAt));
+  }
 
   async function fetchWithTimeout(url, opts, timeoutMs) {
     const ctrl = new AbortController();
@@ -117,6 +127,44 @@ module.exports = async function handler(req, res) {
       return await fetch(url, { ...opts, signal: ctrl.signal });
     } finally {
       clearTimeout(tid);
+    }
+  }
+
+  async function pipeUpstreamSse(upstream, model) {
+    res.setHeader("X-BM-Model", model);
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.setHeader("Connection", "keep-alive");
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+    const reader = upstream.body?.getReader?.();
+    if (!reader) {
+      res.end();
+      return;
+    }
+    try {
+      while (!clientClosed) {
+        const readTimeout = Math.max(3000, Math.min(25000, remainingMs() || 5000));
+        let timerId = 0;
+        const chunk = await Promise.race([
+          reader.read(),
+          new Promise((_, reject) => {
+            timerId = setTimeout(() => reject(new Error("STREAM_IDLE_TIMEOUT")), readTimeout);
+          })
+        ]).finally(() => {
+          if (timerId) clearTimeout(timerId);
+        });
+        if (!chunk || chunk.done) break;
+        if (chunk.value && !clientClosed && !res.writableEnded) {
+          res.write(Buffer.from(chunk.value));
+        }
+      }
+    } catch (_) {
+      // Stop cleanly so the client keeps any text already streamed
+    } finally {
+      try { await reader.cancel(); } catch (_) {}
+      try { reader.releaseLock?.(); } catch (_) {}
+      if (!res.writableEnded) res.end();
     }
   }
 
@@ -130,6 +178,14 @@ module.exports = async function handler(req, res) {
       let lastDetail = "";
 
       for (const model of models) {
+        if (clientClosed) return;
+        const budgetLeft = remainingMs();
+        if (budgetLeft < 4000) {
+          lastStatus = 504;
+          lastDetail = lastDetail || "AI request budget exhausted before response completed.";
+          break;
+        }
+        const modelTimeout = Math.min(perModelTimeoutMs, budgetLeft);
         const modelBody = buildPayloadWithThinking(payload.body, model, isVoiceTurn);
         const url = `https://firebasevertexai.googleapis.com/v1beta/projects/${FIREBASE_PROJECT_ID}/models/${model}:${action}`;
         const reqHeaders = {
@@ -144,16 +200,19 @@ module.exports = async function handler(req, res) {
             method: "POST",
             headers: reqHeaders,
             body: JSON.stringify(modelBody)
-          }, perModelTimeoutMs);
+          }, modelTimeout);
 
           if (upstream.status === 400 && modelBody.generationConfig?.responseSchema) {
-            delete modelBody.generationConfig.responseSchema;
-            modelBody.generationConfig.responseMimeType = modelBody.generationConfig.responseMimeType || "application/json";
-            upstream = await fetchWithTimeout(url, {
-              method: "POST",
-              headers: reqHeaders,
-              body: JSON.stringify(modelBody)
-            }, perModelTimeoutMs);
+            const retryLeft = remainingMs();
+            if (retryLeft >= 4000) {
+              delete modelBody.generationConfig.responseSchema;
+              modelBody.generationConfig.responseMimeType = modelBody.generationConfig.responseMimeType || "application/json";
+              upstream = await fetchWithTimeout(url, {
+                method: "POST",
+                headers: reqHeaders,
+                body: JSON.stringify(modelBody)
+              }, Math.min(perModelTimeoutMs, retryLeft));
+            }
           }
         } catch (fetchErr) {
           lastStatus = 504;
@@ -162,21 +221,11 @@ module.exports = async function handler(req, res) {
         }
 
         if (upstream.ok) {
-          res.setHeader("X-BM-Model", model);
           if (stream) {
-            res.status(200);
-            res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-            res.setHeader("X-Accel-Buffering", "no");
-            if (typeof res.flushHeaders === "function") res.flushHeaders();
-            const reader = upstream.body.getReader();
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              res.write(Buffer.from(value));
-            }
-            res.end();
+            await pipeUpstreamSse(upstream, model);
             return;
           }
+          res.setHeader("X-BM-Model", model);
           const jsonText = await upstream.text();
           res.status(200).setHeader("Content-Type", "application/json").send(jsonText);
           return;
@@ -186,7 +235,9 @@ module.exports = async function handler(req, res) {
       }
 
       if (!geminiApiKey) {
-        res.status(lastStatus).json({ error: `AI service HTTP ${lastStatus}`, detail: lastDetail.slice(0, 300) });
+        if (!res.headersSent) {
+          res.status(lastStatus).json({ error: `AI service HTTP ${lastStatus}`, detail: lastDetail.slice(0, 300) });
+        }
         return;
       }
     }
@@ -198,6 +249,14 @@ module.exports = async function handler(req, res) {
       let lastStatus = 502;
       let lastDetail = "";
       for (const model of models) {
+        if (clientClosed) return;
+        const budgetLeft = remainingMs();
+        if (budgetLeft < 4000) {
+          lastStatus = 504;
+          lastDetail = lastDetail || "AI request budget exhausted before response completed.";
+          break;
+        }
+        const modelTimeout = Math.min(perModelTimeoutMs, budgetLeft);
         const sep = action.includes("?") ? "&" : "?";
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${action}${sep}key=${encodeURIComponent(geminiApiKey)}`;
         const cleanBody = buildPayloadWithThinking(payload.body, model, isVoiceTurn);
@@ -207,15 +266,18 @@ module.exports = async function handler(req, res) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(cleanBody)
-          }, perModelTimeoutMs);
+          }, modelTimeout);
           if (upstream.status === 400 && cleanBody.generationConfig?.responseSchema) {
-            delete cleanBody.generationConfig.responseSchema;
-            cleanBody.generationConfig.responseMimeType = cleanBody.generationConfig.responseMimeType || "application/json";
-            upstream = await fetchWithTimeout(url, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(cleanBody)
-            }, perModelTimeoutMs);
+            const retryLeft = remainingMs();
+            if (retryLeft >= 4000) {
+              delete cleanBody.generationConfig.responseSchema;
+              cleanBody.generationConfig.responseMimeType = cleanBody.generationConfig.responseMimeType || "application/json";
+              upstream = await fetchWithTimeout(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(cleanBody)
+              }, Math.min(perModelTimeoutMs, retryLeft));
+            }
           }
         } catch (fetchErr) {
           lastStatus = 504;
@@ -223,21 +285,11 @@ module.exports = async function handler(req, res) {
           continue;
         }
         if (upstream.ok) {
-          res.setHeader("X-BM-Model", model);
           if (stream) {
-            res.status(200);
-            res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-            res.setHeader("X-Accel-Buffering", "no");
-            if (typeof res.flushHeaders === "function") res.flushHeaders();
-            const reader = upstream.body.getReader();
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              res.write(Buffer.from(value));
-            }
-            res.end();
+            await pipeUpstreamSse(upstream, model);
             return;
           }
+          res.setHeader("X-BM-Model", model);
           const jsonText = await upstream.text();
           res.status(200).setHeader("Content-Type", "application/json").send(jsonText);
           return;
@@ -245,9 +297,15 @@ module.exports = async function handler(req, res) {
         lastStatus = upstream.status;
         lastDetail = await upstream.text().catch(() => "");
       }
-      res.status(lastStatus).json({ error: `AI service HTTP ${lastStatus}`, detail: lastDetail.slice(0, 300) });
+      if (!res.headersSent) {
+        res.status(lastStatus).json({ error: `AI service HTTP ${lastStatus}`, detail: lastDetail.slice(0, 300) });
+      }
     }
   } catch (err) {
-    res.status(502).json({ error: err.message || "AI proxy failure" });
+    if (!res.headersSent) {
+      res.status(502).json({ error: err.message || "AI proxy failure" });
+    } else if (!res.writableEnded) {
+      res.end();
+    }
   }
 };

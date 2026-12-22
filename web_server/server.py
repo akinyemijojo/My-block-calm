@@ -86,13 +86,16 @@ def _get_appcheck_token(debug_token):
         return data['token']
 
 
-def _with_thinking_config(body, model):
+def _with_thinking_config(body, model, is_voice_turn=False):
     cloned = json.loads(json.dumps(body or {}))
     gc = cloned.setdefault('generationConfig', {})
     if 'hydrogen' in model or '3.8' in model:
-        gc.setdefault('thinkingConfig', {'thinkingLevel': 'LOW'})
+        if is_voice_turn or 'thinkingConfig' not in gc:
+            gc['thinkingConfig'] = {'thinkingLevel': 'LOW'}
     elif '3.5-flash-lite' in model:
         gc['thinkingConfig'] = {'thinkingLevel': 'MINIMAL'}
+    elif '2.5-flash' in model and is_voice_turn:
+        gc['thinkingConfig'] = {'thinkingBudget': 0}
     else:
         gc.pop('thinkingConfig', None)
     return cloned
@@ -257,16 +260,47 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         stream = bool(payload.get('stream'))
+        is_voice_turn = bool(payload.get('isVoiceTurn'))
         action = 'streamGenerateContent?alt=sse' if stream else 'generateContent'
         base_body = payload.get('body') or {}
 
+        def _send_upstream_response(resp, model_name):
+            if stream:
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+                self.send_header('X-BM-Model', model_name)
+                self.send_header('X-Accel-Buffering', 'no')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Connection', 'close')
+                self.end_headers()
+                try:
+                    while True:
+                        chunk = resp.readline()
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                self.close_connection = True
+            else:
+                raw = resp.read()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('X-BM-Model', model_name)
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Length', str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
         try:
-            timeout_sec = 60 if stream else 50
+            timeout_sec = 20 if is_voice_turn else (60 if stream else 50)
             if debug_tok:
                 ac_tok = _get_appcheck_token(debug_tok)
                 last_code, last_msg = 502, ''
-                for model in ('gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'):
-                    m_body = _with_thinking_config(base_body, model)
+                ai_models = ('gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.8-flash') if is_voice_turn else ('gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite')
+                for model in ai_models:
+                    m_body = _with_thinking_config(base_body, model, is_voice_turn)
                     url = f'https://firebasevertexai.googleapis.com/v1beta/projects/{FIREBASE_PROJECT_ID}/models/{model}:{action}'
                     headers = {
                         'Content-Type': 'application/json',
@@ -277,14 +311,7 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     try:
                         req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
                         with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-                            raw = resp.read()
-                            self.send_response(200)
-                            self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
-                            self.send_header('X-BM-Model', model)
-                            self.send_header('Cache-Control', 'no-store')
-                            self.send_header('Content-Length', str(len(raw)))
-                            self.end_headers()
-                            self.wfile.write(raw)
+                            _send_upstream_response(resp, model)
                             return
                     except urllib.error.HTTPError as e:
                         last_code = e.code
@@ -296,14 +323,7 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                             try:
                                 req2 = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers=headers, method='POST')
                                 with urllib.request.urlopen(req2, timeout=timeout_sec) as resp2:
-                                    raw2 = resp2.read()
-                                    self.send_response(200)
-                                    self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
-                                    self.send_header('X-BM-Model', model)
-                                    self.send_header('Cache-Control', 'no-store')
-                                    self.send_header('Content-Length', str(len(raw2)))
-                                    self.end_headers()
-                                    self.wfile.write(raw2)
+                                    _send_upstream_response(resp2, model)
                                     return
                             except Exception:
                                 pass
@@ -316,21 +336,15 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
             if gemini_key:
                 last_code, last_msg = 502, ''
-                for model in ('gemini-2.5-flash', 'gemini-2.0-flash'):
+                direct_models = ('gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash') if is_voice_turn else ('gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash')
+                for model in direct_models:
                     sep = '&' if '?' in action else '?'
                     url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:{action}{sep}key={gemini_key}'
-                    m_body = _with_thinking_config(base_body, model)
+                    m_body = _with_thinking_config(base_body, model, is_voice_turn)
                     try:
                         req = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers={'Content-Type': 'application/json'}, method='POST')
                         with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-                            raw = resp.read()
-                            self.send_response(200)
-                            self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
-                            self.send_header('X-BM-Model', model)
-                            self.send_header('Cache-Control', 'no-store')
-                            self.send_header('Content-Length', str(len(raw)))
-                            self.end_headers()
-                            self.wfile.write(raw)
+                            _send_upstream_response(resp, model)
                             return
                     except urllib.error.HTTPError as e:
                         last_code = e.code
@@ -342,14 +356,7 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                             try:
                                 req2 = urllib.request.Request(url, data=json.dumps(m_body).encode('utf-8'), headers={'Content-Type': 'application/json'}, method='POST')
                                 with urllib.request.urlopen(req2, timeout=timeout_sec) as resp2:
-                                    raw2 = resp2.read()
-                                    self.send_response(200)
-                                    self.send_header('Content-Type', 'text/event-stream; charset=utf-8' if stream else 'application/json; charset=utf-8')
-                                    self.send_header('X-BM-Model', model)
-                                    self.send_header('Cache-Control', 'no-store')
-                                    self.send_header('Content-Length', str(len(raw2)))
-                                    self.end_headers()
-                                    self.wfile.write(raw2)
+                                    _send_upstream_response(resp2, model)
                                     return
                             except Exception:
                                 pass
@@ -409,7 +416,11 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         try:
             req_path = self._clean_path()
-            if req_path in ('/', '/index.html'):
+            if req_path == '/api/ai':
+                has_key = bool(_read_server_secret('GEMINI_API_KEY'))
+                has_ac = bool(_read_server_secret('FIREBASE_APPCHECK_DEBUG_TOKEN'))
+                self._send_json(200, {'ok': has_key or has_ac, 'hasGeminiKey': has_key, 'hasAppCheck': has_ac})
+            elif req_path in ('/', '/index.html'):
                 if os.path.exists(INDEX_FILE):
                     with open(INDEX_FILE, 'rb') as f:
                         content = f.read()

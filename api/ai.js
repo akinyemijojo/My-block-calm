@@ -46,13 +46,15 @@ async function getFirebaseAppCheckToken(debugToken) {
   return data.token;
 }
 
-function buildPayloadWithThinking(body, model) {
+function buildPayloadWithThinking(body, model, isVoiceTurn = false) {
   const cloned = JSON.parse(JSON.stringify(body || {}));
   const gc = (cloned.generationConfig = cloned.generationConfig || {});
   if (model.includes("hydrogen") || model.includes("3.8")) {
-    if (!gc.thinkingConfig) gc.thinkingConfig = { thinkingLevel: "LOW" };
+    if (!gc.thinkingConfig || isVoiceTurn) gc.thinkingConfig = { thinkingLevel: "LOW" };
   } else if (model.includes("3.5-flash-lite")) {
     gc.thinkingConfig = { thinkingLevel: "MINIMAL" };
+  } else if (model.includes("2.5-flash") && isVoiceTurn) {
+    gc.thinkingConfig = { thinkingBudget: 0 };
   } else {
     delete gc.thinkingConfig;
   }
@@ -65,13 +67,21 @@ module.exports = async function handler(req, res) {
     res.status(204).end();
     return;
   }
+  const geminiApiKey = (process.env.GEMINI_API_KEY || "").trim();
+  const appCheckDebugToken = (process.env.FIREBASE_APPCHECK_DEBUG_TOKEN || "").trim();
+  const hasAppCheck = Boolean(appCheckDebugToken && appCheckDebugToken !== "configure_in_secrets");
+  if (req.method === "GET") {
+    res.status(200).json({
+      ok: Boolean(geminiApiKey || hasAppCheck),
+      hasGeminiKey: Boolean(geminiApiKey),
+      hasAppCheck
+    });
+    return;
+  }
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
     return;
   }
-
-  const geminiApiKey = (process.env.GEMINI_API_KEY || "").trim();
-  const appCheckDebugToken = (process.env.FIREBASE_APPCHECK_DEBUG_TOKEN || "").trim();
   if (!geminiApiKey && (!appCheckDebugToken || appCheckDebugToken === "configure_in_secrets")) {
     res.status(503).json({
       error: "NO_SERVER_AI_CREDENTIALS",
@@ -96,8 +106,9 @@ module.exports = async function handler(req, res) {
   }
 
   const stream = Boolean(payload.stream);
+  const isVoiceTurn = Boolean(payload.isVoiceTurn);
   const action = stream ? "streamGenerateContent?alt=sse" : "generateContent";
-  const perModelTimeoutMs = stream ? 60000 : 50000;
+  const perModelTimeoutMs = isVoiceTurn ? 20000 : (stream ? 60000 : 50000);
 
   async function fetchWithTimeout(url, opts, timeoutMs) {
     const ctrl = new AbortController();
@@ -112,12 +123,14 @@ module.exports = async function handler(req, res) {
   try {
     if (appCheckDebugToken && appCheckDebugToken !== "configure_in_secrets") {
       const appCheckToken = await getFirebaseAppCheckToken(appCheckDebugToken);
-      const models = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+      const models = isVoiceTurn
+        ? ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"]
+        : ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
       let lastStatus = 502;
       let lastDetail = "";
 
       for (const model of models) {
-        const modelBody = buildPayloadWithThinking(payload.body, model);
+        const modelBody = buildPayloadWithThinking(payload.body, model, isVoiceTurn);
         const url = `https://firebasevertexai.googleapis.com/v1beta/projects/${FIREBASE_PROJECT_ID}/models/${model}:${action}`;
         const reqHeaders = {
           "Content-Type": "application/json",
@@ -153,6 +166,8 @@ module.exports = async function handler(req, res) {
           if (stream) {
             res.status(200);
             res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+            res.setHeader("X-Accel-Buffering", "no");
+            if (typeof res.flushHeaders === "function") res.flushHeaders();
             const reader = upstream.body.getReader();
             while (true) {
               const { value, done } = await reader.read();
@@ -177,13 +192,15 @@ module.exports = async function handler(req, res) {
     }
 
     if (geminiApiKey) {
-      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+      const models = isVoiceTurn
+        ? ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]
+        : ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
       let lastStatus = 502;
       let lastDetail = "";
       for (const model of models) {
         const sep = action.includes("?") ? "&" : "?";
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${action}${sep}key=${encodeURIComponent(geminiApiKey)}`;
-        const cleanBody = buildPayloadWithThinking(payload.body, model);
+        const cleanBody = buildPayloadWithThinking(payload.body, model, isVoiceTurn);
         let upstream;
         try {
           upstream = await fetchWithTimeout(url, {
@@ -210,6 +227,8 @@ module.exports = async function handler(req, res) {
           if (stream) {
             res.status(200);
             res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+            res.setHeader("X-Accel-Buffering", "no");
+            if (typeof res.flushHeaders === "function") res.flushHeaders();
             const reader = upstream.body.getReader();
             while (true) {
               const { value, done } = await reader.read();

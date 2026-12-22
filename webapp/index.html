@@ -120,6 +120,48 @@
         right: max(22px, calc(50% - 456px));
       }
     }
+    @media (min-width: 680px) {
+      .saved-projects-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .saved-projects-grid .project-item {
+        margin-bottom: 0 !important;
+      }
+    }
+    #statusBanner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: #1E3A8A;
+      color: #F8FAFC;
+      font-size: 12px;
+      font-weight: 700;
+      border-bottom: 1px solid rgba(147,197,253,0.3);
+      flex-shrink: 0;
+    }
+    #statusBanner.offline {
+      background: #78350F;
+      border-bottom-color: rgba(251,191,36,0.35);
+    }
+    #statusBanner.show { display: flex; }
+    .ai-retry-card {
+      align-self: flex-start;
+      max-width: 92%;
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.38);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
 
     /* Splash Overlay */
     #splashScreen {
@@ -828,19 +870,55 @@
       margin: 10px 0;
     }
     .voice-orb {
-      width: 150px;
-      height: 150px;
+      width: 146px;
+      height: 146px;
       border-radius: 50%;
       background: radial-gradient(circle at 35% 30%, #93C5FD, #2563EB 58%, #1E1B4B);
       box-shadow: 0 0 42px rgba(59,130,246,0.55);
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
     }
-    .voice-orb.listening { animation: orbPulse 1.3s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #6EE7B7, #10B981 58%, #064E3B); box-shadow: 0 0 46px rgba(16,185,129,0.6); }
-    .voice-orb.speaking { animation: orbPulse 0.75s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #93C5FD, #3B82F6 58%, #1D4ED8); box-shadow: 0 0 54px rgba(59,130,246,0.72); }
-    .voice-orb.thinking { background: radial-gradient(circle at 35% 30%, #FDE68A, #F59E0B 60%, #78350F); box-shadow: 0 0 44px rgba(245,158,11,0.5); }
+    .voice-orb:active { transform: scale(0.95); }
+    .voice-orb.listening { animation: orbPulse 1.25s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #6EE7B7, #10B981 58%, #064E3B); box-shadow: 0 0 46px rgba(16,185,129,0.6); }
+    .voice-orb.speaking { animation: orbPulse 0.72s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #93C5FD, #3B82F6 58%, #1D4ED8); box-shadow: 0 0 54px rgba(59,130,246,0.72); }
+    .voice-orb.thinking { animation: orbPulse 1.05s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #FDE68A, #F59E0B 60%, #78350F); box-shadow: 0 0 44px rgba(245,158,11,0.5); }
+    .voice-orb.error { background: radial-gradient(circle at 35% 30%, #FCA5A5, #EF4444 58%, #7F1D1D); box-shadow: 0 0 42px rgba(239,68,68,0.55); }
+    .live-latency-pill {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(16,185,129,0.16);
+      border: 1px solid rgba(16,185,129,0.35);
+      color: #6EE7B7;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .live-text-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .live-text-input {
+      flex: 1;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.28);
+      background: rgba(17,20,29,0.92);
+      color: #F8FAFC;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .live-text-input:focus { border-color: #3B82F6; }
+    .live-text-input::placeholder { color: #64748B; }
     @keyframes orbPulse {
       0%, 100% { transform: scale(1); }
       50% { transform: scale(1.07); }
@@ -1014,6 +1092,15 @@
       </div>
     </div>
 
+    <!-- Offline / Update Ready Banner -->
+    <div id="statusBanner" role="status" aria-live="polite">
+      <span id="statusBannerText" style="min-width:0;line-height:1.35;"></span>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button type="button" id="statusBannerAction" class="btn btn-primary" style="display:none;min-height:32px;padding:4px 12px;font-size:11.5px;" onclick="applyPwaUpdate()">Refresh</button>
+        <button type="button" onclick="dismissStatusBanner()" aria-label="Dismiss notice" style="background:none;border:none;color:#E2E8F0;font-size:17px;padding:2px 5px;cursor:pointer;">&times;</button>
+      </div>
+    </div>
+
     <!-- Authenticated Main App Chrome -->
     <div id="authedChrome" style="display:none;flex-direction:column;height:100%;">
       <header class="top-bar">
@@ -1174,36 +1261,49 @@
 
   <!-- BlockMaster Live Voice Overlay -->
   <div id="liveVoiceOverlay" role="dialog" aria-modal="true" aria-label="BlockMaster Live Voice">
-    <div class="live-shell">
+    <div class="live-shell" style="gap:10px;">
       <div class="row-between">
         <div>
-          <div style="font-weight:800;font-size:16px;">BlockMaster Live</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-weight:800;font-size:16px;">BlockMaster Live</span>
+            <span id="liveLatencyBadge" class="live-latency-pill"></span>
+          </div>
           <div id="liveStatusSubtitle" style="font-size:11.5px;color:#93C5FD;">Fast Hands-Free Engineering Voice</div>
         </div>
-        <button type="button" onclick="closeLiveVoiceOverlay()" class="btn btn-subtle" style="min-height:38px;padding:6px 12px;">End</button>
+        <button type="button" onclick="closeLiveVoiceOverlay()" class="btn btn-subtle" style="min-height:40px;padding:6px 14px;">End</button>
       </div>
 
-      <div style="display:flex;justify-content:center;gap:8px;">
+      <div style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;">
         <button type="button" id="voiceFemaleBtn" class="cad-pill active" onclick="setLiveVoiceGender('FEMALE')">Female Voice</button>
         <button type="button" id="voiceMaleBtn" class="cad-pill" onclick="setLiveVoiceGender('MALE')">Male Voice</button>
+        <button type="button" id="liveAutoBtn" class="cad-pill active" onclick="toggleLiveAutoListen()">Auto-Listen: ON</button>
       </div>
 
-      <div class="orb-wrap">
-        <div id="liveVoiceOrb" class="voice-orb">
-          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+      <div class="orb-wrap" style="flex:1;min-height:190px;">
+        <div id="liveVoiceOrb" class="voice-orb" role="button" tabindex="0" aria-label="Tap to speak or interrupt" onclick="handleLiveOrbTap()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleLiveOrbTap();}">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
         </div>
-        <div id="livePhaseLabel" style="margin-top:14px;font-size:13px;font-weight:800;letter-spacing:0.08em;color:#93C5FD;">TAP MIC OR SPEAK</div>
+        <div id="livePhaseLabel" style="margin-top:14px;font-size:12.5px;font-weight:800;letter-spacing:0.08em;color:#93C5FD;text-align:center;">TAP ORB TO SPEAK</div>
+        <div id="liveModeHint" style="margin-top:5px;font-size:11px;color:#94A3B8;text-align:center;max-width:340px;line-height:1.35;"></div>
       </div>
 
-      <div style="background:rgba(17,20,29,0.88);border:1px solid rgba(148,163,184,0.22);border-radius:16px;padding:14px;max-height:185px;overflow-y:auto;">
-        <div id="liveUserCaption" style="font-size:12px;color:#94A3B8;margin-bottom:6px;"></div>
-        <div id="liveAiCaption" style="font-size:13.5px;color:#F8FAFC;line-height:1.5;">Hi! I'm BlockMaster Live. Ask about walls, blocks, cement, or costs.</div>
+      <div style="background:rgba(17,20,29,0.9);border:1px solid rgba(148,163,184,0.22);border-radius:16px;padding:13px 14px;max-height:170px;overflow-y:auto;">
+        <div id="liveUserCaption" style="font-size:12px;color:#94A3B8;margin-bottom:5px;word-break:break-word;"></div>
+        <div id="liveAiCaption" style="font-size:13.5px;color:#F8FAFC;line-height:1.5;word-break:break-word;">Hi! I'm BlockMaster Live. Tap the orb or type below to ask about blocks, cement, walls, or costs.</div>
+        <div id="liveErrorHint" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(239,68,68,0.28);font-size:11.5px;color:#FCA5A5;line-height:1.4;"></div>
       </div>
 
-      <div style="display:flex;justify-content:center;gap:14px;">
-        <button type="button" id="liveMicActionBtn" class="btn btn-primary" style="min-width:140px;border-radius:999px;" onclick="toggleLiveListening()">Start Listening</button>
-        <button type="button" id="liveMuteBtn" class="btn btn-subtle" style="border-radius:999px;" onclick="toggleLiveMute()">Mute Audio</button>
+      <div style="display:flex;justify-content:center;gap:10px;">
+        <button type="button" id="liveMicActionBtn" class="btn btn-primary" style="flex:1;max-width:220px;min-height:44px;border-radius:999px;" onclick="toggleLiveListening()">Start Listening</button>
+        <button type="button" id="liveMuteBtn" class="btn btn-subtle" style="min-height:44px;padding:0 16px;border-radius:999px;" onclick="toggleLiveMute()">Mute Audio</button>
       </div>
+
+      <form class="live-text-row" onsubmit="event.preventDefault();sendLiveTextPrompt();">
+        <input type="text" id="liveTextInput" class="live-text-input" placeholder="Or type a quick question..." autocomplete="off" />
+        <button type="submit" id="liveTextSendBtn" class="btn btn-primary" style="min-height:44px;width:44px;padding:0;border-radius:999px;flex-shrink:0;" aria-label="Send to BlockMaster Live">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
     </div>
   </div>
 
@@ -1390,6 +1490,19 @@
       livePhase: "PAUSED",
       liveMuted: false,
       liveRunning: false,
+      liveAutoListen: localStorage.getItem("bm_live_auto") !== "0",
+      liveUseAudioFallback: false,
+      liveTtsUnlocked: false,
+      liveTurnSeq: 0,
+      liveAbortCtrl: null,
+      liveTtsQueue: [],
+      liveTtsSpeaking: false,
+      liveTtsWatchdogId: 0,
+      liveStreamDone: true,
+      liveAudioRecorder: null,
+      liveAudioChunks: [],
+      liveAudioTimerId: 0,
+      liveAudioSeconds: 0,
       recognition: null,
       webAiConfig: {
         recaptchaSiteKey: (localStorage.getItem("bm_web_recaptcha_key") || "").trim(),
@@ -1410,6 +1523,10 @@
     let latestReportPreviewOpen = false;
     let lastExportedPwaDoc = null;
     let pendingVerifyCreds = null;
+    let waitingSwWorker = null;
+    let statusBannerDismissedOffline = false;
+    state.projectSearchQuery = "";
+    state.aiFailedTurn = null;
 
     function clearSubscriptions() {
       unsubs.forEach((fn) => { try { fn(); } catch (_) {} });
@@ -1462,9 +1579,70 @@
       return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     }
 
+    function showStatusBanner(text, { isOffline = false, showRefresh = false } = {}) {
+      const bar = document.getElementById("statusBanner");
+      const txt = document.getElementById("statusBannerText");
+      const act = document.getElementById("statusBannerAction");
+      if (!bar || !txt || !act) return;
+      txt.textContent = text;
+      bar.classList.toggle("offline", isOffline);
+      act.style.display = showRefresh ? "inline-flex" : "none";
+      bar.classList.add("show");
+    }
+    window.dismissStatusBanner = function () {
+      const bar = document.getElementById("statusBanner");
+      if (bar?.classList.contains("offline")) statusBannerDismissedOffline = true;
+      bar?.classList.remove("show");
+    };
+    window.applyPwaUpdate = function () {
+      if (waitingSwWorker) {
+        try { waitingSwWorker.postMessage({ type: "SKIP_WAITING" }); } catch (_) {}
+      }
+      setTimeout(() => window.location.reload(), 200);
+    };
+    function syncOnlineBanner() {
+      if (!navigator.onLine) {
+        if (!statusBannerDismissedOffline) {
+          showStatusBanner("Offline — saved projects stay viewable. Reconnect to sync or use AI.", { isOffline: true });
+        }
+      } else {
+        statusBannerDismissedOffline = false;
+        const bar = document.getElementById("statusBanner");
+        if (bar?.classList.contains("offline")) bar.classList.remove("show");
+        if (waitingSwWorker) {
+          showStatusBanner("A new version of Block Master is ready.", { showRefresh: true });
+        }
+      }
+    }
+
     function setupPwaInstaller() {
+      window.addEventListener("online", syncOnlineBanner);
+      window.addEventListener("offline", syncOnlineBanner);
+      syncOnlineBanner();
+
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (refreshing) return;
+          refreshing = true;
+          if (waitingSwWorker) window.location.reload();
+        });
+        navigator.serviceWorker.register("./sw.js").then((reg) => {
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            waitingSwWorker = reg.waiting;
+            showStatusBanner("A new version of Block Master is ready.", { showRefresh: true });
+          }
+          reg.addEventListener("updatefound", () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener("statechange", () => {
+              if (nw.state === "installed" && navigator.serviceWorker.controller) {
+                waitingSwWorker = nw;
+                showStatusBanner("A new version of Block Master is ready.", { showRefresh: true });
+              }
+            });
+          });
+        }).catch(() => {});
       }
       const params = new URLSearchParams(window.location.search);
       const installRequested = params.get("install") === "1";
@@ -2887,11 +3065,15 @@
 
     function renderActiveTab() {
       const container = document.getElementById("mainContent");
-      if (!state.user) return;
+      if (!state.user || !container) return;
+      const prevScroll = container.scrollTop;
       if (state.activeTab === 0) renderDashboard(container);
       else if (state.activeTab === 1) renderCalculator(container);
       else if (state.activeTab === 2) renderEstimate(container);
       else renderShare(container);
+      if (prevScroll > 0 && prevScroll <= container.scrollHeight) {
+        container.scrollTop = prevScroll;
+      }
     }
 
     /* TAB 0: DASHBOARD */
@@ -2971,39 +3153,94 @@
           </button>
         </div>
 
-        <div class="row-between" style="margin-bottom:12px;">
+        <div class="row-between" style="margin-bottom:10px;">
           <strong style="font-size:15px;">SAVED ESTIMATIONS</strong>
           <span class="badge ${hasFullAccess() ? "pro" : ""}" onclick="if(!${hasFullAccess()}) openPaywallModal('Upgrade to save unlimited projects.');">${badgeText}</span>
         </div>
 
-        ${state.projects.length === 0 ? `
+        ${state.projects.length >= 3 ? `
+          <div style="margin-bottom:10px;">
+            <input id="dashSearchInput" class="input" type="search" value="${escapeHtml(state.projectSearchQuery || "")}" placeholder="Search saved projects..." oninput="filterDashboardProjects(this.value)" style="min-height:40px;font-size:13px;" aria-label="Search saved projects" />
+          </div>
+        ` : ""}
+
+        <div id="savedProjectsGrid" class="${state.projects.length > 0 ? "saved-projects-grid" : ""}">
+          ${buildSavedProjectsHtml()}
+        </div>
+      `;
+    }
+
+    function buildSavedProjectsHtml() {
+      if (state.projects.length === 0) {
+        return `
           <div class="card" style="text-align:center;padding:34px 16px;">
             <div style="font-size:14px;font-weight:700;color:var(--text-muted);margin-bottom:12px;">No saved calculations yet.</div>
             <button type="button" class="btn btn-primary" onclick="startNewProjectInCalc()">+ Create Estimate Now</button>
           </div>
-        ` : state.projects.map((p) => {
-          const dt = new Date(p.timestamp || Date.now()).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-          const m = calculateMetrics(p);
-          return `
-            <div class="project-item" style="margin-bottom:10px;" onclick="loadProjectIntoCalculator(${p.id})">
-              <div style="min-width:0;flex:1;">
-                <div style="font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name || "Untitled Project")}</div>
-                <div style="font-size:10.5px;color:var(--text-dim);margin-top:2px;">${dt} &bull; ${m.finalBlockCount} blocks &bull; ${formatCurrency(m.totalBoqCost)}</div>
-                <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-                  <span class="badge pro" style="font-size:10px;">${Math.round(p.blockWidthInches || 9)}&quot; Blocks</span>
-                  <span style="font-size:11px;color:var(--text-muted);">&bull; ${m.storeyCount > 1 ? `${m.storeyCount} Storeys &bull; ` : ""}${p.wallCount || 1} Wall(s)</span>
-                </div>
-              </div>
-              <div style="display:flex;align-items:center;gap:4px;">
-                <button type="button" onclick="event.stopPropagation(); deleteSavedProject(${p.id})" class="icon-btn" style="color:var(--danger);width:38px;height:38px;" aria-label="Delete project">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                </button>
+        `;
+      }
+      const q = String(state.projectSearchQuery || "").trim().toLowerCase();
+      const visible = q
+        ? state.projects.filter((p) => String(p.name || "").toLowerCase().includes(q) || String(Math.round(p.blockWidthInches || 9)).includes(q))
+        : state.projects;
+      if (!visible.length) {
+        return `<div class="card" style="grid-column:1/-1;text-align:center;padding:22px 14px;color:var(--text-muted);font-size:13px;">No projects match &ldquo;${escapeHtml(q)}&rdquo;.</div>`;
+      }
+      return visible.map((p) => {
+        const dt = new Date(p.timestamp || Date.now()).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+        const m = calculateMetrics(p);
+        return `
+          <div class="project-item" style="margin-bottom:10px;" onclick="loadProjectIntoCalculator(${p.id})">
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name || "Untitled Project")}</div>
+              <div style="font-size:10.5px;color:var(--text-dim);margin-top:2px;">${dt} &bull; ${m.finalBlockCount} blocks &bull; ${formatCurrency(m.totalBoqCost)}</div>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+                <span class="badge pro" style="font-size:10px;">${Math.round(p.blockWidthInches || 9)}&quot; Blocks</span>
+                <span style="font-size:11px;color:var(--text-muted);">&bull; ${m.storeyCount > 1 ? `${m.storeyCount} Storeys &bull; ` : ""}${p.wallCount || 1} Wall(s)</span>
               </div>
             </div>
-          `;
-        }).join("")}
-      `;
+            <div style="display:flex;align-items:center;gap:2px;flex-shrink:0;">
+              <button type="button" onclick="event.stopPropagation(); duplicateSavedProject(${p.id})" class="icon-btn" style="color:var(--text-muted);width:38px;height:38px;" title="Duplicate project" aria-label="Duplicate project">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+              <button type="button" onclick="event.stopPropagation(); deleteSavedProject(${p.id})" class="icon-btn" style="color:var(--danger);width:38px;height:38px;" title="Delete project" aria-label="Delete project">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
     }
+
+    window.filterDashboardProjects = function (val) {
+      state.projectSearchQuery = String(val || "");
+      const grid = document.getElementById("savedProjectsGrid");
+      if (grid) grid.innerHTML = buildSavedProjectsHtml();
+    };
+
+    window.duplicateSavedProject = async function (id) {
+      if (!state.user) return;
+      if (!hasFullAccess() && state.projects.length >= FREE_MAX_PROJECTS) {
+        openPaywallModal(`Free accounts allow saving up to ${FREE_MAX_PROJECTS} projects. Upgrade to Pro for unlimited cloud-synced projects.`);
+        return;
+      }
+      const found = state.projects.find((p) => Number(p.id) === Number(id));
+      if (!found) return;
+      const copy = JSON.parse(JSON.stringify(found));
+      copy.id = Date.now();
+      copy.timestamp = copy.id;
+      copy.name = `${String(found.name || "Project").trim()} (Copy)`.slice(0, 80);
+      copy.userId = state.user.uid;
+      state.projects = [copy, ...state.projects];
+      localStorage.setItem(`bm_projects_${state.user.uid}`, JSON.stringify(state.projects));
+      renderActiveTab();
+      try {
+        await rtdbSet(rtdbRef(rtdb, `users/${state.user.uid}/projects/${copy.id}`), copy);
+        showToast("Project duplicated!");
+      } catch (_) {
+        showToast("Duplicated locally — will sync when online.");
+      }
+    };
 
     window.startNewProjectInCalc = function () {
       state.activeProject = createDefaultProject(state.user?.uid || "");
@@ -5760,6 +5997,7 @@
       state.activeConvId = null;
       state.aiMessages = [];
       state.aiStreamingText = "";
+      state.aiFailedTurn = null;
       state.aiPlanContextBase64 = null;
       state.aiPlanContextMime = "image/jpeg";
       state.aiPlanContextSummaryText = null;
@@ -5772,6 +6010,7 @@
 
     window.selectAiConversation = function (convId) {
       state.activeConvId = convId;
+      state.aiFailedTurn = null;
       state.aiPlanContextBase64 = null;
       state.aiPlanContextMime = "image/jpeg";
       state.aiPlanContextSummaryText = null;
@@ -5959,7 +6198,13 @@
         </div>
       ` : "") +
       zoneCardHtml +
-      (state.aiStreamingText ? `<div class="msg-bubble msg-bot">${escapeHtml(stripAiProtocolTokens(state.aiStreamingText))}</div>` : "");
+      (state.aiStreamingText ? `<div class="msg-bubble msg-bot">${escapeHtml(stripAiProtocolTokens(state.aiStreamingText))}</div>` : "") +
+      (!state.aiBusy && state.aiFailedTurn ? `
+        <div class="ai-retry-card" role="alert">
+          <span style="min-width:0;line-height:1.4;">${escapeHtml(state.aiFailedTurn.error || "AI request failed.")}</span>
+          <button type="button" class="btn btn-primary" style="min-height:34px;padding:4px 12px;font-size:11.5px;flex-shrink:0;" onclick="retryFailedAiPrompt()">Retry</button>
+        </div>
+      ` : "");
       el.scrollTop = el.scrollHeight;
     }
 
@@ -6709,13 +6954,15 @@
       }
     }
 
-    function applyModelThinkingConfig(baseBody, model, preferredLevel) {
+    function applyModelThinkingConfig(baseBody, model, preferredLevel, isVoiceTurn = false) {
       const copy = JSON.parse(JSON.stringify(baseBody));
       const gc = (copy.generationConfig = copy.generationConfig || {});
       if (model.includes("hydrogen") || model.includes("3.8")) {
-        gc.thinkingConfig = { thinkingLevel: preferredLevel || "LOW" };
+        gc.thinkingConfig = { thinkingLevel: isVoiceTurn ? "LOW" : (preferredLevel || "LOW") };
       } else if (model.includes("3.5-flash-lite")) {
         gc.thinkingConfig = { thinkingLevel: "MINIMAL" };
+      } else if (model.includes("2.5-flash") && isVoiceTurn) {
+        gc.thinkingConfig = { thinkingBudget: 0 };
       } else {
         delete gc.thinkingConfig;
       }
@@ -6726,46 +6973,58 @@
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = "", full = "";
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() || "";
-        for (const line of lines) {
-          if (!line.startsWith("data:")) continue;
-          const jsonStr = line.slice(5).trim();
-          if (!jsonStr || jsonStr === "[DONE]") continue;
-          try {
-            const parsed = JSON.parse(jsonStr);
-            const delta = parsed?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
-            if (delta) {
-              full += delta;
-              if (typeof onChunk === "function") onChunk(delta, full);
-            }
-          } catch (_) {}
+      const processLine = (rawLine) => {
+        const line = rawLine.trim();
+        if (!line.startsWith("data:")) return;
+        const jsonStr = line.slice(5).trim();
+        if (!jsonStr || jsonStr === "[DONE]") return;
+        try {
+          const parsed = JSON.parse(jsonStr);
+          const delta = parsed?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
+          if (delta) {
+            full += delta;
+            if (typeof onChunk === "function") onChunk(delta, full);
+          }
+        } catch (_) {}
+      };
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() || "";
+          for (const line of lines) processLine(line);
         }
+        buf += decoder.decode();
+        if (buf.trim()) {
+          for (const line of buf.split("\n")) processLine(line);
+        }
+      } finally {
+        try { reader.releaseLock?.(); } catch (_) {}
       }
       return full.trim();
     }
 
-    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, includeHistory = true, onChunk, thinkingLevel, timeoutMs, forceStream = false }) {
+    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, includeHistory = true, onChunk, thinkingLevel, timeoutMs, forceStream = false, abortSignal }) {
       const historyContents = includeHistory
-        ? state.aiMessages.slice(-(isVoiceTurn ? 8 : 16)).map((m) => ({
+        ? state.aiMessages.slice(-(isVoiceTurn ? 6 : 16)).map((m) => ({
             role: m.role === "user" ? "user" : "model",
-            parts: [{ text: m.text }]
+            parts: [{ text: isVoiceTurn ? String(m.text || "").slice(0, 360) : m.text }]
           }))
         : [];
       historyContents.push({ role: "user", parts });
 
       const useStream = Boolean(onChunk || forceStream);
-      const effTimeoutMs = timeoutMs || (useStream ? 70000 : 50000);
-      const resolvedMaxTokens = maxOutputTokens || (isVoiceTurn ? 420 : (responseMimeType === "application/json" ? 16384 : 4096));
+      const effTimeoutMs = timeoutMs || (isVoiceTurn ? 20000 : (useStream ? 70000 : 50000));
+      const resolvedMaxTokens = maxOutputTokens || (isVoiceTurn ? 280 : (responseMimeType === "application/json" ? 16384 : 4096));
+      const effThinkingLevel = thinkingLevel || (isVoiceTurn ? "MINIMAL" : undefined);
       const baseGenConfig = {
         maxOutputTokens: resolvedMaxTokens,
+        ...(isVoiceTurn ? { temperature: 0.5 } : {}),
         ...(responseMimeType ? { responseMimeType } : {}),
         ...(responseSchema ? { responseSchema } : {}),
-        ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {})
+        ...(effThinkingLevel ? { thinkingConfig: { thinkingLevel: effThinkingLevel } } : {})
       };
       const baseBody = {
         systemInstruction: { parts: [{ text: systemText }] },
@@ -6773,59 +7032,96 @@
         generationConfig: baseGenConfig
       };
 
-      const idToken = state.user ? await state.user.getIdToken().catch(() => "") : "";
+      const makeSignal = () => {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), effTimeoutMs);
+        let onOuterAbort = null;
+        if (abortSignal) {
+          if (abortSignal.aborted) ctrl.abort();
+          else {
+            onOuterAbort = () => ctrl.abort();
+            abortSignal.addEventListener("abort", onOuterAbort, { once: true });
+          }
+        }
+        return {
+          signal: ctrl.signal,
+          cleanup: () => {
+            clearTimeout(tid);
+            if (abortSignal && onOuterAbort) abortSignal.removeEventListener("abort", onOuterAbort);
+          }
+        };
+      };
+
+      let idToken = state.user ? await state.user.getIdToken().catch(() => "") : "";
       let lastErr = null;
       let sawAuthOrConfigBlock = false;
+      let sawProxyUnavailable = false;
       state.lastAiModelUsed = "";
 
       const attemptOnce = async (wantStream) => {
+        if (abortSignal?.aborted) throw new Error("Cancelled.");
         // Tier 1: Authenticated same-origin /api/ai proxy
         if (idToken) {
-          const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), effTimeoutMs);
-          try {
-            const proxyRes = await fetch("/api/ai", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${idToken}`
-              },
-              body: JSON.stringify({ stream: wantStream, body: baseBody }),
-              signal: ctrl.signal
-            });
-            if (proxyRes.ok) {
-              const hdrModel = proxyRes.headers.get("X-BM-Model") || "";
-              if (hdrModel) state.lastAiModelUsed = hdrModel;
-              if (wantStream) {
-                const streamed = await readSseResponseStream(proxyRes, onChunk);
-                if (streamed) return streamed;
+          for (let authTry = 0; authTry < 2; authTry++) {
+            const sig = makeSignal();
+            try {
+              const proxyRes = await fetch("/api/ai", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "Authorization": `Bearer ${idToken}`
+                },
+                body: JSON.stringify({ stream: wantStream, isVoiceTurn: Boolean(isVoiceTurn), body: baseBody }),
+                signal: sig.signal
+              });
+              if (proxyRes.ok) {
+                const hdrModel = proxyRes.headers.get("X-BM-Model") || "";
+                if (hdrModel) state.lastAiModelUsed = hdrModel;
+                if (wantStream) {
+                  const streamed = await readSseResponseStream(proxyRes, onChunk);
+                  if (streamed) return streamed;
+                } else {
+                  const data = await proxyRes.json();
+                  const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
+                  if (txt.trim()) return txt.trim();
+                }
+                break;
+              } else if (proxyRes.status === 401 && authTry === 0 && state.user) {
+                const freshTok = await state.user.getIdToken(true).catch(() => "");
+                if (freshTok && freshTok !== idToken) { idToken = freshTok; continue; }
+                sawAuthOrConfigBlock = true;
+                lastErr = new Error("Session expired. Please sign out and sign back in.");
+                break;
+              } else if ([404, 405, 501, 503].includes(proxyRes.status)) {
+                sawProxyUnavailable = true;
+                break;
               } else {
-                const data = await proxyRes.json();
-                const txt = data?.candidates?.[0]?.content?.parts?.map((pt) => pt.text || "").join("") || "";
-                if (txt.trim()) return txt.trim();
+                const errJson = await proxyRes.json().catch(() => ({}));
+                if (proxyRes.status === 401 || proxyRes.status === 403) sawAuthOrConfigBlock = true;
+                lastErr = new Error(errJson?.error || `AI service HTTP ${proxyRes.status}`);
+                break;
               }
-            } else if (![404, 405, 501, 503].includes(proxyRes.status)) {
-              const errJson = await proxyRes.json().catch(() => ({}));
-              if (proxyRes.status === 401 || proxyRes.status === 403) sawAuthOrConfigBlock = true;
-              lastErr = new Error(errJson?.error || `AI service HTTP ${proxyRes.status}`);
+            } catch (err) {
+              if (abortSignal?.aborted) throw new Error("Cancelled.");
+              lastErr = err?.name === "AbortError" ? new Error("AI request timed out. Please try again.") : err;
+              break;
+            } finally {
+              sig.cleanup();
             }
-          } catch (err) {
-            if (err?.name === "AbortError") lastErr = new Error("AI request timed out.");
-            else lastErr = err;
-          } finally {
-            clearTimeout(tid);
           }
         }
 
-        // Tier 2: Direct Firebase AI Logic (gemini-3.8-flash ahead of lite)
+        // Tier 2: Direct Firebase AI Logic (fastest model first for Live Voice)
         const appCheckToken = await getBrowserAppCheckTokenValue();
         const targetAppId = (state.webAiConfig?.webAppId || FIREBASE_APP_ID).trim();
         if (appCheckToken) {
-          const aiLogicModels = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+          const aiLogicModels = isVoiceTurn
+            ? ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"]
+            : ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
           for (const model of aiLogicModels) {
-            const body = applyModelThinkingConfig(baseBody, model, thinkingLevel);
-            const ctrl = new AbortController();
-            const tid = setTimeout(() => ctrl.abort(), effTimeoutMs);
+            if (abortSignal?.aborted) throw new Error("Cancelled.");
+            const body = applyModelThinkingConfig(baseBody, model, effThinkingLevel, isVoiceTurn);
+            const sig = makeSignal();
             try {
               const action = wantStream ? "streamGenerateContent?alt=sse" : "generateContent";
               const url = `https://firebasevertexai.googleapis.com/v1beta/projects/${FIREBASE_PROJECT_ID}/models/${model}:${action}`;
@@ -6836,10 +7132,10 @@
                 "X-Firebase-AppCheck": appCheckToken,
                 ...(idToken ? { "Authorization": `Firebase ${idToken}` } : {})
               };
-              let res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: ctrl.signal });
+              let res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: sig.signal });
               if (res.status === 400 && responseSchema) {
-                const retryBody = applyModelThinkingConfig({ ...baseBody, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } }, model, thinkingLevel);
-                res = await fetch(url, { method: "POST", headers, body: JSON.stringify(retryBody), signal: ctrl.signal });
+                const retryBody = applyModelThinkingConfig({ ...baseBody, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } }, model, effThinkingLevel, isVoiceTurn);
+                res = await fetch(url, { method: "POST", headers, body: JSON.stringify(retryBody), signal: sig.signal });
               }
               if (!res.ok) {
                 if (res.status === 401 || res.status === 403) sawAuthOrConfigBlock = true;
@@ -6855,29 +7151,32 @@
                 if (txt.trim()) return txt.trim();
               }
             } catch (err) {
-              lastErr = err?.name === "AbortError" ? new Error("AI request timed out.") : err;
+              if (abortSignal?.aborted) throw new Error("Cancelled.");
+              lastErr = err?.name === "AbortError" ? new Error("AI request timed out. Please try again.") : err;
             } finally {
-              clearTimeout(tid);
+              sig.cleanup();
             }
           }
         }
 
-        // Tier 3: Optional on-device Gemini API Key saved by the user in Settings -> Web AI Connection
+        // Tier 3: Optional on-device Gemini API Key saved in browser localStorage
         const localGeminiKey = (localStorage.getItem("bm_user_gemini_key") || "").trim();
         if (localGeminiKey) {
-          const directModels = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+          const directModels = isVoiceTurn
+            ? ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]
+            : ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
           for (const model of directModels) {
-            const body = applyModelThinkingConfig(baseBody, model, thinkingLevel);
-            const ctrl = new AbortController();
-            const tid = setTimeout(() => ctrl.abort(), effTimeoutMs);
+            if (abortSignal?.aborted) throw new Error("Cancelled.");
+            const body = applyModelThinkingConfig(baseBody, model, effThinkingLevel, isVoiceTurn);
+            const sig = makeSignal();
             try {
               const url = wantStream
                 ? `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(localGeminiKey)}`
                 : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(localGeminiKey)}`;
-              let res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
+              let res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: sig.signal });
               if (res.status === 400 && responseSchema) {
-                const retryBody = applyModelThinkingConfig({ ...baseBody, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } }, model, thinkingLevel);
-                res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retryBody), signal: ctrl.signal });
+                const retryBody = applyModelThinkingConfig({ ...baseBody, generationConfig: { maxOutputTokens: resolvedMaxTokens, ...(responseMimeType ? { responseMimeType } : {}) } }, model, effThinkingLevel, isVoiceTurn);
+                res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retryBody), signal: sig.signal });
               }
               if (!res.ok) {
                 if (res.status === 401 || res.status === 403) sawAuthOrConfigBlock = true;
@@ -6893,9 +7192,10 @@
                 if (txt.trim()) return txt.trim();
               }
             } catch (err) {
-              lastErr = err?.name === "AbortError" ? new Error("AI request timed out.") : err;
+              if (abortSignal?.aborted) throw new Error("Cancelled.");
+              lastErr = err?.name === "AbortError" ? new Error("AI request timed out. Please try again.") : err;
             } finally {
-              clearTimeout(tid);
+              sig.cleanup();
             }
           }
         }
@@ -6904,17 +7204,23 @@
 
       const first = await attemptOnce(useStream);
       if (first) return first;
-      // Graceful fallback if forced stream was interrupted on a proxy/network
-      if (forceStream && !onChunk && !sawAuthOrConfigBlock) {
+      // Graceful fallback if stream was interrupted on a proxy/network
+      if (useStream && !abortSignal?.aborted && !sawAuthOrConfigBlock && (forceStream || isVoiceTurn)) {
         const retryNonStream = await attemptOnce(false);
         if (retryNonStream) return retryNonStream;
       }
 
+      if (!navigator.onLine) {
+        throw new Error("You appear to be offline. Check your internet connection and try again.");
+      }
       if (!idToken && !localStorage.getItem("bm_user_gemini_key")) {
-        throw new Error("Unable to reach BlockMaster AI service right now. Please try again.");
+        throw new Error("Please sign in to Block Master to use AI.");
+      }
+      if (sawProxyUnavailable && !lastErr) {
+        throw new Error("BlockMaster AI server is not configured on this host yet (HTTP 503/404).");
       }
       if (sawAuthOrConfigBlock) {
-        throw new Error("AI authorization failed (401/403). Please refresh and try again.");
+        throw lastErr || new Error("AI authorization failed (401/403). Please refresh and try again.");
       }
       throw lastErr || new Error("Unable to reach BlockMaster AI right now.");
     }
@@ -7071,14 +7377,21 @@
         : baseInstruction;
       parts.push({ text: fullPrompt });
 
+      if (!navigator.onLine) {
+        showToast("You're offline. Reconnect to ask BlockMaster AI.");
+        return;
+      }
+
       input.value = "";
       clearAiAttachment();
+      state.aiFailedTurn = null;
       state.aiBusy = true;
       state.aiStreamingText = "Analyzing drawing & structural data...";
       renderAiMessages();
 
+      let reservedConvId = null;
       try {
-        const convId = await reserveQuotaAndSaveUserMsg(persistedText);
+        reservedConvId = await reserveQuotaAndSaveUserMsg(persistedText);
         const reply = await callGeminiRest({
           parts,
           systemText: AI_SYSTEM_PROMPT,
@@ -7087,10 +7400,49 @@
           onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
         });
         state.aiStreamingText = "";
-        await saveAiModelMsg(convId, reply);
+        await saveAiModelMsg(reservedConvId, reply);
       } catch (err) {
         state.aiStreamingText = "";
+        if (reservedConvId) {
+          state.aiFailedTurn = {
+            convId: reservedConvId,
+            parts,
+            hasPendingFile,
+            error: err.message || "AI request failed. Tap Retry."
+          };
+        }
         showToast(err.message || "AI request failed");
+      } finally {
+        state.aiBusy = false;
+        renderAiMessages();
+      }
+    };
+
+    window.retryFailedAiPrompt = async function () {
+      const fail = state.aiFailedTurn;
+      if (!fail || state.aiBusy) return;
+      if (!navigator.onLine) {
+        showToast("Still offline. Reconnect and tap Retry.");
+        return;
+      }
+      state.aiFailedTurn = null;
+      state.aiBusy = true;
+      state.aiStreamingText = "Retrying request...";
+      renderAiMessages();
+      try {
+        const reply = await callGeminiRest({
+          parts: fail.parts,
+          systemText: AI_SYSTEM_PROMPT,
+          maxOutputTokens: fail.hasPendingFile ? 6144 : 4096,
+          thinkingLevel: fail.hasPendingFile ? "MEDIUM" : undefined,
+          onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
+        });
+        state.aiStreamingText = "";
+        if (fail.convId) await saveAiModelMsg(fail.convId, reply);
+      } catch (err) {
+        state.aiStreamingText = "";
+        state.aiFailedTurn = { ...fail, error: err.message || "AI request failed again." };
+        showToast(err.message || "Retry failed");
       } finally {
         state.aiBusy = false;
         renderAiMessages();
@@ -7175,20 +7527,26 @@
             showToast("No audio captured — please try again.");
             return;
           }
+          if (!navigator.onLine) {
+            showToast("You're offline. Reconnect to send a voice note.");
+            return;
+          }
           const label = `🎤 Voice Note (0:${String(dur).padStart(2, "0")})`;
+          state.aiFailedTurn = null;
           state.aiBusy = true;
           state.aiStreamingText = "Listening to your voice note...";
           renderAiMessages();
+          let reservedConvId = null;
+          const parts = [{ inlineData: { mimeType: cleanMime, data: b64 } }];
+          if (state.aiPlanContextBase64 && !state.aiPlanContextSummaryText) {
+            parts.push({ inlineData: { mimeType: state.aiPlanContextMime || "image/jpeg", data: state.aiPlanContextBase64 } });
+          }
+          const vnPrompt = state.aiPlanContextSummaryText
+            ? `Listen carefully to this voice note from the user and inspect the attached ${state.aiPlanContextBadge || "FILE"} structural data (${state.aiPlanContextName || "Plan"}). Answer their exact engineering/block question thoroughly using Nigeria NIS 87 metrics.\n\n[ATTACHED STRUCTURAL DATA]\n${state.aiPlanContextSummaryText}`
+            : "Listen carefully to this voice note from the user and inspect any attached drawing/PDF. Answer their exact engineering/block question thoroughly using Nigeria NIS 87 metrics.";
+          parts.push({ text: vnPrompt });
           try {
-            const convId = await reserveQuotaAndSaveUserMsg(label);
-            const parts = [{ inlineData: { mimeType: cleanMime, data: b64 } }];
-            if (state.aiPlanContextBase64 && !state.aiPlanContextSummaryText) {
-              parts.push({ inlineData: { mimeType: state.aiPlanContextMime || "image/jpeg", data: state.aiPlanContextBase64 } });
-            }
-            const vnPrompt = state.aiPlanContextSummaryText
-              ? `Listen carefully to this voice note from the user and inspect the attached ${state.aiPlanContextBadge || "FILE"} structural data (${state.aiPlanContextName || "Plan"}). Answer their exact engineering/block question thoroughly using Nigeria NIS 87 metrics.\n\n[ATTACHED STRUCTURAL DATA]\n${state.aiPlanContextSummaryText}`
-              : "Listen carefully to this voice note from the user and inspect any attached drawing/PDF. Answer their exact engineering/block question thoroughly using Nigeria NIS 87 metrics.";
-            parts.push({ text: vnPrompt });
+            reservedConvId = await reserveQuotaAndSaveUserMsg(label);
             const reply = await callGeminiRest({
               parts,
               systemText: AI_SYSTEM_PROMPT,
@@ -7196,9 +7554,17 @@
               onChunk: (_d, full) => { state.aiStreamingText = full; renderAiMessages(); }
             });
             state.aiStreamingText = "";
-            await saveAiModelMsg(convId, reply);
+            await saveAiModelMsg(reservedConvId, reply);
           } catch (err) {
             state.aiStreamingText = "";
+            if (reservedConvId) {
+              state.aiFailedTurn = {
+                convId: reservedConvId,
+                parts,
+                hasPendingFile: false,
+                error: err.message || "Could not process voice note."
+              };
+            }
             showToast(err.message || "Could not process voice note.");
           } finally {
             state.aiBusy = false;
@@ -7930,20 +8296,121 @@
       }
     };
 
-    /* BlockMaster Live Voice Overlay */
+    /* BlockMaster Live Voice Overlay (PWA & Web hardened, low-latency streaming TTS) */
+    function isLiveOverlayOpen() {
+      return document.getElementById("liveVoiceOverlay")?.classList.contains("open");
+    }
+    function isSpeechRecognitionAvailable() {
+      return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    }
+    function isLiveAudioRecorderAvailable() {
+      return Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined");
+    }
+    function setLiveErrorHint(msg) {
+      const el = document.getElementById("liveErrorHint");
+      if (!el) return;
+      if (msg) {
+        el.textContent = msg;
+        el.style.display = "block";
+      } else {
+        el.textContent = "";
+        el.style.display = "none";
+      }
+    }
+    function setLiveLatency(ms) {
+      const el = document.getElementById("liveLatencyBadge");
+      if (!el) return;
+      if (!ms) { el.style.display = "none"; el.textContent = ""; return; }
+      el.textContent = `Fast • ${(ms / 1000).toFixed(1)}s`;
+      el.style.display = "inline-flex";
+    }
+    function updateLiveModeHint() {
+      const hint = document.getElementById("liveModeHint");
+      if (!hint) return;
+      if (state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) {
+        hint.textContent = isLiveAudioRecorderAvailable()
+          ? "Audio-note mode active (best for iPhone/PWA). Tap to record, tap again to send."
+          : "Mic unavailable in this browser. Type your question below to hear BlockMaster Live.";
+      } else {
+        hint.textContent = "Tap orb to speak or interrupt. Say anything about walls, blocks, or BOQ.";
+      }
+    }
+    function unlockLiveSpeechAudio() {
+      if (!("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.getVoices();
+        if (state.liveTtsUnlocked) return;
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0;
+        u.rate = 2;
+        u.onend = () => { state.liveTtsUnlocked = true; };
+        u.onerror = () => { state.liveTtsUnlocked = true; };
+        window.speechSynthesis.speak(u);
+        state.liveTtsUnlocked = true;
+      } catch (_) {}
+    }
+    function cancelLiveTtsQueue() {
+      state.liveTtsQueue = [];
+      state.liveTtsSpeaking = false;
+      state.liveStreamDone = true;
+      if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
+      if ("speechSynthesis" in window) {
+        try {
+          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (_) {}
+      }
+    }
+    function abortActiveLiveTurn() {
+      state.liveTurnSeq = (state.liveTurnSeq || 0) + 1;
+      if (state.liveAbortCtrl) {
+        try { state.liveAbortCtrl.abort(); } catch (_) {}
+        state.liveAbortCtrl = null;
+      }
+      cancelLiveTtsQueue();
+    }
+    function buildLiveProjectContextLine() {
+      try {
+        const p = state.activeProject;
+        if (!p) return "";
+        const m = calculateMetrics(p);
+        const name = String(p.name || "Current Project").trim();
+        const blockSize = `${Number(p.blockWidthInches) || 9}-inch`;
+        const blocks = Number(m.finalBlockCount) || 0;
+        const cement = Number(m.cementBagsCount) || 0;
+        const sand = (Number(m.sandTonnes) || 0).toFixed(1);
+        const total = Math.round(Number(m.totalBoqCost) || 0);
+        return `Active project: "${name}", ${blockSize} blocks, ${blocks} blocks needed, ${cement} cement bags, ${sand} tonnes sharp sand, estimated total ${state.currency || "₦"}${total.toLocaleString("en-US")}.`;
+      } catch (_) {
+        return "";
+      }
+    }
+
     window.openLiveVoiceOverlay = function () {
       if (!hasFullAccess()) {
         openPaywallModal("Hands-Free Live Voice AI Chat is a Block Master Pro feature.");
         return;
       }
+      unlockLiveSpeechAudio();
+      state.liveUseAudioFallback = !isSpeechRecognitionAvailable();
       document.getElementById("liveVoiceOverlay").classList.add("open");
       updateLiveGenderUI();
-      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
-      setLivePhase("PAUSED", "TAP START LISTENING");
+      updateLiveAutoUI();
+      updateLiveModeHint();
+      setLiveErrorHint("");
+      setLiveLatency(0);
+      const micBtn = document.getElementById("liveMicActionBtn");
+      if (micBtn) micBtn.textContent = state.liveUseAudioFallback ? "Tap to Record" : "Start Listening";
+      setLivePhase("PAUSED", navigator.onLine ? "TAP ORB TO SPEAK" : "OFFLINE");
+      if (!navigator.onLine) {
+        setLiveErrorHint("No internet connection detected. Reconnect to use BlockMaster Live.");
+      }
     };
     window.closeLiveVoiceOverlay = function () {
       stopLiveListening();
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      stopLiveAudioCapture(true);
+      abortActiveLiveTurn();
       document.getElementById("liveVoiceOverlay").classList.remove("open");
     };
     window.setLiveVoiceGender = function (g) {
@@ -7952,28 +8419,55 @@
       updateLiveGenderUI();
     };
     function updateLiveGenderUI() {
-      document.getElementById("voiceFemaleBtn").classList.toggle("active", state.liveGender === "FEMALE");
-      document.getElementById("voiceMaleBtn").classList.toggle("active", state.liveGender === "MALE");
+      document.getElementById("voiceFemaleBtn")?.classList.toggle("active", state.liveGender === "FEMALE");
+      document.getElementById("voiceMaleBtn")?.classList.toggle("active", state.liveGender === "MALE");
+    }
+    window.toggleLiveAutoListen = function () {
+      state.liveAutoListen = !state.liveAutoListen;
+      localStorage.setItem("bm_live_auto", state.liveAutoListen ? "1" : "0");
+      updateLiveAutoUI();
+    };
+    function updateLiveAutoUI() {
+      const btn = document.getElementById("liveAutoBtn");
+      if (!btn) return;
+      btn.classList.toggle("active", state.liveAutoListen);
+      btn.textContent = `Auto-Listen: ${state.liveAutoListen ? "ON" : "OFF"}`;
     }
     window.toggleLiveMute = function () {
       state.liveMuted = !state.liveMuted;
-      if (state.liveMuted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+      if (state.liveMuted) cancelLiveTtsQueue();
       document.getElementById("liveMuteBtn").textContent = state.liveMuted ? "Unmute Audio" : "Mute Audio";
+      if (state.liveMuted && state.livePhase === "SPEAKING") setLivePhase("PAUSED", "MUTED • TAP TO SPEAK");
     };
     function setLivePhase(phase, label) {
       state.livePhase = phase;
       const orb = document.getElementById("liveVoiceOrb");
-      orb.className = "voice-orb " + phase.toLowerCase();
-      document.getElementById("livePhaseLabel").textContent = label;
+      if (orb) orb.className = "voice-orb " + phase.toLowerCase();
+      const lbl = document.getElementById("livePhaseLabel");
+      if (lbl) lbl.textContent = label;
     }
+    window.handleLiveOrbTap = function () {
+      unlockLiveSpeechAudio();
+      if (state.livePhase === "SPEAKING" || state.livePhase === "THINKING") {
+        abortActiveLiveTurn();
+        setLivePhase("PAUSED", "INTERRUPTED");
+        setTimeout(() => {
+          if (isLiveOverlayOpen() && state.livePhase === "PAUSED" && !state.liveUseAudioFallback) {
+            window.toggleLiveListening();
+          }
+        }, 120);
+        return;
+      }
+      window.toggleLiveListening();
+    };
 
     function pickSpeechVoice(gender) {
       if (!("speechSynthesis" in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
       const en = voices.filter((v) => (v.lang || "").toLowerCase().startsWith("en"));
       const pool = en.length ? en : voices;
-      const maleHints = ["male", "daniel", "arthur", "oliver", "ryan", "guy", "davis", "brian", "george"];
-      const femHints = ["female", "samantha", "karen", "serena", "aria", "jenny", "sonia", "libby", "victoria", "kate"];
+      const maleHints = ["male", "daniel", "arthur", "oliver", "ryan", "guy", "davis", "brian", "george", "alex", "fred"];
+      const femHints = ["female", "samantha", "karen", "serena", "aria", "jenny", "sonia", "libby", "victoria", "kate", "ava", "moira"];
       let best = null, bestScore = -999;
       pool.forEach((v) => {
         const n = (v.name || "").toLowerCase();
@@ -7987,70 +8481,384 @@
       return best;
     }
 
-    function speakLiveText(text) {
-      if (state.liveMuted || !("speechSynthesis" in window)) { setLivePhase("PAUSED", "READY"); return; }
-      window.speechSynthesis.cancel();
-      const clean = text.replace(/[*_#`]/g, "").trim();
-      const utt = new SpeechSynthesisUtterance(clean);
+    function cleanSpokenText(raw) {
+      return String(raw || "")
+        .replace(/\[\[NEEDS_[^\]]+\]\]/g, "")
+        .replace(/[*_#`~>]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function drainLiveTtsQueue() {
+      if (!isLiveOverlayOpen()) { cancelLiveTtsQueue(); return; }
+      if (state.liveMuted || !("speechSynthesis" in window)) {
+        state.liveTtsQueue = [];
+        state.liveTtsSpeaking = false;
+        if (state.liveStreamDone) {
+          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : "TAP ORB TO SPEAK");
+        }
+        return;
+      }
+      if (state.liveTtsSpeaking) return;
+      const next = state.liveTtsQueue.shift();
+      if (!next) {
+        if (state.liveStreamDone) {
+          setLivePhase("PAUSED", "TAP ORB TO SPEAK");
+          if (state.liveAutoListen && !state.liveUseAudioFallback && isSpeechRecognitionAvailable() && !state.liveRunning) {
+            setTimeout(() => {
+              if (isLiveOverlayOpen() && state.livePhase === "PAUSED" && !state.liveRunning && !state.liveTtsSpeaking && state.liveAutoListen) {
+                startSpeechRecognition();
+              }
+            }, 350);
+          }
+        }
+        return;
+      }
+
+      const utt = new SpeechSynthesisUtterance(next);
       const v = pickSpeechVoice(state.liveGender);
       if (v) utt.voice = v;
-      utt.pitch = state.liveGender === "MALE" ? 0.92 : 1.04;
-      utt.rate = 1.04;
-      utt.onstart = () => setLivePhase("SPEAKING", "SPEAKING");
-      utt.onend = () => { setLivePhase("PAUSED", "TAP TO SPEAK"); };
-      window.speechSynthesis.speak(utt);
+      utt.pitch = state.liveGender === "MALE" ? 0.9 : 1.05;
+      utt.rate = 1.08;
+      state.liveTtsSpeaking = true;
+      setLivePhase("SPEAKING", "SPEAKING • TAP ORB TO INTERRUPT");
+
+      const finishChunk = () => {
+        if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
+        state.liveTtsSpeaking = false;
+        drainLiveTtsQueue();
+      };
+      utt.onend = finishChunk;
+      utt.onerror = finishChunk;
+      // Watchdog prevents stuck SPEAKING state on iOS/Android PWAs when onend silently drops
+      const maxWaitMs = Math.max(4500, Math.min(20000, next.length * 105));
+      if (state.liveTtsWatchdogId) clearTimeout(state.liveTtsWatchdogId);
+      state.liveTtsWatchdogId = setTimeout(finishChunk, maxWaitMs);
+
+      try {
+        window.speechSynthesis.speak(utt);
+      } catch (_) {
+        finishChunk();
+      }
+    }
+
+    function enqueueLiveSentence(sentence) {
+      const clean = cleanSpokenText(sentence);
+      if (!clean || state.liveMuted) return;
+      state.liveTtsQueue.push(clean);
+      drainLiveTtsQueue();
+    }
+
+    function startSpeechRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        state.liveUseAudioFallback = true;
+        updateLiveModeHint();
+        startLiveAudioCapture();
+        return;
+      }
+      stopLiveListening();
+      setLiveErrorHint("");
+      let rec;
+      try { rec = new SR(); } catch (_) {
+        state.liveUseAudioFallback = true;
+        updateLiveModeHint();
+        startLiveAudioCapture();
+        return;
+      }
+      rec.lang = "en-US";
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      let latestTranscript = "";
+      let handled = false;
+      state.recognition = rec;
+      state.liveRunning = true;
+      const micBtn = document.getElementById("liveMicActionBtn");
+      if (micBtn) micBtn.textContent = "Stop Listening";
+      setLivePhase("LISTENING", "LISTENING...");
+
+      rec.onresult = (e) => {
+        let interim = "", finalTxt = "";
+        for (let i = e.resultIndex || 0; i < (e.results?.length || 0); i++) {
+          const r = e.results[i];
+          const seg = r?.[0]?.transcript || "";
+          if (r.isFinal) finalTxt += seg;
+          else interim += seg;
+        }
+        latestTranscript = (finalTxt || interim).trim();
+        if (latestTranscript) {
+          document.getElementById("liveUserCaption").textContent = "You: " + latestTranscript;
+        }
+        if (finalTxt.trim() && !handled) {
+          handled = true;
+          stopLiveListening();
+          handleLiveSpokenTurn(finalTxt.trim());
+        }
+      };
+
+      rec.onerror = (e) => {
+        const code = e?.error || "";
+        stopLiveListening();
+        if (handled || code === "aborted") return;
+        if (code === "no-speech") {
+          setLivePhase("PAUSED", "DIDN'T HEAR • TAP TO SPEAK");
+          return;
+        }
+        if (["service-not-allowed", "not-allowed", "audio-capture", "network"].includes(code)) {
+          if (code === "not-allowed" || code === "audio-capture") {
+            setLivePhase("ERROR", "MIC BLOCKED");
+            setLiveErrorHint("Allow Microphone permission in your browser/app settings, or type your question below.");
+            return;
+          }
+          // iOS Safari / standalone PWAs commonly throw service-not-allowed or network on SpeechRecognition
+          if (isLiveAudioRecorderAvailable()) {
+            state.liveUseAudioFallback = true;
+            updateLiveModeHint();
+            const mb = document.getElementById("liveMicActionBtn");
+            if (mb) mb.textContent = "Tap to Record";
+            setLiveErrorHint("Live speech service unavailable in this PWA. Switched to direct Audio Note mode — tap to record.");
+            setLivePhase("PAUSED", "TAP TO RECORD AUDIO");
+            return;
+          }
+        }
+        setLivePhase("ERROR", "MIC ERROR");
+        setLiveErrorHint(`Voice recognition error (${code || "unknown"}). Try typing below.`);
+      };
+
+      rec.onend = () => {
+        const stillRunning = state.liveRunning;
+        if (stillRunning) stopLiveListening();
+        if (!handled && latestTranscript.trim()) {
+          handled = true;
+          handleLiveSpokenTurn(latestTranscript.trim());
+        }
+      };
+
+      try {
+        rec.start();
+      } catch (_) {
+        stopLiveListening();
+        state.liveUseAudioFallback = true;
+        updateLiveModeHint();
+        startLiveAudioCapture();
+      }
+    }
+
+    async function startLiveAudioCapture() {
+      if (!isLiveAudioRecorderAvailable()) {
+        setLivePhase("ERROR", "MIC UNAVAILABLE");
+        setLiveErrorHint("This browser does not support microphone capture. Use the text box below.");
+        document.getElementById("liveTextInput")?.focus();
+        return;
+      }
+      setLiveErrorHint("");
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.liveAudioChunks = [];
+        const preferredMime = pickRecorderMimeType();
+        const mr = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+        mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.liveAudioChunks.push(e.data); };
+        mr.onstop = () => {
+          try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        };
+        state.liveAudioRecorder = mr;
+        state.liveAudioSeconds = 0;
+        mr.start(200);
+        const mb = document.getElementById("liveMicActionBtn");
+        if (mb) mb.textContent = "Send Audio (0s)";
+        setLivePhase("LISTENING", "RECORDING • TAP TO SEND");
+        clearInterval(state.liveAudioTimerId);
+        state.liveAudioTimerId = setInterval(() => {
+          state.liveAudioSeconds++;
+          const btn = document.getElementById("liveMicActionBtn");
+          if (btn) btn.textContent = `Send Audio (${state.liveAudioSeconds}s)`;
+          if (state.liveAudioSeconds >= 25) stopLiveAudioCapture(false);
+        }, 1000);
+      } catch (_) {
+        setLivePhase("ERROR", "MIC PERMISSION DENIED");
+        setLiveErrorHint("Enable Microphone access in your device or browser settings, or type your question below.");
+      }
+    }
+
+    function stopLiveAudioCapture(cancelOnly) {
+      clearInterval(state.liveAudioTimerId);
+      state.liveAudioTimerId = 0;
+      const mr = state.liveAudioRecorder;
+      state.liveAudioRecorder = null;
+      const mb = document.getElementById("liveMicActionBtn");
+      if (mb) mb.textContent = state.liveUseAudioFallback ? "Tap to Record" : "Start Listening";
+      if (!mr) return;
+      if (cancelOnly) {
+        mr.onstop = () => { try { mr.stream.getTracks().forEach((t) => t.stop()); } catch (_) {} };
+        try { if (mr.state !== "inactive") mr.stop(); } catch (_) {}
+        state.liveAudioChunks = [];
+        return;
+      }
+      const dur = Math.max(1, state.liveAudioSeconds);
+      mr.onstop = () => {
+        try { mr.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        const rawMime = mr.mimeType || state.liveAudioChunks[0]?.type || "audio/webm";
+        const cleanMime = rawMime.split(";")[0] || "audio/webm";
+        const blob = new Blob(state.liveAudioChunks, { type: cleanMime });
+        state.liveAudioChunks = [];
+        if (!blob || blob.size < 128) {
+          setLivePhase("PAUSED", "AUDIO TOO SHORT • TRY AGAIN");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "");
+          const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+          if (b64.length < 40) { setLivePhase("PAUSED", "NO AUDIO CAPTURED"); return; }
+          handleLiveSpokenTurn(`🎤 Live Voice (${dur}s)`, { inlineData: { mimeType: cleanMime, data: b64 } });
+        };
+        reader.readAsDataURL(blob);
+      };
+      try { if (mr.state !== "inactive") mr.stop(); } catch (_) {}
     }
 
     window.toggleLiveListening = function () {
-      if (state.liveRunning) { stopLiveListening(); return; }
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        const manual = prompt("Speech recognition is not built into this browser. Type what you'd like to ask BlockMaster Live:");
-        if (manual && manual.trim()) handleLiveSpokenTurn(manual.trim());
+      unlockLiveSpeechAudio();
+      if (state.liveAudioRecorder) {
+        stopLiveAudioCapture(false);
         return;
       }
-      const rec = new SR();
-      rec.lang = "en-US";
-      rec.interimResults = false;
-      state.recognition = rec;
-      state.liveRunning = true;
-      document.getElementById("liveMicActionBtn").textContent = "Stop Listening";
-      setLivePhase("LISTENING", "LISTENING...");
-      rec.onresult = (e) => {
-        const spoken = e.results?.[0]?.[0]?.transcript || "";
+      if (state.liveRunning) {
         stopLiveListening();
-        if (spoken.trim()) handleLiveSpokenTurn(spoken.trim());
-      };
-      rec.onerror = () => { stopLiveListening(); setLivePhase("PAUSED", "TAP START LISTENING"); };
-      rec.onend = () => { if (state.liveRunning) stopLiveListening(); };
-      try { rec.start(); } catch (_) { stopLiveListening(); }
+        return;
+      }
+      if (state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) {
+        startLiveAudioCapture();
+      } else {
+        startSpeechRecognition();
+      }
     };
 
     function stopLiveListening() {
       state.liveRunning = false;
       const btn = document.getElementById("liveMicActionBtn");
-      if (btn) btn.textContent = "Start Listening";
-      if (state.recognition) { try { state.recognition.stop(); } catch (_) {} state.recognition = null; }
-      if (state.livePhase === "LISTENING") setLivePhase("PAUSED", "TAP START LISTENING");
+      if (btn && !state.liveAudioRecorder) {
+        btn.textContent = state.liveUseAudioFallback ? "Tap to Record" : "Start Listening";
+      }
+      if (state.recognition) {
+        const old = state.recognition;
+        state.recognition = null;
+        try { old.onresult = null; old.onerror = null; old.onend = null; old.stop(); } catch (_) {}
+      }
+      if (state.livePhase === "LISTENING" && !state.liveAudioRecorder) {
+        setLivePhase("PAUSED", "TAP ORB TO SPEAK");
+      }
     }
 
-    async function handleLiveSpokenTurn(spoken) {
+    window.sendLiveTextPrompt = function () {
+      unlockLiveSpeechAudio();
+      const inp = document.getElementById("liveTextInput");
+      const val = (inp?.value || "").trim();
+      if (!val) return;
+      inp.value = "";
+      stopLiveListening();
+      stopLiveAudioCapture(true);
+      handleLiveSpokenTurn(val);
+    };
+
+    async function handleLiveSpokenTurn(spoken, audioPart) {
+      if (!hasFullAccess()) {
+        setLivePhase("ERROR", "PRO REQUIRED");
+        setLiveErrorHint("Hands-Free Live Voice AI requires Block Master Pro.");
+        return;
+      }
+      if (!navigator.onLine) {
+        setLivePhase("ERROR", "OFFLINE");
+        setLiveErrorHint("You are offline. Reconnect to talk with BlockMaster Live.");
+        return;
+      }
+      abortActiveLiveTurn();
+      const turnSeq = state.liveTurnSeq;
+      const ctrl = new AbortController();
+      state.liveAbortCtrl = ctrl;
+      const startedAt = performance.now();
+      let firstTokenRecorded = false;
+
       document.getElementById("liveUserCaption").textContent = "You: " + spoken;
-      document.getElementById("liveAiCaption").textContent = "Thinking...";
-      setLivePhase("THINKING", "THINKING...");
+      document.getElementById("liveAiCaption").textContent = "Listening & thinking...";
+      setLiveErrorHint("");
+      setLiveLatency(0);
+      state.liveStreamDone = false;
+      setLivePhase("THINKING", "RESPONDING FAST...");
+
+      // Persist user message asynchronously without delaying Gemini TTFT
+      const convSavePromise = reserveQuotaAndSaveUserMsg(spoken).catch(() => null);
+
+      const projCtx = buildLiveProjectContextLine();
+      const sysPrompt = [
+        "You are BlockMaster Live, a fast, warm civil engineering voice assistant inside Block Master.",
+        "Reply in 2 to 3 crisp, natural spoken sentences with NO markdown, NO asterisks, NO bullet lists.",
+        projCtx ? projCtx : ""
+      ].filter(Boolean).join(" ");
+
+      const parts = audioPart
+        ? [audioPart, { text: "Listen carefully to the user's spoken engineering question and answer directly in 2 to 3 crisp spoken sentences without markdown." }]
+        : [{ text: spoken }];
+
+      let spokenBuffer = "";
+      const flushCompleteSentences = (isFinal = false) => {
+        if (turnSeq !== state.liveTurnSeq) return;
+        if (isFinal) {
+          if (spokenBuffer.trim()) {
+            enqueueLiveSentence(spokenBuffer.trim());
+            spokenBuffer = "";
+          }
+          return;
+        }
+        const match = spokenBuffer.match(/^([\s\S]*?[.!?])(?:\s+|$)([\s\S]*)$/);
+        if (match && match[1].trim().length >= 16) {
+          enqueueLiveSentence(match[1].trim());
+          spokenBuffer = match[2] || "";
+        }
+      };
+
       try {
-        const convId = await reserveQuotaAndSaveUserMsg(spoken);
         const reply = await callGeminiRest({
-          parts: [{ text: spoken }],
-          systemText: "You are BlockMaster Live, a fast, warm civil engineering voice assistant. Reply cleanly in 2 to 4 crisp spoken sentences with no markdown or asterisks.",
-          isVoiceTurn: true
+          parts,
+          systemText: sysPrompt,
+          isVoiceTurn: true,
+          thinkingLevel: "MINIMAL",
+          maxOutputTokens: 280,
+          abortSignal: ctrl.signal,
+          onChunk: (delta, full) => {
+            if (turnSeq !== state.liveTurnSeq) return;
+            if (!firstTokenRecorded) {
+              firstTokenRecorded = true;
+              setLiveLatency(performance.now() - startedAt);
+            }
+            const cleanedFull = cleanSpokenText(full);
+            if (cleanedFull) document.getElementById("liveAiCaption").textContent = cleanedFull;
+            spokenBuffer += delta;
+            flushCompleteSentences(false);
+          }
         });
-        document.getElementById("liveAiCaption").textContent = reply;
-        await saveAiModelMsg(convId, reply);
-        speakLiveText(reply);
+
+        if (turnSeq !== state.liveTurnSeq) return;
+        if (!firstTokenRecorded) setLiveLatency(performance.now() - startedAt);
+        const cleanReply = cleanSpokenText(reply);
+        document.getElementById("liveAiCaption").textContent = cleanReply || "Sorry, I didn't get a response. Please try again.";
+        state.liveStreamDone = true;
+        flushCompleteSentences(true);
+        if (!state.liveTtsSpeaking && state.liveTtsQueue.length === 0) {
+          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : "TAP ORB TO SPEAK");
+        }
+        // Save AI reply in background so TTS never waits on Firestore
+        convSavePromise.then((convId) => {
+          if (convId && cleanReply) return saveAiModelMsg(convId, cleanReply);
+        }).catch(() => {});
       } catch (err) {
-        setLivePhase("PAUSED", "ERROR");
+        if (turnSeq !== state.liveTurnSeq || ctrl.signal.aborted) return;
+        state.liveStreamDone = true;
+        setLivePhase("ERROR", "COULD NOT REACH AI");
         document.getElementById("liveAiCaption").textContent = err.message || "Error connecting to AI.";
+        setLiveErrorHint("Check your connection and try again, or verify AI server credentials on this host.");
+      } finally {
+        if (state.liveAbortCtrl === ctrl) state.liveAbortCtrl = null;
       }
     }
 
@@ -8678,6 +9486,15 @@
         }
       });
     }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (document.getElementById("appModal")?.classList.contains("open")) { closeAppModal(); return; }
+      if (document.getElementById("iosInstallSheet")?.classList.contains("open")) { closeIosInstallSheet(); return; }
+      if (document.getElementById("liveVoiceOverlay")?.classList.contains("open")) { closeLiveVoiceOverlay(); return; }
+      if (document.getElementById("aiDrawer")?.classList.contains("open")) { toggleAiDrawer(false); return; }
+      if (document.getElementById("aiOverlay")?.classList.contains("open")) { closeAiOverlay(); return; }
+    });
 
     getRedirectResult(auth).catch((err) => {
       if (err) showToast(friendlyAuthError(err));

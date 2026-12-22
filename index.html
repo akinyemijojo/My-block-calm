@@ -873,6 +873,39 @@
 
     .white-band .section-head p { color: var(--grey-600); font-size: 15.5px; }
 
+    .feat-jump-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: -18px auto 26px;
+      max-width: 820px;
+    }
+    .feat-jump-tab {
+      appearance: none;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      min-height: 36px;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .feat-jump-tab:hover {
+      border-color: #93C5FD;
+      color: #1D4ED8;
+      background: #EFF6FF;
+    }
+    .feat-jump-tab.active {
+      background: #0F172A;
+      color: #FFFFFF;
+      border-color: #0F172A;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+    }
+
     .carousel-shell {
       position: relative;
       margin: 0 auto;
@@ -883,7 +916,7 @@
       position: absolute;
       top: 0;
       bottom: 58px;
-      width: 28px;
+      width: 24px;
       pointer-events: none;
       z-index: 3;
       opacity: 0.9;
@@ -899,15 +932,16 @@
 
     .features-carousel {
       display: flex;
-      gap: 18px;
+      gap: 20px;
       overflow-x: auto;
       scroll-snap-type: x mandatory;
       scroll-behavior: smooth;
-      padding: 10px 14px 18px;
+      padding: 12px 14px 24px;
       scrollbar-width: none;
       -ms-overflow-style: none;
       -webkit-overflow-scrolling: touch;
       cursor: grab;
+      align-items: stretch;
     }
     .features-carousel.is-dragging {
       cursor: grabbing;
@@ -931,35 +965,127 @@
     }
 
     .feature-card {
-      flex: 0 0 84%;
+      flex: 0 0 88%;
       min-width: 0;
-      scroll-snap-align: start;
-      background: var(--grey-50);
-      border: 1.5px solid var(--border-light);
-      border-radius: var(--radius-lg);
-      padding: 26px 22px;
-      transition: transform 0.28s var(--ease-out), border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+      display: flex;
+      flex-direction: column;
+      scroll-snap-align: center;
+      background: #FFFFFF;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+      transition: transform 0.28s var(--ease-out), border-color 0.22s ease, box-shadow 0.22s ease;
     }
 
     @media (min-width: 680px) {
-      .feature-card { flex: 0 0 calc(50% - 9px); }
+      .feature-card { flex: 0 0 calc(50% - 10px); scroll-snap-align: start; }
     }
 
     @media (min-width: 1020px) {
-      .feature-card { flex: 0 0 calc(33.333% - 12px); }
+      .feature-card { flex: 0 0 calc(33.333% - 13.4px); }
     }
 
     .feature-card.is-active {
-      background: var(--white);
-      border-color: var(--blue-500);
-      box-shadow: 0 14px 32px rgba(37, 99, 235, 0.11);
-      transform: translateY(-2px);
+      border-color: #2563EB;
+      box-shadow: 0 20px 44px rgba(37, 99, 235, 0.16);
+      transform: translateY(-4px);
     }
 
     .feature-card:hover {
-      transform: translateY(-3px);
-      border-color: var(--blue-500);
-      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+      transform: translateY(-4px);
+      border-color: #3B82F6;
+      box-shadow: 0 18px 38px rgba(15, 23, 42, 0.1);
+    }
+
+    .feature-visual {
+      position: relative;
+      height: 126px;
+      background: linear-gradient(135deg, #0B1220 0%, #132240 55%, #1D4ED8 100%);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .feature-visual::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(148, 163, 184, 0.09) 1px, transparent 1px);
+      background-size: 22px 22px;
+      pointer-events: none;
+    }
+    .feature-visual.vis-emerald { background: linear-gradient(135deg, #071915 0%, #0F352B 55%, #059669 100%); }
+    .feature-visual.vis-indigo { background: linear-gradient(135deg, #0D1126 0%, #1E2758 55%, #4F46E5 100%); }
+    .feature-visual.vis-sky { background: linear-gradient(135deg, #071824 0%, #0C3650 55%, #0284C7 100%); }
+    .feature-visual.vis-violet { background: linear-gradient(135deg, #160D28 0%, #2E1A55 55%, #7C3AED 100%); }
+    .feature-visual.vis-slate { background: linear-gradient(135deg, #0B1220 0%, #1E293B 58%, #334155 100%); }
+
+    .feature-vis-top {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .feature-num {
+      font-size: 11px;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.78);
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+    }
+    .feature-vis-graphic {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .feature-mini-stat {
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 6px 10px;
+      color: #F8FAFC;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    .feature-mini-stat strong {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #FFFFFF;
+    }
+    .feature-mini-chiprow {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .feature-mini-chip {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .feature-body {
+      padding: 20px 20px 18px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      justify-content: space-between;
     }
 
     .feature-head-row {
@@ -971,43 +1097,74 @@
     }
 
     .feature-icon-badge {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: var(--white);
-      border: 1px solid var(--border-light);
-      color: var(--blue-600);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #FFFFFF;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
       flex-shrink: 0;
     }
 
     .feature-tag {
       display: inline-block;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      padding: 4px 10px;
+      padding: 4px 9px;
       border-radius: 999px;
     }
 
-    .tag-free { background: #DCFCE7; color: #166534; }
-    .tag-pro { background: var(--blue-100); color: var(--blue-700); }
-    .tag-hybrid { background: #E0F2FE; color: #075985; }
+    .tag-free { background: rgba(220, 252, 231, 0.96); color: #166534; }
+    .tag-pro { background: rgba(219, 234, 254, 0.96); color: #1E40AF; }
+    .tag-hybrid { background: rgba(224, 242, 254, 0.96); color: #075985; }
 
     .feature-card h3 {
-      font-size: 18.5px;
-      margin-bottom: 8px;
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0 0 8px;
       color: var(--black-void);
+      letter-spacing: -0.015em;
     }
 
     .feature-card p {
-      font-size: 14px;
+      font-size: 13.8px;
       color: var(--grey-600);
       line-height: 1.55;
+      margin: 0;
+    }
+
+    .feature-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 15px;
+      padding-top: 13px;
+      border-top: 1px solid #F1F5F9;
+    }
+    .feature-spec {
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      padding: 4px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .feature-spec::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: #2563EB;
+      flex-shrink: 0;
     }
 
     .carousel-controls {
@@ -1405,23 +1562,113 @@
     .sample-stat {
       background: var(--white);
       border: 1px solid #E2E8F0;
+      border-top: 3px solid #2563EB;
       border-radius: 16px;
       padding: 16px 14px;
       text-align: center;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.03);
     }
 
     .sample-stat-val {
       font-size: clamp(20px, 2.6vw, 26px);
       font-weight: 900;
-      color: var(--blue-700);
+      color: #0F172A;
       line-height: 1.15;
     }
 
     .sample-stat-lbl {
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--grey-600);
       margin-top: 4px;
+    }
+
+    .sample-stat-sub {
+      font-size: 10.5px;
+      color: #64748B;
+      margin-top: 2px;
+    }
+
+    .sample-addons-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 18px 0 10px;
+      padding-top: 16px;
+      border-top: 1px dashed #CBD5E1;
+    }
+    .sample-addons-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #334155;
+    }
+    .sample-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #166534;
+      background: #DCFCE7;
+      border: 1px solid #BBF7D0;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .sample-addons-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .sample-addon {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .sample-addon-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sample-addon-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .sample-addon-val {
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--blue-700);
+      line-height: 1.2;
+    }
+    .sample-addon-meta {
+      font-size: 11px;
+      color: #64748B;
+      line-height: 1.35;
+    }
+    .sample-addon-tag {
+      font-size: 9.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #1D4ED8;
+      background: #EFF6FF;
+      border: 1px solid #DBEAFE;
+      padding: 2px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    @media (max-width: 680px) {
+      .sample-addons-grid { grid-template-columns: 1fr; }
     }
 
     .sample-note {
@@ -1904,38 +2151,53 @@
       .nav-links { display: flex; }
       .form-grid.two-col { grid-template-columns: 1fr 1fr; }
     }
-    /* Engineering Integrity & Multi-Code Band */
-    .integrity-band { padding: 72px 0; background: #F8FAFC; border-top: 1px solid #E2E8F0; border-bottom: 1px solid #E2E8F0; scroll-margin-top: 68px; }
-    .integrity-subhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 960px; margin: 28px auto 14px; }
-    .integrity-subhead-title { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #334155; }
-    .integrity-subhead-note { font-size: 12px; font-weight: 600; color: #64748B; }
-    .code-chips-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 auto 36px; max-width: 960px; }
-    .code-std-pill { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 15px 16px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035); transition: border-color 0.2s ease, transform 0.2s ease; }
-    .code-std-pill:hover { border-color: #93C5FD; transform: translateY(-2px); }
+    /* Engineering Integrity & Multi-Code Carousel Band */
+    .integrity-band { padding: 60px 0; background: #F8FAFC; color: #0F172A; border-top: 1px solid #E2E8F0; border-bottom: 1px solid #E2E8F0; scroll-margin-top: 68px; }
+    .integrity-band .section-kicker { color: #1D4ED8; }
+    .integrity-band .section-head { margin-bottom: 24px; }
+    .integrity-band .section-head h2 { color: #0F172A; }
+    .integrity-band .section-head p { color: #475569; font-size: 15px; line-height: 1.55; }
+    .code-impact-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 960px; margin: 0 auto 22px; }
+    .code-impact-item { background: #FFFFFF; border: 1px solid #E2E8F0; border-left: 3px solid #2563EB; border-radius: 12px; padding: 11px 13px; }
+    .code-impact-item strong { display: block; font-size: 12.2px; font-weight: 800; color: #0F172A; margin-bottom: 2px; }
+    .code-impact-item span { font-size: 11.6px; color: #475569; line-height: 1.4; display: block; }
+    .codes-carousel-wrap { max-width: 960px; margin: 0 auto 20px; position: relative; }
+    .codes-carousel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .integrity-subhead-title { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #334155; }
+    .codes-mini-nav { display: inline-flex; align-items: center; gap: 6px; }
+    .codes-mini-btn { width: 34px; height: 34px; border-radius: 999px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease; }
+    .codes-mini-btn:hover { border-color: #2563EB; color: #1D4ED8; background: #EFF6FF; }
+    .codes-carousel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding: 4px 2px 10px; scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch; }
+    .codes-carousel::-webkit-scrollbar { display: none; }
+    .code-std-pill { flex: 0 0 82%; scroll-snap-align: start; display: flex; flex-direction: column; justify-content: space-between; gap: 9px; padding: 15px 16px; border-radius: 15px; background: #FFFFFF; border: 1.5px solid #E2E8F0; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04); transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease; }
+    @media (min-width: 640px) { .code-std-pill { flex: 0 0 calc(50% - 6px); } }
+    @media (min-width: 960px) { .code-std-pill { flex: 0 0 calc(33.333% - 8px); } }
+    .code-std-pill.is-active, .code-std-pill:hover { border-color: #2563EB; box-shadow: 0 10px 24px rgba(37, 99, 235, 0.11); transform: translateY(-2px); }
     .code-std-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .code-region { font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #1D4ED8; background: #EFF6FF; border: 1px solid #DBEAFE; padding: 3px 8px; border-radius: 999px; }
-    .code-joint { font-size: 10.5px; font-weight: 700; color: #475569; background: #F1F5F9; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
-    .code-std-pill strong { display: block; font-size: 14px; color: #0F172A; font-weight: 800; line-height: 1.3; letter-spacing: -0.01em; }
-    .code-std-meta { font-size: 12px; color: #64748B; line-height: 1.35; border-top: 1px solid #F1F5F9; padding-top: 8px; }
-    .integrity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 960px; margin: 0 auto; }
-    .integrity-card { display: flex; align-items: flex-start; gap: 14px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 20px 20px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); height: 100%; }
+    .code-region { font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #1D4ED8; background: #EFF6FF; border: 1px solid #DBEAFE; padding: 3px 8px; border-radius: 999px; }
+    .code-joint { font-size: 10px; font-weight: 700; color: #475569; background: #F1F5F9; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+    .code-std-pill strong { display: block; font-size: 14.5px; color: #0F172A; font-weight: 800; line-height: 1.3; }
+    .code-std-effect { font-size: 11.8px; color: #334155; line-height: 1.4; }
+    .code-std-meta { font-size: 11px; color: #64748B; line-height: 1.35; border-top: 1px solid #F1F5F9; padding-top: 7px; font-weight: 600; }
+    .codes-dots { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+    .codes-dot { width: 7px; height: 7px; border-radius: 999px; border: none; padding: 0; background: #CBD5E1; cursor: pointer; transition: width 0.2s ease, background 0.2s ease; }
+    .codes-dot.active { width: 22px; background: #2563EB; }
+    .trust-switcher { max-width: 960px; margin: 20px auto 0; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 18px; padding: 14px 16px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04); }
+    .trust-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 10px; border-bottom: 1px solid #F1F5F9; }
+    .trust-tabs::-webkit-scrollbar { display: none; }
+    .trust-tab { appearance: none; flex: 1 0 auto; border: 1px solid #E2E8F0; background: #F8FAFC; color: #475569; font-size: 12px; font-weight: 800; padding: 8px 12px; border-radius: 10px; cursor: pointer; min-height: 38px; transition: all 0.18s ease; }
+    .trust-tab:hover { border-color: #93C5FD; color: #1D4ED8; }
+    .trust-tab.active { background: #0F172A; border-color: #0F172A; color: #FFFFFF; }
+    .trust-panel { display: flex; align-items: center; gap: 14px; padding: 14px 4px 4px; }
     .integrity-icon { width: 42px; height: 42px; border-radius: 12px; background: #EFF6FF; color: #1D4ED8; border: 1px solid #DBEAFE; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .integrity-card-body { flex: 1; min-width: 0; }
-    .integrity-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; background: #F1F5F9; color: #334155; border: 1px solid #E2E8F0; margin-bottom: 7px; text-transform: uppercase; }
-    .integrity-card h3 { margin: 0 0 5px; font-size: 15.5px; font-weight: 800; color: #0F172A; line-height: 1.25; }
-    .integrity-card p { margin: 0; font-size: 13.2px; color: #475569; line-height: 1.55; }
-    .integrity-disclaimer { display: flex; align-items: flex-start; gap: 12px; margin: 24px auto 0; max-width: 960px; font-size: 12.8px; color: #475569; background: #FFFFFF; border: 1px solid #E2E8F0; border-left: 4px solid #2563EB; border-radius: 12px; padding: 14px 16px; line-height: 1.5; }
+    .trust-panel-body { flex: 1; min-width: 0; }
+    .trust-panel-body h3 { margin: 0 0 3px; font-size: 15px; font-weight: 800; color: #0F172A; }
+    .trust-panel-body p { margin: 0; font-size: 13px; color: #475569; line-height: 1.5; }
+    .integrity-disclaimer { display: flex; align-items: flex-start; gap: 10px; margin: 14px auto 0; max-width: 960px; font-size: 12px; color: #475569; background: #FFFFFF; border: 1px solid #E2E8F0; border-left: 4px solid #2563EB; border-radius: 12px; padding: 11px 14px; line-height: 1.45; }
     .integrity-disclaimer svg { color: #2563EB; flex-shrink: 0; margin-top: 2px; }
-    @media (max-width: 820px) {
-      .code-chips-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .integrity-subhead { flex-direction: column; align-items: flex-start; gap: 4px; }
-    }
-    @media (max-width: 640px) {
-      .integrity-grid { grid-template-columns: 1fr; }
-      .integrity-card { padding: 17px 16px; }
-    }
-    @media (max-width: 440px) {
-      .code-chips-grid { grid-template-columns: 1fr; }
+    @media (max-width: 720px) {
+      .code-impact-strip { grid-template-columns: 1fr; }
+      .trust-panel { align-items: flex-start; }
     }
   </style>
 </head>
@@ -2084,72 +2346,171 @@
           <p>Swipe or slide through what Block Master brings to your phone and browser.</p>
         </div>
 
+        <div class="feat-jump-tabs" id="featJumpTabs" role="tablist" aria-label="Jump to feature">
+          <button type="button" class="feat-jump-tab active" onclick="goToFeature(0)">Blocks &amp; Codes</button>
+          <button type="button" class="feat-jump-tab" onclick="goToFeature(1)">3D Multi-Storey</button>
+          <button type="button" class="feat-jump-tab" onclick="goToFeature(2)">2D Plan &amp; Elev.</button>
+          <button type="button" class="feat-jump-tab" onclick="goToFeature(3)">AI &amp; CAD Scan</button>
+          <button type="button" class="feat-jump-tab" onclick="goToFeature(4)">Live Voice AI</button>
+          <button type="button" class="feat-jump-tab" onclick="goToFeature(5)">BOQ &amp; Exports</button>
+        </div>
+
         <div class="carousel-shell" id="featuresCarouselWrap">
           <div class="features-carousel" id="featuresCarousel" role="region" aria-label="Block Master features carousel">
             <article class="feature-card is-active">
-              <div class="feature-head-row">
-                <span class="feature-icon-badge" aria-hidden="true">
-                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 20 6.5v11L12 22 4 17.5v-11z"/><path d="M12 22V12"/><path d="m20 6.5-8 5.5-8-5.5"/></svg>
-                </span>
-                <span class="feature-tag tag-free">Free Forever</span>
+              <div class="feature-visual">
+                <div class="feature-vis-top">
+                  <span class="feature-icon-badge" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 20 6.5v11L12 22 4 17.5v-11z"/><path d="M12 22V12"/><path d="m20 6.5-8 5.5-8-5.5"/></svg>
+                  </span>
+                  <span class="feature-tag tag-free">Free Forever</span>
+                </div>
+                <div class="feature-vis-graphic">
+                  <div class="feature-mini-stat"><strong>6 Codes</strong>NIS 87 &bull; EC6 &bull; BS &bull; ACI</div>
+                  <div class="feature-mini-chiprow"><span class="feature-mini-chip">Mortar</span><span class="feature-mini-chip">Plaster</span><span class="feature-mini-chip">Lintels</span></div>
+                </div>
               </div>
-              <h3>Multi-Code Blocks, Mixes &amp; Add-Ons</h3>
-              <p>Switch between 6 codes (NIS 87, EC6, BS 5628, TMS 402, SANS 10164, IS 1905) and toggle optional laying mortar, both-sides plastering, and RC lintels cleanly.</p>
+              <div class="feature-body">
+                <div>
+                  <h3>Multi-Code Blocks, Mixes &amp; Add-Ons</h3>
+                  <p>Switch between 6 masonry &amp; RC standards and toggle optional laying mortar, both-sides plastering, and concrete lintels cleanly.</p>
+                </div>
+                <div class="feature-specs">
+                  <span class="feature-spec">9&quot; / 6&quot; / 4&quot; Blocks</span>
+                  <span class="feature-spec">1:5 &ndash; 1:8 Mixes</span>
+                  <span class="feature-spec">Real-Time Code Checks</span>
+                </div>
+              </div>
             </article>
 
             <article class="feature-card">
-              <div class="feature-head-row">
-                <span class="feature-icon-badge" aria-hidden="true">
-                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
-                </span>
-                <span class="feature-tag tag-free">Free &bull; All Shapes</span>
+              <div class="feature-visual vis-indigo">
+                <div class="feature-vis-top">
+                  <span class="feature-icon-badge" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+                  </span>
+                  <span class="feature-tag tag-free">Free &bull; All Shapes</span>
+                </div>
+                <div class="feature-vis-graphic">
+                  <div class="feature-mini-stat"><strong>Interactive 3D</strong>Up to 20 Storeys</div>
+                  <div class="feature-mini-chiprow"><span class="feature-mini-chip">L / T / U</span><span class="feature-mini-chip">Curved</span></div>
+                </div>
               </div>
-              <h3>Multi-Storey &amp; Non-Rect Plans</h3>
-              <p>Inspect ground and upper floors in 3D with visible block courses and hollow core holes, handling L, T, U, angled walls, and porch exclusions.</p>
+              <div class="feature-body">
+                <div>
+                  <h3>Multi-Storey &amp; Non-Rect Plans</h3>
+                  <p>Orbit ground and upper floors with visible block courses and hollow core holes, supporting L, T, U, angled walls, and porch exclusions.</p>
+                </div>
+                <div class="feature-specs">
+                  <span class="feature-spec">Hollow Core Detail</span>
+                  <span class="feature-spec">Shared Datum</span>
+                  <span class="feature-spec">Ghost Zones</span>
+                </div>
+              </div>
             </article>
 
             <article class="feature-card">
-              <div class="feature-head-row">
-                <span class="feature-icon-badge" aria-hidden="true">
-                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-                </span>
-                <span class="feature-tag tag-hybrid">2D Free &bull; Pro Sync</span>
+              <div class="feature-visual vis-sky">
+                <div class="feature-vis-top">
+                  <span class="feature-icon-badge" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+                  </span>
+                  <span class="feature-tag tag-hybrid">2D Free &bull; Pro Sync</span>
+                </div>
+                <div class="feature-vis-graphic">
+                  <div class="feature-mini-stat"><strong>Exact Offsets</strong>Door &amp; Window Sills</div>
+                  <div class="feature-mini-chiprow"><span class="feature-mini-chip">D1 0.9&times;2.1</span><span class="feature-mini-chip">W1 1.2&times;1.2</span></div>
+                </div>
               </div>
-              <h3>2D Plan Check &amp; Elevation Editor</h3>
-              <p>Check wall lengths and openings in crisp 2D Plan view, then fine-tune exact off-center door and window positions in the Wall Elevation Editor.</p>
+              <div class="feature-body">
+                <div>
+                  <h3>2D Plan Check &amp; Elevation Editor</h3>
+                  <p>Verify wall lengths and room deductions in crisp 2D Plan view, then nudge off-center door and window positions to millimeter accuracy.</p>
+                </div>
+                <div class="feature-specs">
+                  <span class="feature-spec">Per-Opening Sizes</span>
+                  <span class="feature-spec">Assumed Sill (~)</span>
+                  <span class="feature-spec">Instant Recalc</span>
+                </div>
+              </div>
             </article>
 
             <article class="feature-card">
-              <div class="feature-head-row">
-                <span class="feature-icon-badge" aria-hidden="true">
-                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                </span>
-                <span class="feature-tag tag-pro">3/Day Free &bull; Pro Scan</span>
+              <div class="feature-visual vis-emerald">
+                <div class="feature-vis-top">
+                  <span class="feature-icon-badge" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  </span>
+                  <span class="feature-tag tag-pro">3/Day Free &bull; Pro Scan</span>
+                </div>
+                <div class="feature-vis-graphic">
+                  <div class="feature-mini-stat"><strong>CAD Bypass</strong>Zero AI Guessing</div>
+                  <div class="feature-mini-chiprow"><span class="feature-mini-chip">DXF</span><span class="feature-mini-chip">IFC</span><span class="feature-mini-chip">PDF</span></div>
+                </div>
               </div>
-              <h3>AI Plan, PDF &amp; Pure Vector CAD</h3>
-              <p>Load supported DXF/IFC vectors straight into 3D with zero AI guessing, or scan Photo, PDF, Excel, and Word plans (3/day free AI chat, Pro unlimited).</p>
+              <div class="feature-body">
+                <div>
+                  <h3>AI Plan, PDF &amp; Pure Vector CAD</h3>
+                  <p>Load DXF/IFC wall vectors directly into 3D with zero AI guesswork, or scan Photo, PDF, Excel, and Word plans into rooms and walls.</p>
+                </div>
+                <div class="feature-specs">
+                  <span class="feature-spec">Verified (CAD) Tag</span>
+                  <span class="feature-spec">Photo &amp; PDF AI</span>
+                  <span class="feature-spec">3/Day Free Chat</span>
+                </div>
+              </div>
             </article>
 
             <article class="feature-card">
-              <div class="feature-head-row">
-                <span class="feature-icon-badge" aria-hidden="true">
-                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-                </span>
-                <span class="feature-tag tag-pro">Pro Feature</span>
+              <div class="feature-visual vis-violet">
+                <div class="feature-vis-top">
+                  <span class="feature-icon-badge" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                  </span>
+                  <span class="feature-tag tag-pro">Pro Feature</span>
+                </div>
+                <div class="feature-vis-graphic">
+                  <div class="feature-mini-stat"><strong>Hands-Free AI</strong>Male / Female Voice</div>
+                  <div class="feature-mini-chiprow"><span class="feature-mini-chip">Full Volume</span><span class="feature-mini-chip">Voice Notes</span></div>
+                </div>
               </div>
-              <h3>Voice Notes &amp; Hands-Free Live AI</h3>
-              <p>Send voice notes right inside AI chat (counts toward daily limit on Free), or go hands-free on site with Pro Live Voice AI in Male or Female voice.</p>
+              <div class="feature-body">
+                <div>
+                  <h3>Voice Notes &amp; Hands-Free Live AI</h3>
+                  <p>Send voice notes right inside chat on site, or talk naturally with BlockMaster Live AI for instant blocks, cement, and code answers.</p>
+                </div>
+                <div class="feature-specs">
+                  <span class="feature-spec">Auto-Listen Loop</span>
+                  <span class="feature-spec">Project-Aware</span>
+                  <span class="feature-spec">Test Voice Check</span>
+                </div>
+              </div>
             </article>
 
             <article class="feature-card">
-              <div class="feature-head-row">
-                <span class="feature-icon-badge" aria-hidden="true">
-                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                </span>
-                <span class="feature-tag tag-free">Free &bull; PDF / Word</span>
+              <div class="feature-visual vis-slate">
+                <div class="feature-vis-top">
+                  <span class="feature-icon-badge" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                  </span>
+                  <span class="feature-tag tag-free">Free &bull; PDF / Word</span>
+                </div>
+                <div class="feature-vis-graphic">
+                  <div class="feature-mini-stat"><strong>Audit-Ready BOQ</strong>&#8358; Naira &amp; $ USD</div>
+                  <div class="feature-mini-chiprow"><span class="feature-mini-chip">PDF</span><span class="feature-mini-chip">.DOCX</span><span class="feature-mini-chip">Text</span></div>
+                </div>
               </div>
-              <h3>&#8358; / $ BOQ, Audit Trail &amp; Sign-Off</h3>
-              <p>Preview neat text, Word (.docx), or PDF reports complete with code basis, wall-by-wall math, rule-check warnings, and Engineer / QS signature block.</p>
+              <div class="feature-body">
+                <div>
+                  <h3>&#8358; / $ BOQ, Audit Trail &amp; Sign-Off</h3>
+                  <p>Export neat text, Word (.docx), or PDF reports showing chosen code basis, wall-by-wall deductions, warnings, and Engineer / QS sign-off.</p>
+                </div>
+                <div class="feature-specs">
+                  <span class="feature-spec">COREN / NIQS Block</span>
+                  <span class="feature-spec">WhatsApp Ready</span>
+                  <span class="feature-spec">Local Unit Rates</span>
+                </div>
+              </div>
             </article>
           </div>
 
@@ -2253,164 +2614,182 @@
         <div class="sample-card" data-reveal="true">
           <div class="sample-head">
             <div>
-              <div class="section-kicker" style="text-align:left;margin-bottom:4px;">Sample Result Preview</div>
+              <div class="section-kicker" style="text-align:left;margin-bottom:4px;">Sample BOQ Result Preview</div>
               <h3>Typical 3-Bedroom Bungalow (9&quot; Hollow Blocks)</h3>
             </div>
-            <span class="sample-badge">1:6 Mix &bull; 10% Wastage</span>
+            <span class="sample-badge">NIS 87:2007 &bull; 1:6 Mix &bull; 10% Wastage</span>
           </div>
           <div class="sample-stats">
             <div class="sample-stat">
               <div class="sample-stat-val">~245 m&sup2;</div>
               <div class="sample-stat-lbl">Net Wall Area</div>
+              <div class="sample-stat-sub">After doors &amp; windows</div>
             </div>
             <div class="sample-stat">
               <div class="sample-stat-val">~2,700 pcs</div>
               <div class="sample-stat-lbl">9&quot; Hollow Blocks</div>
+              <div class="sample-stat-sub">12.5 mm joint + 10% waste</div>
             </div>
             <div class="sample-stat">
               <div class="sample-stat-val">~52 bags</div>
-              <div class="sample-stat-lbl">Cement (50 kg)</div>
+              <div class="sample-stat-lbl">Molding Cement</div>
+              <div class="sample-stat-sub">50 kg OPC &bull; 1:6 mix</div>
             </div>
             <div class="sample-stat">
               <div class="sample-stat-val">~17 tonnes</div>
               <div class="sample-stat-lbl">Sharp Sand</div>
+              <div class="sample-stat-sub">Dry compacted volume</div>
             </div>
           </div>
+
+          <div class="sample-addons-head">
+            <span class="sample-addons-title">Optional Site Add-Ons (Toggle Inside Calculator)</span>
+            <span class="sample-status-pill">&#10003; Code Check Ready</span>
+          </div>
+          <div class="sample-addons-grid">
+            <div class="sample-addon">
+              <div class="sample-addon-top">
+                <span class="sample-addon-name">Laying Mortar</span>
+                <span class="sample-addon-tag">Optional</span>
+              </div>
+              <div class="sample-addon-val">~15 bags</div>
+              <div class="sample-addon-meta">Bedding &amp; head joints &bull; ~3.9 t sand</div>
+            </div>
+            <div class="sample-addon">
+              <div class="sample-addon-top">
+                <span class="sample-addon-name">Plastering (2 Sides)</span>
+                <span class="sample-addon-tag">Optional</span>
+              </div>
+              <div class="sample-addon-val">~28 bags</div>
+              <div class="sample-addon-meta">12 mm render (~490 m&sup2;) &bull; ~11.8 t sand</div>
+            </div>
+            <div class="sample-addon">
+              <div class="sample-addon-top">
+                <span class="sample-addon-name">RC Lintels</span>
+                <span class="sample-addon-tag">Optional</span>
+              </div>
+              <div class="sample-addon-val">~14 pcs</div>
+              <div class="sample-addon-meta">225&times;200 mm &bull; 150 mm bearing each end</div>
+            </div>
+          </div>
+
           <p class="sample-note">
-            Illustrative example only &mdash; open the app to enter your exact room dimensions, openings, and local <strong>&#8358; Naira</strong> or <strong>$ USD</strong> rates.
+            Illustrative example only &mdash; open the app to enter your exact room dimensions, openings, design code, and local <strong>&#8358; Naira</strong> or <strong>$ USD</strong> rates.
           </p>
         </div>
       </div>
     </section>
 
-    <!-- Engineering Integrity & Multi-Code Standards -->
+    <!-- Engineering Integrity & Multi-Code Carousel -->
     <section id="integrity" class="integrity-band">
       <div class="container">
         <div class="section-head" data-reveal="true">
           <div class="section-kicker">Engineering Integrity</div>
-          <h2>Choose Your Design Code &mdash; Like ProtaStructure</h2>
-          <p>Select the standard for each project. Mortar joints, rule-check limits, lintel bearings, and exported reports update automatically with pure deterministic math.</p>
+          <h2>Choose Your Design Code &mdash; Like Structural Softwares</h2>
+          <p>Your chosen standard is not just a label &mdash; it drives block counts, mortar joints, safety warnings, RC lintel bearings, and exported BOQ clauses using pure deterministic code.</p>
         </div>
 
-        <div class="integrity-subhead" data-reveal="true">
-          <span class="integrity-subhead-title">6 Supported Masonry &amp; RC Standards</span>
-          <span class="integrity-subhead-note">Selectable per project inside Calculator</span>
+        <div class="code-impact-strip" data-reveal="true" aria-label="How design codes affect your calculations">
+          <div class="code-impact-item">
+            <strong>Joint Size &rarr; Block Count</strong>
+            <span>12.5 mm, 10 mm, or 9.5 mm joints adjust exact blocks/m&sup2; and laying mortar volume.</span>
+          </div>
+          <div class="code-impact-item">
+            <strong>Limits &rarr; Live Code Checks</strong>
+            <span>Slenderness (h/t) &amp; unbraced wall span warnings shift automatically per standard.</span>
+          </div>
+          <div class="code-impact-item">
+            <strong>RC Spec &rarr; Lintels &amp; Reports</strong>
+            <span>Minimum lintel depth, end bearings, mix grade &amp; BOQ clauses update in every export.</span>
+          </div>
         </div>
 
-        <div class="code-chips-grid" data-reveal="true" aria-label="Supported engineering design codes">
-          <article class="code-std-pill">
-            <div>
-              <div class="code-std-top">
-                <span class="code-region">Nigeria</span>
-                <span class="code-joint">12.5 mm joint</span>
-              </div>
-              <strong style="margin-top:9px;">NIS 87:2007 + BS / NBC</strong>
+        <div class="codes-carousel-wrap" data-reveal="true">
+          <div class="codes-carousel-head">
+            <span class="integrity-subhead-title">6 Supported Masonry &amp; RC Standards</span>
+            <div class="codes-mini-nav">
+              <button type="button" class="codes-mini-btn" aria-label="Previous design code" onclick="slideCodes(-1)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <button type="button" class="codes-mini-btn" aria-label="Next design code" onclick="slideCodes(1)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
             </div>
-            <div class="code-std-meta">Default &bull; BS 5628-1 / NBC &bull; h/t &le; 27</div>
-          </article>
-          <article class="code-std-pill">
-            <div>
-              <div class="code-std-top">
-                <span class="code-region">Europe</span>
-                <span class="code-joint">10 mm joint</span>
+          </div>
+          <div class="codes-carousel" id="codesCarousel" role="region" aria-label="Supported engineering design codes carousel">
+            <article class="code-std-pill is-active">
+              <div>
+                <div class="code-std-top"><span class="code-region">Nigeria</span><span class="code-joint">12.5 mm joint</span></div>
+                <strong style="margin-top:8px;">NIS 87:2007 + BS / NBC</strong>
+                <div class="code-std-effect">~9.10 blocks/m&sup2; &bull; 150 mm lintel bearing &bull; C20/25</div>
               </div>
-              <strong style="margin-top:9px;">Eurocode 6 / 2</strong>
-            </div>
-            <div class="code-std-meta">EN 1996-1-1 / EN 1992 &bull; h/t &le; 27</div>
-          </article>
-          <article class="code-std-pill">
-            <div>
-              <div class="code-std-top">
-                <span class="code-region">UK / Comm.</span>
-                <span class="code-joint">10 mm joint</span>
+              <div class="code-std-meta">Default &bull; BS 5628-1 / NBC &bull; h/t &le; 27 &bull; 6.0 m span</div>
+            </article>
+            <article class="code-std-pill">
+              <div>
+                <div class="code-std-top"><span class="code-region">Europe</span><span class="code-joint">10 mm joint</span></div>
+                <strong style="margin-top:8px;">Eurocode 6 / 2</strong>
+                <div class="code-std-effect">Tighter joint yield &bull; EN 1992 lintel specs &bull; C20/25</div>
               </div>
-              <strong style="margin-top:9px;">BS 5628 / BS 8110</strong>
-            </div>
-            <div class="code-std-meta">British Standard &bull; BESMM4 / NRM2</div>
-          </article>
-          <article class="code-std-pill">
-            <div>
-              <div class="code-std-top">
-                <span class="code-region">United States</span>
-                <span class="code-joint">9.5 mm joint</span>
+              <div class="code-std-meta">EN 1996-1-1 / EN 1992 &bull; h/t &le; 27 &bull; 6.0 m span</div>
+            </article>
+            <article class="code-std-pill">
+              <div>
+                <div class="code-std-top"><span class="code-region">UK / Comm.</span><span class="code-joint">10 mm joint</span></div>
+                <strong style="margin-top:8px;">BS 5628 / BS 8110</strong>
+                <div class="code-std-effect">BESMM4 / NRM2 deductions &bull; 150 mm end bearing</div>
               </div>
-              <strong style="margin-top:9px;">US TMS 402 / ACI 318</strong>
-            </div>
-            <div class="code-std-meta">IBC Standard &bull; Slenderness h/t &le; 25</div>
-          </article>
-          <article class="code-std-pill">
-            <div>
-              <div class="code-std-top">
-                <span class="code-region">South Africa</span>
-                <span class="code-joint">10 mm joint</span>
+              <div class="code-std-meta">British Standard &bull; h/t &le; 27 &bull; Grade C25 RC</div>
+            </article>
+            <article class="code-std-pill">
+              <div>
+                <div class="code-std-top"><span class="code-region">United States</span><span class="code-joint">9.5 mm joint</span></div>
+                <strong style="margin-top:8px;">US TMS 402 / ACI 318</strong>
+                <div class="code-std-effect">Stricter h/t &le; 25 restraint warning &bull; 3/8&quot; joint</div>
               </div>
-              <strong style="margin-top:9px;">SANS 10164 / 10100</strong>
-            </div>
-            <div class="code-std-meta">SABS Masonry &amp; RC &bull; 6.0 m span</div>
-          </article>
-          <article class="code-std-pill">
-            <div>
-              <div class="code-std-top">
-                <span class="code-region">India</span>
-                <span class="code-joint">10 mm joint</span>
+              <div class="code-std-meta">IBC Standard &bull; 200 mm bearing &bull; 3000 psi RC</div>
+            </article>
+            <article class="code-std-pill">
+              <div>
+                <div class="code-std-top"><span class="code-region">South Africa</span><span class="code-joint">10 mm joint</span></div>
+                <strong style="margin-top:8px;">SANS 10164 / 10100</strong>
+                <div class="code-std-effect">SABS mortar &amp; wall restraint checks &bull; 25 MPa RC</div>
               </div>
-              <strong style="margin-top:9px;">IS 1905 / IS 456</strong>
-            </div>
-            <div class="code-std-meta">BIS Standard &bull; 5.0 m wall limit</div>
-          </article>
+              <div class="code-std-meta">SABS Masonry &amp; RC &bull; h/t &le; 27 &bull; 6.0 m span</div>
+            </article>
+            <article class="code-std-pill">
+              <div>
+                <div class="code-std-top"><span class="code-region">India</span><span class="code-joint">10 mm joint</span></div>
+                <strong style="margin-top:8px;">IS 1905 / IS 456</strong>
+                <div class="code-std-effect">Stricter 5.0 m wall limit &amp; stiffener flags &bull; M20</div>
+              </div>
+              <div class="code-std-meta">BIS Standard &bull; h/t &le; 27 &bull; 5.0 m max span</div>
+            </article>
+          </div>
+          <div class="codes-dots" id="codesDots" role="tablist" aria-label="Design code slides"></div>
         </div>
 
-        <div class="integrity-subhead" data-reveal="true">
-          <span class="integrity-subhead-title">4 Layers of Calculation Trust</span>
-          <span class="integrity-subhead-note">Built for engineers, QS &amp; contractors</span>
-        </div>
-
-        <div class="integrity-grid" data-reveal="true">
-          <article class="integrity-card">
-            <div class="integrity-icon" aria-hidden="true">
+        <div class="trust-switcher" data-reveal="true">
+          <div class="trust-tabs" role="tablist" aria-label="4 layers of calculation trust">
+            <button type="button" class="trust-tab active" onclick="selectIntegrityLayer(0)">Zero AI Math</button>
+            <button type="button" class="trust-tab" onclick="selectIntegrityLayer(1)">Live Warnings</button>
+            <button type="button" class="trust-tab" onclick="selectIntegrityLayer(2)">CAD Bypass</button>
+            <button type="button" class="trust-tab" onclick="selectIntegrityLayer(3)">Audit &amp; 25 Tests</button>
+          </div>
+          <div class="trust-panel" id="trustPanel">
+            <div class="integrity-icon" aria-hidden="true" id="trustPanelIcon">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/></svg>
             </div>
-            <div class="integrity-card-body">
-              <span class="integrity-tag">Zero AI Math</span>
-              <h3>Deterministic Engine</h3>
-              <p>AI never decides your final totals. Pure code computes blocks, cement, sand, optional laying mortar, plastering, and RC lintels from your chosen standard.</p>
+            <div class="trust-panel-body">
+              <h3 id="trustPanelTitle">Deterministic Engine (Zero AI Math)</h3>
+              <p id="trustPanelDesc">AI never decides your final totals. Pure code computes blocks, cement, sharp sand, optional laying mortar, plastering, and RC lintels directly from your selected design standard.</p>
             </div>
-          </article>
-          <article class="integrity-card">
-            <div class="integrity-icon" aria-hidden="true">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-            </div>
-            <div class="integrity-card-body">
-              <span class="integrity-tag">Live Warnings</span>
-              <h3>Real-Time Code Checks</h3>
-              <p>Flags slenderness (h/t), long unbraced walls, high opening ratios, missing dimensions, assumed sill heights, and lintel bearing notes before export.</p>
-            </div>
-          </article>
-          <article class="integrity-card">
-            <div class="integrity-icon" aria-hidden="true">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-            </div>
-            <div class="integrity-card-body">
-              <span class="integrity-tag">Trust Labels</span>
-              <h3>Pure CAD Vector Bypass</h3>
-              <p>DXF/IFC files load wall vectors straight into 3D without AI guessing. Every project is labeled Verified (CAD), Estimated (AI Vision), or Manual Entry.</p>
-            </div>
-          </article>
-          <article class="integrity-card">
-            <div class="integrity-icon" aria-hidden="true">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
-            </div>
-            <div class="integrity-card-body">
-              <span class="integrity-tag">25 Tests Passed</span>
-              <h3>Audit Trail &amp; Sign-Off</h3>
-              <p>Exports include code basis, wall-by-wall deductions, warnings, and a COREN / NIQS signature block &mdash; backed by automated multi-building benchmark tests.</p>
-            </div>
-          </article>
+          </div>
         </div>
 
         <div class="integrity-disclaimer" data-reveal="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          <div><strong>Honest Scope:</strong> Block Master is a quantity takeoff, BOQ, and code-check aid &mdash; <em>not</em> a finite-element structural load-bearing solver. Always have a registered Engineer or Quantity Surveyor confirm critical dimensions, restraints, and reinforcement before construction.</div>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <div><strong>Honest Scope:</strong> Block Master is a quantity takeoff, BOQ, and code-check aid &mdash; <em>not</em> a finite-element structural solver. Always confirm critical dimensions, restraints, and reinforcement with a registered Engineer or QS.</div>
         </div>
       </div>
     </section>
@@ -4130,8 +4509,12 @@
               obs.unobserve(e.target);
             }
           });
-        }, { threshold: 0.05, rootMargin: "0px 0px -24px 0px" });
+        }, { threshold: 0.02, rootMargin: "0px 0px -10px 0px" });
         els.forEach((el) => obs.observe(el));
+        // Safety fallback so scrolled sections can never remain stuck invisible
+        setTimeout(() => {
+          els.forEach((el) => el.classList.add("revealed"));
+        }, 1200);
       } else {
         els.forEach((el) => el.classList.add("revealed"));
       }
@@ -4176,6 +4559,10 @@
       document.querySelectorAll("#featDots .carousel-dot").forEach((d, i) => {
         d.classList.toggle("active", i === idx);
         d.setAttribute("aria-selected", i === idx ? "true" : "false");
+      });
+      document.querySelectorAll("#featJumpTabs .feat-jump-tab").forEach((t, i) => {
+        t.classList.toggle("active", i === idx);
+        t.setAttribute("aria-selected", i === idx ? "true" : "false");
       });
       const counter = document.getElementById("featCounter");
       if (counter && cards.length) counter.textContent = `${idx + 1} / ${cards.length}`;
@@ -4300,9 +4687,97 @@
       }, 2800);
     }
 
+    /* Engineering Codes Carousel & Trust Layer Switcher */
+    let codeActiveIdx = 0;
+    const TRUST_LAYERS = [
+      {
+        title: "Deterministic Engine (Zero AI Math)",
+        desc: "AI never decides your final totals. Pure code computes blocks, cement, sharp sand, optional laying mortar, plastering, and RC lintels directly from your selected design standard.",
+        icon: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/></svg>`
+      },
+      {
+        title: "Real-Time Code Checks (Live Warnings)",
+        desc: "Automatically flags slenderness (h/t), long unbraced walls, high opening ratios, missing dimensions, assumed sill heights, and RC lintel bearing notes right before export.",
+        icon: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`
+      },
+      {
+        title: "Pure CAD Vector Bypass (Trust Labels)",
+        desc: "DXF and IFC files load wall vectors straight into 3D without AI vision guessing. Every project displays its source badge: Verified (CAD), Estimated (AI Vision), or Manual Entry.",
+        icon: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`
+      },
+      {
+        title: "Audit Trail & Sign-Off (25 Automated Tests)",
+        desc: "Word, PDF, and text reports record chosen code basis, wall-by-wall opening deductions, warnings, and a COREN / NIQS signature block — backed by 25 passing benchmark tests.",
+        icon: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>`
+      }
+    ];
+
+    function selectIntegrityLayer(idx) {
+      const layer = TRUST_LAYERS[idx];
+      if (!layer) return;
+      document.querySelectorAll(".trust-tab").forEach((t, i) => {
+        t.classList.toggle("active", i === idx);
+        t.setAttribute("aria-selected", i === idx ? "true" : "false");
+      });
+      const iconEl = document.getElementById("trustPanelIcon");
+      const titleEl = document.getElementById("trustPanelTitle");
+      const descEl = document.getElementById("trustPanelDesc");
+      if (iconEl) iconEl.innerHTML = layer.icon;
+      if (titleEl) titleEl.textContent = layer.title;
+      if (descEl) descEl.textContent = layer.desc;
+    }
+
+    function updateCodeDots(idx) {
+      const track = document.getElementById("codesCarousel");
+      const cards = track ? Array.from(track.querySelectorAll(".code-std-pill")) : [];
+      cards.forEach((c, i) => c.classList.toggle("is-active", i === idx));
+      document.querySelectorAll("#codesDots .codes-dot").forEach((d, i) => {
+        d.classList.toggle("active", i === idx);
+        d.setAttribute("aria-selected", i === idx ? "true" : "false");
+      });
+    }
+
+    function goToCode(idx) {
+      const track = document.getElementById("codesCarousel");
+      const cards = track ? Array.from(track.querySelectorAll(".code-std-pill")) : [];
+      if (!track || !cards.length) return;
+      codeActiveIdx = ((idx % cards.length) + cards.length) % cards.length;
+      const target = cards[codeActiveIdx];
+      track.scrollTo({ left: Math.max(0, target.offsetLeft - track.offsetLeft), behavior: "smooth" });
+      updateCodeDots(codeActiveIdx);
+    }
+
+    function slideCodes(dir) {
+      goToCode(codeActiveIdx + dir);
+    }
+
+    function initCodesCarousel() {
+      const track = document.getElementById("codesCarousel");
+      const dotsWrap = document.getElementById("codesDots");
+      if (!track || !dotsWrap) return;
+      const cards = Array.from(track.querySelectorAll(".code-std-pill"));
+      dotsWrap.innerHTML = cards.map((_, i) =>
+        `<button type="button" class="codes-dot${i === 0 ? " active" : ""}" role="tab" aria-selected="${i === 0 ? "true" : "false"}" aria-label="Show code ${i + 1}" onclick="goToCode(${i})"></button>`
+      ).join("");
+      let syncT = 0;
+      track.addEventListener("scroll", () => {
+        clearTimeout(syncT);
+        syncT = setTimeout(() => {
+          let nearest = 0, best = Infinity;
+          cards.forEach((c, i) => {
+            const dist = Math.abs((c.offsetLeft - track.offsetLeft) - track.scrollLeft);
+            if (dist < best) { best = dist; nearest = i; }
+          });
+          codeActiveIdx = nearest;
+          updateCodeDots(nearest);
+        }, 70);
+      }, { passive: true });
+    }
+
     initReveal();
     initDemoVisibilityObserver();
     initFeaturesCarousel();
+    initCodesCarousel();
     initHeroRotator();
   </script>
 </body>

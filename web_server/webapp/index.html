@@ -1563,6 +1563,10 @@
       liveTtsQueue: [],
       liveTtsSpeaking: false,
       liveTtsWatchdogId: 0,
+      liveTtsUtteranceId: 0,
+      liveAutoTimerId: 0,
+      liveNoSpeechRetries: 0,
+      liveStartRetries: 0,
       liveStreamDone: true,
       liveAudioRecorder: null,
       liveAudioChunks: [],
@@ -6611,17 +6615,20 @@
       renderAiMessages();
     };
 
-    window.selectAiConversation = function (convId) {
+    window.selectAiConversation = function (convId, opts = {}) {
+      const preservePlanContext = Boolean(opts && opts.preservePlanContext);
       state.activeConvId = convId;
       state.aiFailedTurn = null;
-      state.aiPlanContextBase64 = null;
-      state.aiPlanContextMime = "image/jpeg";
-      state.aiPlanContextSummaryText = null;
-      state.aiPlanContextName = "";
-      state.aiPlanContextBadge = "";
-      state.aiRawVectorText = null;
-      state.aiRawVectorExt = "";
-      clearAiAttachment();
+      if (!preservePlanContext) {
+        state.aiPlanContextBase64 = null;
+        state.aiPlanContextMime = "image/jpeg";
+        state.aiPlanContextSummaryText = null;
+        state.aiPlanContextName = "";
+        state.aiPlanContextBadge = "";
+        state.aiRawVectorText = null;
+        state.aiRawVectorExt = "";
+        clearAiAttachment();
+      }
       toggleAiDrawer(false);
       if (state._unsubAiMsgs) state._unsubAiMsgs();
       const mq = query(collection(firestore, "users", state.user.uid, "ai_conversations", convId, "messages"), orderBy("seqTimeMs", "asc"));
@@ -7716,7 +7723,7 @@
         tx.set(msgRef, { role: "user", text: text.slice(0, 30000), seqTimeMs: now, createdAt: serverTimestamp() });
       });
 
-      if (isNewConv) selectAiConversation(convId);
+      if (isNewConv) selectAiConversation(convId, { preservePlanContext: true });
       return convId;
     }
 
@@ -7827,7 +7834,7 @@
       return full.trim();
     }
 
-    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, includeHistory = true, onChunk, thinkingLevel, timeoutMs, forceStream = false, abortSignal }) {
+    async function callGeminiRest({ parts, systemText, responseMimeType, responseSchema, maxOutputTokens, isVoiceTurn, isExtraction, includeHistory = true, onChunk, thinkingLevel, timeoutMs, forceStream = false, abortSignal }) {
       const historyContents = includeHistory
         ? state.aiMessages.slice(-(isVoiceTurn ? 6 : 16)).map((m) => ({
             role: m.role === "user" ? "user" : "model",
@@ -7909,7 +7916,7 @@
                   "Content-Type": "application/json",
                   "Authorization": `Bearer ${idToken}`
                 },
-                body: JSON.stringify({ stream: wantStream, isVoiceTurn: Boolean(isVoiceTurn), body: baseBody }),
+                body: JSON.stringify({ stream: wantStream, isVoiceTurn: Boolean(isVoiceTurn), isExtraction: Boolean(isExtraction), body: baseBody }),
                 signal: sig.signal
               });
               if (proxyRes.ok) {
@@ -9067,44 +9074,43 @@
           }
         }
         const isImagePlan = Boolean(mediaB64 && !docSummary && String(mediaMime || "").startsWith("image/"));
-        const conversationSummary = state.aiMessages.slice(-12).map((m) => `${m.role === "user" ? "USER" : "AI_ANALYSIS"}: ${m.text}`).join("\n\n");
-        const structBlock = docSummary ? `\n\n[ATTACHED STRUCTURAL / CAD SOFTWARE DATA (${docLabel})]\n${docSummary}` : "";
+        const conversationSummary = state.aiMessages.slice(-10).map((m) => `${m.role === "user" ? "USER" : "AI_ANALYSIS"}: ${String(m.text || "").slice(0, 1400)}`).join("\n\n");
+        const structBlock = docSummary ? `\n\n[ATTACHED STRUCTURAL / CAD SOFTWARE DATA (${docLabel})]\n${docSummary.slice(0, 16000)}` : "";
 
-        // Step 1: Quick scale + room + opening schedule survey (for images only; clean fallback on error)
+        // Step 1: Fast optional scale + room survey (image plans only, 18s cap, never blocks Step 2)
         let survey = null;
         let ruledB64 = "";
         let usedFallback = false;
         if (isImagePlan) {
+          btn.textContent = "Reading plan (1/2)...";
           try {
             const img = await loadImageFromBase64(mediaB64, mediaMime);
-            ruledB64 = buildRuledPlanImageB64(img, 1600);
+            ruledB64 = buildRuledPlanImageB64(img, 1280);
             const surveyRaw = await callGeminiRest({
               parts: [
                 { inlineData: { mimeType: "image/jpeg", data: ruledB64 } },
                 {
                   text: [
-                    "STEP 1 — QUICK PLAN SURVEY (Do NOT emit walls yet).",
+                    "STEP 1 — FAST PLAN SURVEY (Do NOT emit walls yet).",
                     "Use the blue 0..1000 coordinate ruler on all 4 borders:",
-                    "1. Read every horizontal dimension segment in `widthChainM[]` and vertical segment in `depthChainM[]` (in meters; convert mm->m).",
-                    "2. Record `printedTotalWidthM` / `printedTotalDepthM` if explicitly printed, plus true outer `overallWidthM` & `overallDepthM`.",
-                    "3. Set `uMin, vMin, uMax, vMax` to the outer masonry/balcony bounds of the building (ignore page margins, title block, dimension arrows).",
-                    "4. Identify `footprintShape` (never assume rectangle!), `storeyCount`, `defaultWallHeightM`, and `blockWidthInches`.",
-                    "5. List `openingSchedule[]` (every D1/D2/W1/W2 type with widthM, heightM, sillM if shown).",
-                    "6. List EVERY room & space in `rooms[]` (Living, Dining, Kitchen, Store, Lobby, Hall, Bed 1/2/3, Master, En-Suite, Bath, WC, Porch, Veranda, Balcony, Stair, etc.) with `(uMin, vMin, uMax, vMax)` off the blue ruler.",
-                    "",
-                    "Conversation context:",
-                    conversationSummary.slice(-1500)
+                    "1. Read horizontal dimensions in `widthChainM[]` and vertical in `depthChainM[]` (meters).",
+                    "2. Record `printedTotalWidthM`/`printedTotalDepthM` and overall `overallWidthM`/`overallDepthM`.",
+                    "3. Set `uMin, vMin, uMax, vMax` to outer masonry bounds.",
+                    "4. Identify `footprintShape`, `storeyCount`, `defaultWallHeightM`, and `blockWidthInches`.",
+                    "5. List `openingSchedule[]` (D1/D2/W1/W2 with widthM, heightM, sillM if shown) and `rooms[]`.",
+                    conversationSummary ? `\nContext:\n${conversationSummary.slice(-1200)}` : ""
                   ].join("\n")
                 }
               ],
-              systemText: "You are a precision Chartered Architect & Quantity Surveyor. Return strict JSON calibrating scale, dimension chains, rooms, and opening schedules faithfully.",
+              systemText: "Return concise strict JSON calibrating scale, dimension chains, rooms, and opening schedules.",
               responseMimeType: "application/json",
               responseSchema: CALCULATOR_PLAN_SURVEY_SCHEMA,
-              maxOutputTokens: 6144,
+              maxOutputTokens: 2048,
               includeHistory: false,
-              thinkingLevel: "MEDIUM",
-              timeoutMs: 70000,
-              forceStream: true
+              isExtraction: true,
+              thinkingLevel: "LOW",
+              timeoutMs: 22000,
+              forceStream: false
             });
             survey = reconcileSurveyDimensions(safeParseJsonObject(surveyRaw));
           } catch (_) {
@@ -9113,10 +9119,10 @@
           }
         }
 
-        // Step 2: Guided full wall & opening extraction (uses Step 1 ruler/rooms/schedule when available)
-        btn.textContent = "Step 2/2...";
+        // Step 2: Fast geometry extraction (uses LOW thinking & non-streamed JSON to prevent Vercel SSE 504 buffering)
+        btn.textContent = "Building 3D (2/2)...";
         const parts = [];
-        if (isImagePlan && ruledB64 && survey) {
+        if (isImagePlan && ruledB64) {
           parts.push({ inlineData: { mimeType: "image/jpeg", data: ruledB64 } });
         } else if (mediaB64 && !docSummary) {
           parts.push({ inlineData: { mimeType: mediaMime, data: mediaB64 } });
@@ -9145,19 +9151,13 @@
             "Rules:",
             "- Meters for all coordinates, lengths, heights, and opening sizes.",
             "- NEVER skip thin interior partitions (WC, En-Suite, Bath, Store, Pantry, Corridor, Bedroom dividers, Kitchen walls). Every room listed in the checklist MUST be enclosed by its real walls.",
-            "- MULTI-STOREY STACKING (ProtaStructure / Orion / Multi-Floor Plans): Set `storeyCount` (1 = bungalow, 2 = Ground+1st Floor duplex, etc., 1..20) and assign each wall's 0-based `floorIndex` (0 = Ground/St01, 1 = First/St02, 2 = Second/St03...).",
-            "- SHARED DATUM: Origin (0,0) = bottom-left of building footprint; +X right, +Y up. Align ALL storeys on the SAME (0,0) datum so upper floors stack directly above Ground Floor in 3D (do NOT shift 1st Floor side-by-side).",
-            "- Connected corners MUST share identical (x, y) coordinates.",
-            "- NEVER emit duplicate shared internal partition walls on the SAME storey (`floorIndex`). Expand typical floors into separate floorIndex entries.",
-            "- NON-RECTANGULAR FOOTPRINTS: Do NOT square off L-shape, T-shape, U-shape, courtyard, stepped, chamfered, angled (30/45/60 deg), or curved buildings. Emit exact `(x1M,y1M)->(x2M,y2M)` coordinates, approximate curved walls as short straight chord segments (`zone: \"curve\"`), and populate `footprintShape` and `slabPolygons` (true outer polygon per floorIndex in meters).",
-            "- ZONES & EXCLUDED PARTS: Populate `zone` (`\"main\"`, `\"porch\"`, `\"veranda\"`, `\"balcony\"`, `\"parapet\"`, `\"carport\"`, `\"curve\"`, `\"bay\"`, `\"wing\"`, `\"fence\"`, `\"outbuilding\"`, `\"stair\"`) and `included` (`false` if the user excluded an open porch/carport/zone so it still renders as a dashed ghost outline in 2D/3D without adding blocks).",
-            "- Ignore dashed roof eaves/overhangs, RC slabs/beams/columns, steps, furniture, and open archways.",
-            "- For DXF/IFC/CAD exports, preserve exact parsed wall vectors and opening offsets straight through without rounding away geometry.",
-            "- Extract actual schedule sizes per opening AND exact 2D placement inside each wall's `openings` array: `{ type: \"door\"|\"window\", tag: \"D1\"|\"W1\"..., offsetM, widthM, heightM, sillM, inferred }`.",
-            "- CRITICAL: `offsetM` is the exact horizontal distance in METERS from `(x1M, y1M)` to the LEFT edge of the opening (measured from dimension chains, DXF wall-snapped offsets, or visual corner spacing — NEVER center openings automatically!).",
-            "- `sillM` is the vertical height in METERS from that floor slab to the bottom of the opening (0.0 for doors; for windows use elevation/section height if shown, or smart default 0.9m standard, 1.6m WC/bath vent, 0.0-0.3m staircase/full-height and set `inferred: true` when no elevation/height was provided).",
-            "- Do NOT overlap openings on the same wall; keep `0 <= offsetM` and `offsetM + widthM <= lengthM`, and `0 <= sillM` and `sillM + heightM <= heightM`.",
-            "- Also populate `doorWidthM/doorHeightM/windowWidthM/windowHeightM` and legacy `doorPositions/windowPositions` for backward compatibility, and set `assumedHeightsNote` if any wall/sill heights were inferred.",
+            "- MULTI-STOREY STACKING: Set `storeyCount` (1..20) and assign each wall's 0-based `floorIndex` (0 = Ground/St01, 1 = First/St02...).",
+            "- SHARED DATUM: Origin (0,0) = bottom-left of building footprint; +X right, +Y up. Align ALL storeys on the SAME (0,0) datum.",
+            "- Connected corners share identical (x, y) coordinates. NEVER emit duplicate shared internal partition walls on the same storey.",
+            "- NON-RECTANGULAR FOOTPRINTS: Preserve L/T/U/courtyard/stepped/angled/curved walls faithfully with exact (x1M,y1M)->(x2M,y2M) coordinates and `slabPolygons`.",
+            "- ZONES: Populate `zone` (`main`, `porch`, `veranda`, `balcony`, `parapet`, `carport`, `curve`, `bay`, `wing`, `fence`, `outbuilding`, `stair`) and `included` (`false` if user excluded an open zone).",
+            "- Openings array on each wall: `{ type: \"door\"|\"window\", tag, offsetM, widthM, heightM, sillM, inferred }`. Use actual corner offsetM (never auto-center). Do not overlap openings.",
+            "- Also populate `doorWidthM/doorHeightM/windowWidthM/windowHeightM`, `doorPositions/windowPositions`, and `assumedHeightsNote` if heights were inferred.",
             "- Up to 200 unique masonry wall segments across all storeys.",
             structBlock,
             "",
@@ -9165,17 +9165,36 @@
             conversationSummary
           ].join("\n")
         });
-        const jsonStr = await callGeminiRest({
-          parts,
-          systemText: "You are a precision architectural CAD/BIM multi-storey digitizer. Return strict JSON wall geometry in meters with footprintShape, slabPolygons, storeyCount, floorIndex/zone/included per wall, shared building origin (supporting L/T/U/courtyard/angled/curved buildings — never forcing a rectangle), ALL interior room partitions, exact per-opening offsetM/sillM/widthM/heightM/tag/inferred records (never defaulting windows to center), and zero duplicate partitions on any floor.",
-          responseMimeType: "application/json",
-          responseSchema: CALCULATOR_PLAN_RESPONSE_SCHEMA,
-          maxOutputTokens: 16384,
-          includeHistory: false,
-          thinkingLevel: "MEDIUM",
-          timeoutMs: 85000,
-          forceStream: true
-        });
+        const extractSystemText = "You are a precision architectural CAD/BIM multi-storey digitizer. Return strict JSON wall geometry in meters with footprintShape, slabPolygons, storeyCount, floorIndex/zone/included per wall, shared building origin, ALL interior room partitions, exact per-opening offsetM/sillM/widthM/heightM/tag/inferred records, and zero duplicate partitions on any floor.";
+        let jsonStr = "";
+        try {
+          jsonStr = await callGeminiRest({
+            parts,
+            systemText: extractSystemText,
+            responseMimeType: "application/json",
+            responseSchema: CALCULATOR_PLAN_RESPONSE_SCHEMA,
+            maxOutputTokens: 12288,
+            includeHistory: false,
+            isExtraction: true,
+            thinkingLevel: "LOW",
+            timeoutMs: 58000,
+            forceStream: false
+          });
+        } catch (firstExtractErr) {
+          btn.textContent = "Retrying fast...";
+          usedFallback = true;
+          jsonStr = await callGeminiRest({
+            parts,
+            systemText: extractSystemText + " Return ONLY valid JSON with keys: projectName, footprintShape, storeyCount, blockWidthInches, walls (each with floorIndex,label,x1M,y1M,x2M,y2M,lengthM,heightM,isExterior,zone,included,doorCount,doorWidthM,doorHeightM,windowCount,windowWidthM,windowHeightM,doorPositions,windowPositions,openings).",
+            responseMimeType: "application/json",
+            maxOutputTokens: 8192,
+            includeHistory: false,
+            isExtraction: true,
+            thinkingLevel: "MINIMAL",
+            timeoutMs: 58000,
+            forceStream: false
+          });
+        }
         const parsed = safeParseJsonObject(jsonStr);
         const nextProject = sanitizeAndBuildExtractedProject(parsed, state.user.uid);
         // Attach room labels & calibration metadata for the 2D Plan Check view
@@ -9258,21 +9277,40 @@
         state.liveTtsUnlocked = true;
       } catch (_) {}
     }
+    function clearLiveAutoTimer() {
+      if (state.liveAutoTimerId) {
+        clearTimeout(state.liveAutoTimerId);
+        state.liveAutoTimerId = 0;
+      }
+    }
+    function scheduleLiveAutoListen(delayMs = 850) {
+      clearLiveAutoTimer();
+      if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUseAudioFallback || !isSpeechRecognitionAvailable()) return;
+      state.liveAutoTimerId = setTimeout(() => {
+        state.liveAutoTimerId = 0;
+        if (!isLiveOverlayOpen() || !state.liveAutoListen || state.liveUseAudioFallback) return;
+        if (state.liveRunning || state.liveTtsSpeaking || state.liveAbortCtrl || state.liveAudioRecorder) return;
+        if (state.livePhase === "PAUSED") {
+          startSpeechRecognition();
+        }
+      }, delayMs);
+    }
     function cancelLiveTtsQueue() {
+      state.liveTtsUtteranceId = (state.liveTtsUtteranceId || 0) + 1;
       state.liveTtsQueue = [];
       state.liveTtsSpeaking = false;
       state.liveStreamDone = true;
+      clearLiveAutoTimer();
       if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
       if ("speechSynthesis" in window) {
         try {
-          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-            window.speechSynthesis.cancel();
-          }
+          window.speechSynthesis.cancel();
         } catch (_) {}
       }
     }
     function abortActiveLiveTurn() {
       state.liveTurnSeq = (state.liveTurnSeq || 0) + 1;
+      clearLiveAutoTimer();
       if (state.liveAbortCtrl) {
         try { state.liveAbortCtrl.abort(); } catch (_) {}
         state.liveAbortCtrl = null;
@@ -9460,7 +9498,8 @@
         state.liveTtsQueue = [];
         state.liveTtsSpeaking = false;
         if (state.liveStreamDone) {
-          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : "TAP ORB TO SPEAK");
+          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : (state.liveUseAudioFallback ? "READY • TAP TO RECORD" : "TAP ORB TO SPEAK"));
+          if (!state.liveUseAudioFallback) scheduleLiveAutoListen(650);
         }
         return;
       }
@@ -9468,22 +9507,18 @@
       const next = state.liveTtsQueue.shift();
       if (!next) {
         if (state.liveStreamDone) {
-          setLivePhase("PAUSED", "TAP ORB TO SPEAK");
-          if (state.liveAutoListen && !state.liveUseAudioFallback && isSpeechRecognitionAvailable() && !state.liveRunning) {
-            setTimeout(() => {
-              if (isLiveOverlayOpen() && state.livePhase === "PAUSED" && !state.liveRunning && !state.liveTtsSpeaking && state.liveAutoListen) {
-                startSpeechRecognition();
-              }
-            }, 420);
-          }
+          setLivePhase("PAUSED", state.liveUseAudioFallback ? "READY • TAP TO RECORD" : "TAP ORB TO SPEAK");
+          if (!state.liveUseAudioFallback) scheduleLiveAutoListen(900);
         }
         return;
       }
 
       // Release mic before speaking so mobile devices route audio to loudspeaker instead of quiet earpiece
+      clearLiveAutoTimer();
       if (state.liveRunning) stopLiveListening();
       if (state.liveAudioRecorder) stopLiveAudioCapture(true);
 
+      const myUttId = (state.liveTtsUtteranceId = (state.liveTtsUtteranceId || 0) + 1);
       const utt = new SpeechSynthesisUtterance(next);
       const v = pickSpeechVoice(state.liveGender);
       if (v) {
@@ -9499,19 +9534,22 @@
       setLivePhase("SPEAKING", "SPEAKING • TAP ORB TO INTERRUPT");
 
       let finished = false;
-      const finishChunk = () => {
-        if (finished) return;
+      const finishChunk = (fromWatchdog = false) => {
+        if (finished || myUttId !== state.liveTtsUtteranceId) return;
         finished = true;
         if (state.liveTtsWatchdogId) { clearTimeout(state.liveTtsWatchdogId); state.liveTtsWatchdogId = 0; }
+        if (fromWatchdog && "speechSynthesis" in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
         state.liveTtsSpeaking = false;
         drainLiveTtsQueue();
       };
-      utt.onend = finishChunk;
-      utt.onerror = finishChunk;
+      utt.onend = () => finishChunk(false);
+      utt.onerror = () => finishChunk(false);
       // Watchdog prevents stuck SPEAKING state on iOS/Android PWAs when onend silently drops
       const maxWaitMs = Math.max(5000, Math.min(24000, next.length * 125));
       if (state.liveTtsWatchdogId) clearTimeout(state.liveTtsWatchdogId);
-      state.liveTtsWatchdogId = setTimeout(finishChunk, maxWaitMs);
+      state.liveTtsWatchdogId = setTimeout(() => finishChunk(true), maxWaitMs);
 
       try {
         if (typeof window.speechSynthesis.resume === "function") {
@@ -9519,7 +9557,7 @@
         }
         window.speechSynthesis.speak(utt);
       } catch (_) {
-        finishChunk();
+        finishChunk(false);
       }
     }
 
@@ -9539,7 +9577,11 @@
         startLiveAudioCapture();
         return;
       }
+      clearLiveAutoTimer();
       stopLiveListening();
+      if ("speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
       setLiveErrorHint("");
       let rec;
       try { rec = new SR(); } catch (_) {
@@ -9560,6 +9602,7 @@
       setLivePhase("LISTENING", "LISTENING...");
 
       rec.onresult = (e) => {
+        if (state.recognition !== rec) return;
         let interim = "", finalTxt = "";
         for (let i = e.resultIndex || 0; i < (e.results?.length || 0); i++) {
           const r = e.results[i];
@@ -9569,6 +9612,8 @@
         }
         latestTranscript = (finalTxt || interim).trim();
         if (latestTranscript) {
+          state.liveNoSpeechRetries = 0;
+          state.liveStartRetries = 0;
           document.getElementById("liveUserCaption").textContent = "You: " + latestTranscript;
         }
         if (finalTxt.trim() && !handled) {
@@ -9579,20 +9624,25 @@
       };
 
       rec.onerror = (e) => {
+        if (state.recognition !== rec) return;
         const code = e?.error || "";
         stopLiveListening();
         if (handled || code === "aborted") return;
         if (code === "no-speech") {
           setLivePhase("PAUSED", "DIDN'T HEAR • TAP TO SPEAK");
+          if (state.liveAutoListen && (state.liveNoSpeechRetries || 0) < 1) {
+            state.liveNoSpeechRetries = (state.liveNoSpeechRetries || 0) + 1;
+            scheduleLiveAutoListen(600);
+          }
           return;
         }
-        if (["service-not-allowed", "not-allowed", "audio-capture", "network"].includes(code)) {
-          if (code === "not-allowed" || code === "audio-capture") {
-            setLivePhase("ERROR", "MIC BLOCKED");
-            setLiveErrorHint("Allow Microphone permission in your browser/app settings, or type your question below.");
-            return;
-          }
-          // iOS Safari / standalone PWAs commonly throw service-not-allowed or network on SpeechRecognition
+        if (code === "not-allowed" || code === "audio-capture") {
+          setLivePhase("ERROR", "MIC BLOCKED");
+          setLiveErrorHint("Allow Microphone permission in your browser/app settings, or type your question below.");
+          return;
+        }
+        if (code === "service-not-allowed") {
+          // iOS Safari / standalone PWAs commonly throw service-not-allowed on SpeechRecognition
           if (isLiveAudioRecorderAvailable()) {
             state.liveUseAudioFallback = true;
             updateLiveModeHint();
@@ -9603,26 +9653,42 @@
             return;
           }
         }
+        if (code === "network") {
+          setLivePhase("PAUSED", "TAP ORB TO SPEAK");
+          setLiveErrorHint("Speech service hiccuped — tap the orb to speak again.");
+          return;
+        }
         setLivePhase("ERROR", "MIC ERROR");
-        setLiveErrorHint(`Voice recognition error (${code || "unknown"}). Try typing below.`);
+        setLiveErrorHint(`Voice recognition error (${code || "unknown"}). Tap orb to retry or type below.`);
       };
 
       rec.onend = () => {
+        if (state.recognition !== rec) return;
         const stillRunning = state.liveRunning;
         if (stillRunning) stopLiveListening();
         if (!handled && latestTranscript.trim()) {
           handled = true;
           handleLiveSpokenTurn(latestTranscript.trim());
+        } else if (!handled && isLiveOverlayOpen() && state.livePhase === "LISTENING") {
+          setLivePhase("PAUSED", "TAP ORB TO SPEAK");
         }
       };
 
       try {
         rec.start();
-      } catch (_) {
+        state.liveStartRetries = 0;
+      } catch (startErr) {
         stopLiveListening();
-        state.liveUseAudioFallback = true;
-        updateLiveModeHint();
-        startLiveAudioCapture();
+        // Mobile browsers often throw InvalidStateError briefly while releasing audio after TTS
+        if ((startErr?.name === "InvalidStateError" || /already started/i.test(String(startErr?.message || ""))) && (state.liveStartRetries || 0) < 2) {
+          state.liveStartRetries = (state.liveStartRetries || 0) + 1;
+          setLivePhase("PAUSED", "RECONNECTING MIC...");
+          scheduleLiveAutoListen(750);
+          return;
+        }
+        state.liveStartRetries = 0;
+        setLivePhase("PAUSED", "TAP ORB TO SPEAK");
+        setLiveErrorHint("Tap the orb to start listening for your next question.");
       }
     }
 
@@ -9827,7 +9893,8 @@
         state.liveStreamDone = true;
         flushCompleteSentences(true);
         if (!state.liveTtsSpeaking && state.liveTtsQueue.length === 0) {
-          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : "TAP ORB TO SPEAK");
+          setLivePhase("PAUSED", state.liveMuted ? "MUTED • READY" : (state.liveUseAudioFallback ? "READY • TAP TO RECORD" : "TAP ORB TO SPEAK"));
+          if (!state.liveUseAudioFallback) scheduleLiveAutoListen(850);
         }
         // Save AI reply in background so TTS never waits on Firestore
         convSavePromise.then((convId) => {
@@ -9836,9 +9903,10 @@
       } catch (err) {
         if (turnSeq !== state.liveTurnSeq || ctrl.signal.aborted) return;
         state.liveStreamDone = true;
+        state.liveTtsSpeaking = false;
         setLivePhase("ERROR", "COULD NOT REACH AI");
         document.getElementById("liveAiCaption").textContent = err.message || "Error connecting to AI.";
-        setLiveErrorHint("Check your connection and try again, or verify AI server credentials on this host.");
+        setLiveErrorHint("Tap the orb to try again, or check your connection.");
       } finally {
         if (state.liveAbortCtrl === ctrl) state.liveAbortCtrl = null;
       }

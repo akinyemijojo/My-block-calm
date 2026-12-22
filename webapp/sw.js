@@ -1,4 +1,4 @@
-const CACHE_NAME = "block-master-pwa-v18";
+const CACHE_NAME = "block-master-pwa-v19";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

@@ -107,10 +107,19 @@ module.exports = async function handler(req, res) {
 
   const stream = Boolean(payload.stream);
   const isVoiceTurn = Boolean(payload.isVoiceTurn);
+  const isExtraction = Boolean(payload.isExtraction);
   const action = stream ? "streamGenerateContent?alt=sse" : "generateContent";
-  const perModelTimeoutMs = isVoiceTurn ? 20000 : (stream ? 45000 : 45000);
+  const hasBothTiers = Boolean(geminiApiKey && appCheckDebugToken && appCheckDebugToken !== "configure_in_secrets");
   const requestStartedAt = Date.now();
-  const totalBudgetMs = isVoiceTurn ? 42000 : 54000;
+  const totalBudgetMs = isVoiceTurn ? 38000 : 54000;
+  const perModelTimeoutMs = isVoiceTurn
+    ? (hasBothTiers ? 11000 : 16000)
+    : isExtraction
+      ? (hasBothTiers ? 18000 : 24000)
+      : (hasBothTiers ? 22000 : 28000);
+  const firebaseTierBudgetMs = hasBothTiers
+    ? (isVoiceTurn ? 20000 : 30000)
+    : totalBudgetMs;
   let clientClosed = false;
   req.on("close", () => {
     if (!res.writableEnded) clientClosed = true;
@@ -118,6 +127,10 @@ module.exports = async function handler(req, res) {
 
   function remainingMs() {
     return Math.max(0, totalBudgetMs - (Date.now() - requestStartedAt));
+  }
+
+  function firebaseRemainingMs() {
+    return Math.max(0, Math.min(remainingMs(), firebaseTierBudgetMs - (Date.now() - requestStartedAt)));
   }
 
   async function fetchWithTimeout(url, opts, timeoutMs) {
@@ -170,19 +183,26 @@ module.exports = async function handler(req, res) {
 
   try {
     if (appCheckDebugToken && appCheckDebugToken !== "configure_in_secrets") {
-      const appCheckToken = await getFirebaseAppCheckToken(appCheckDebugToken);
+      let appCheckToken = "";
+      try {
+        appCheckToken = await getFirebaseAppCheckToken(appCheckDebugToken);
+      } catch (acErr) {
+        if (!geminiApiKey) throw acErr;
+      }
       const models = isVoiceTurn
         ? ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash"]
-        : ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+        : isExtraction
+          ? ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]
+          : ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
       let lastStatus = 502;
       let lastDetail = "";
 
-      for (const model of models) {
+      if (appCheckToken) for (const model of models) {
         if (clientClosed) return;
-        const budgetLeft = remainingMs();
+        const budgetLeft = firebaseRemainingMs();
         if (budgetLeft < 4000) {
           lastStatus = 504;
-          lastDetail = lastDetail || "AI request budget exhausted before response completed.";
+          lastDetail = lastDetail || "Primary AI tier budget reached; switching to fallback.";
           break;
         }
         const modelTimeout = Math.min(perModelTimeoutMs, budgetLeft);
@@ -203,7 +223,7 @@ module.exports = async function handler(req, res) {
           }, modelTimeout);
 
           if (upstream.status === 400 && modelBody.generationConfig?.responseSchema) {
-            const retryLeft = remainingMs();
+            const retryLeft = firebaseRemainingMs();
             if (retryLeft >= 4000) {
               delete modelBody.generationConfig.responseSchema;
               modelBody.generationConfig.responseMimeType = modelBody.generationConfig.responseMimeType || "application/json";
@@ -245,7 +265,9 @@ module.exports = async function handler(req, res) {
     if (geminiApiKey) {
       const models = isVoiceTurn
         ? ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]
-        : ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+        : isExtraction
+          ? ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+          : ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
       let lastStatus = 502;
       let lastDetail = "";
       for (const model of models) {
@@ -256,10 +278,14 @@ module.exports = async function handler(req, res) {
           lastDetail = lastDetail || "AI request budget exhausted before response completed.";
           break;
         }
-        const modelTimeout = Math.min(perModelTimeoutMs, budgetLeft);
+        const modelTimeout = Math.min(isExtraction ? 22000 : perModelTimeoutMs, budgetLeft);
         const sep = action.includes("?") ? "&" : "?";
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:${action}${sep}key=${encodeURIComponent(geminiApiKey)}`;
         const cleanBody = buildPayloadWithThinking(payload.body, model, isVoiceTurn);
+        if (isExtraction && model.includes("2.5-flash") && !cleanBody.generationConfig?.thinkingConfig) {
+          cleanBody.generationConfig = cleanBody.generationConfig || {};
+          cleanBody.generationConfig.thinkingConfig = { thinkingBudget: 512 };
+        }
         let upstream;
         try {
           upstream = await fetchWithTimeout(url, {
@@ -276,7 +302,7 @@ module.exports = async function handler(req, res) {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(cleanBody)
-              }, Math.min(perModelTimeoutMs, retryLeft));
+              }, Math.min(isExtraction ? 22000 : perModelTimeoutMs, retryLeft));
             }
           }
         } catch (fetchErr) {

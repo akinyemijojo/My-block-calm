@@ -292,22 +292,54 @@ function validatePaymentAmount(tx, plan) {
   if (currency === "USD") {
     return amount >= plan.usdCents;
   }
-  const allowFallback = String(tx.metadata?.allowNgnFallback || "") === "1";
-  if (allowFallback && currency === "NGN") {
-    return amount >= plan.ngnFallbackKobo;
+  if (currency === "NGN") {
+    const planCurrency = String(tx.metadata?.planCurrency || "").toUpperCase();
+    if (planCurrency === "NGN") {
+      return amount >= plan.naira * 100;
+    }
+    const allowFallback = String(tx.metadata?.allowNgnFallback || "") === "1";
+    if (allowFallback) {
+      return amount >= plan.ngnFallbackKobo;
+    }
   }
   return false;
 }
 
-async function callPaystackInitialize({ secretKey, email, plan, callbackUrl, metadata }) {
-  const buildBody = (currency, amount, meta) => ({
+async function callPaystackInitialize({ secretKey, email, plan, callbackUrl, metadata, currency = "USD" }) {
+  const requestedCurrency = String(currency || "USD").toUpperCase() === "NGN" ? "NGN" : "USD";
+  const buildBody = (curr, amount, channels, meta) => ({
     email,
     amount: String(amount),
-    currency,
+    currency: curr,
     callback_url: callbackUrl,
-    channels: ["card", "apple_pay", "bank", "bank_transfer", "ussd", "qr", "mobile_money"],
+    channels,
     metadata: meta
   });
+
+  if (requestedCurrency === "NGN") {
+    const ngnKobo = plan.naira * 100;
+    const ngnMeta = { ...metadata, planCurrency: "NGN", requestedNaira: String(plan.naira) };
+    const resp = await fetch("https://api.paystack.co/transaction/initialize", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(buildBody("NGN", ngnKobo, ["card", "bank", "bank_transfer", "ussd", "qr", "mobile_money"], ngnMeta))
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (resp.ok && json.status && json.data?.authorization_url) {
+      return {
+        authorizationUrl: json.data.authorization_url,
+        reference: json.data.reference,
+        currency: "NGN",
+        amountMinor: ngnKobo,
+        amountDisplay: `₦${plan.naira.toLocaleString("en-NG")}`,
+        fallbackNote: ""
+      };
+    }
+    throw new Error(json.message || `Paystack Naira initialization failed (${resp.status})`);
+  }
 
   let resp = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST",
@@ -315,7 +347,7 @@ async function callPaystackInitialize({ secretKey, email, plan, callbackUrl, met
       Authorization: `Bearer ${secretKey}`,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(buildBody("USD", plan.usdCents, metadata))
+    body: JSON.stringify(buildBody("USD", plan.usdCents, ["card", "apple_pay", "bank", "bank_transfer", "ussd", "qr", "mobile_money"], metadata))
   });
   let json = await resp.json().catch(() => ({}));
   if (resp.ok && json.status && json.data?.authorization_url) {
@@ -339,7 +371,7 @@ async function callPaystackInitialize({ secretKey, email, plan, callbackUrl, met
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify(buildBody("NGN", plan.ngnFallbackKobo, ngnMetadata))
+      body: JSON.stringify(buildBody("NGN", plan.ngnFallbackKobo, ["card", "apple_pay", "bank", "bank_transfer", "ussd", "qr", "mobile_money"], ngnMetadata))
     });
     json = await resp.json().catch(() => ({}));
     if (resp.ok && json.status && json.data?.authorization_url) {
@@ -698,7 +730,8 @@ async function handler(req, res) {
       res.status(400).json({ error: "INVALID_PLAN", message: "Choose weekly, monthly, or yearly." });
       return;
     }
-    const source = ["android", "pwa", "landing"].includes(String(body?.source || "")) ? body.source : "pwa";
+    const source = ["android", "pwa", "landing", "pricing_page"].includes(String(body?.source || "")) ? body.source : "pwa";
+    const currency = String(body?.currency || "USD").toUpperCase() === "NGN" ? "NGN" : "USD";
     const baseUrl = getBaseUrl(req);
     const callbackUrl = baseUrl ? `${baseUrl}/api/paystack?action=callback&source=${encodeURIComponent(source)}` : undefined;
 
@@ -707,6 +740,7 @@ async function handler(req, res) {
         secretKey,
         email: verified.email,
         plan,
+        currency,
         callbackUrl,
         metadata: {
           userId: verified.uid,
@@ -738,19 +772,22 @@ async function handler(req, res) {
       res.status(400).json({ error: "INVALID_PLAN", message: "Choose weekly, monthly, or yearly." });
       return;
     }
+    const source = ["landing", "pricing_page"].includes(String(body?.source || "")) ? body.source : "landing";
+    const currency = String(body?.currency || "USD").toUpperCase() === "NGN" ? "NGN" : "USD";
     const baseUrl = getBaseUrl(req);
-    const callbackUrl = baseUrl ? `${baseUrl}/api/paystack?action=callback&source=landing` : undefined;
+    const callbackUrl = baseUrl ? `${baseUrl}/api/paystack?action=callback&source=${encodeURIComponent(source)}` : undefined;
     try {
       const initResult = await callPaystackInitialize({
         secretKey,
         email,
         plan,
+        currency,
         callbackUrl,
         metadata: {
           userId: "",
           userEmail: email,
           planId: plan.id,
-          source: "landing"
+          source
         }
       });
       res.status(200).json({

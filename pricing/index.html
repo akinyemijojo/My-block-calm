@@ -4,11 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Block Master Pricing — Free &amp; Pro Plans | by AJO</title>
-  <meta name="description" content="Compare Block Master Free and Pro subscriptions in Naira (OPay transfer) or US Dollars ($ USD via Paystack). Weekly, Monthly, and Yearly plans for builders, engineers, and contractors." />
+  <meta name="description" content="Compare Block Master Free and Pro subscriptions in Naira (instant Paystack or OPay transfer fallback) or US Dollars ($ USD via Paystack). Weekly, Monthly, and Yearly plans." />
+  <link rel="canonical" href="https://my-block-calm.vercel.app/pricing" />
   <meta property="og:title" content="Block Master Pricing — Free &amp; Pro Plans" />
-  <meta property="og:description" content="Start free forever or upgrade to Block Master Pro with Naira (OPay) or USD (Paystack)." />
+  <meta property="og:description" content="Start free forever or upgrade to Block Master Pro instantly via Paystack (Naira &amp; USD), with OPay transfer backup if needed." />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://my-block-calm.vercel.app/pricing" />
+  <meta property="og:site_name" content="Block Master by AJO" />
+  <meta property="og:image" content="https://my-block-calm.vercel.app/og-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Block Master Pricing — Free &amp; Pro Plans" />
+  <meta name="twitter:description" content="Free forever core calculator. Pro from ₦500/week ($1.00 USD) via Paystack with OPay backup." />
+  <meta name="twitter:image" content="https://my-block-calm.vercel.app/og-preview.png" />
   <meta name="theme-color" content="#06080D" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/webapp/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/webapp/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -781,12 +791,12 @@
         <div class="pricing-head">
           <span class="section-kicker">Block Master Pricing</span>
           <h1>Simple Pricing. Built for Every Site.</h1>
-          <p>Start free forever on Android, iPhone, or Desktop. Upgrade anytime in <strong>Naira (&#8358; via OPay)</strong> or <strong>US Dollars ($ USD via Paystack)</strong>.</p>
+          <p>Start free forever on Android, iPhone, or Desktop. Upgrade anytime with instant <strong>Paystack checkout in Naira (&#8358;) or US Dollars ($ USD)</strong> &mdash; with <strong>OPay bank transfer</strong> ready as a backup.</p>
         </div>
 
         <div class="currency-switch-wrap">
           <div class="currency-switch" role="group" aria-label="Select currency">
-            <button type="button" class="currency-btn active" id="currBtnNgn" onclick="setPricingCurrency('opay')">&#8358; Naira (OPay)</button>
+            <button type="button" class="currency-btn active" id="currBtnNgn" onclick="setPricingCurrency('ngn')">&#8358; Naira (Paystack)</button>
             <button type="button" class="currency-btn" id="currBtnUsd" onclick="setPricingCurrency('usd')">$ Dollars (Paystack)</button>
           </div>
         </div>
@@ -816,7 +826,7 @@
           <!-- Pro Plan -->
           <div class="price-card featured">
             <div>
-              <span class="price-pill" id="proMethodPill">OPay (&#8358; Naira) &bull; Instant/Verified</span>
+              <span class="price-pill" id="proMethodPill">Paystack (&#8358; Naira) &bull; Auto Activation</span>
               <h2 style="font-size:24px;color:var(--white);">Block Master Pro</h2>
 
               <div class="billing-cycle-switch" role="group" aria-label="Select Pro billing cycle">
@@ -846,14 +856,14 @@
         </div>
 
         <div class="trust-reassure">
-          <span><strong>&#10003;</strong> Instant Paystack USD activation</span>
-          <span><strong>&#10003;</strong> Encrypted OPay Naira transfer</span>
+          <span><strong>&#10003;</strong> Instant Paystack Naira &amp; USD activation</span>
+          <span><strong>&#10003;</strong> OPay bank transfer backup</span>
           <span><strong>&#10003;</strong> Android + Web included</span>
           <span><strong>&#10003;</strong> Cancel anytime, no hidden fees</span>
         </div>
 
         <p class="transfer-note">
-          Pay in <strong>Naira (&#8358;)</strong> via encrypted OPay transfer from any Nigerian bank inside the app, or <strong>$ USD</strong> worldwide via <strong>Paystack</strong> (Visa, Mastercard, Amex &amp; Apple Pay) for automatic activation.
+          Pay first via <strong>Paystack</strong> in <strong>Naira (&#8358;)</strong> (card, transfer, USSD &amp; bank) or <strong>$ USD</strong> worldwide for automatic activation. Having trouble paying in Naira on Paystack? Switch to our <strong>OPay bank transfer fallback</strong> inside checkout.
         </p>
       </div>
     </section>
@@ -889,8 +899,8 @@
 
         <div class="info-grid" data-reveal="true">
           <div class="info-card">
-            <h3>Paying in Naira (&#8358; via OPay Transfer)</h3>
-            <p>Sign in with Google inside Block Master under <strong>Settings &rarr; Upgrade to Block Master Pro</strong> to view the AES-256 encrypted receiving account, transfer Weekly (&#8358;500), Monthly (&#8358;1,500), or Yearly (&#8358;15,000), and submit your bank reference for verification.</p>
+            <h3>Paying in Naira (Paystack First + OPay Backup)</h3>
+            <p>Pay Weekly (&#8358;500), Monthly (&#8358;1,500), or Yearly (&#8358;15,000) directly with <strong>Paystack</strong> (card, bank transfer, or USSD) for instant auto-unlock. If Paystack ever gives you an issue, switch to the built-in <strong>OPay bank transfer fallback</strong> inside checkout or under <strong>Settings &rarr; Upgrade to Block Master Pro</strong>.</p>
           </div>
           <div class="info-card">
             <h3>Paying in US Dollars ($ USD via Paystack)</h3>
@@ -937,10 +947,7 @@
     <div class="container">
       <div class="footer-social-bar">
         <span class="footer-social-title">Connect with Block Master by AJO</span>
-        <div class="footer-social-icons" role="group" aria-label="Social media and support links">
-          <a class="social-icon-link" href="https://instagram.com/campussurvivors" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
-          </a>
+        <div class="footer-social-icons" role="group" aria-label="Support links">
           <a class="social-icon-link" href="https://wa.me/2349018028139" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Support" title="WhatsApp">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
           </a>
@@ -955,8 +962,8 @@
       <div class="footer-inner">
         <div>&copy; <span id="yearNow">2026</span> <strong>AJO Studio</strong> &bull; Block Master. <a href="/" style="color:var(--blue-400);">Back to Home</a></div>
         <div class="footer-legal">
-          <button type="button" onclick="openLegalModal('privacy')">Privacy Policy</button>
-          <button type="button" onclick="openLegalModal('terms')">Terms</button>
+          <a href="/privacy" style="color:inherit;font-size:inherit;font-weight:600;">Privacy Policy</a>
+          <a href="/terms" style="color:inherit;font-size:inherit;font-weight:600;">Terms</a>
           <button type="button" onclick="openLegalModal('disclaimer')">Engineering Disclaimer</button>
         </div>
       </div>
@@ -1005,7 +1012,7 @@
     };
 
     let selectedBillingPlan = "monthly";
-    let selectedModalMethod = "opay"; // "opay" | "usd"
+    let selectedModalMethod = "ngn"; // "ngn" (Paystack Naira) | "usd" (Paystack USD) | "opay" (Fallback bank transfer)
     let lastLandingPaystackRef = "";
 
     document.getElementById("yearNow").textContent = new Date().getFullYear();
@@ -1130,7 +1137,9 @@
         document.getElementById("currBtnNgn").classList.toggle("active", !isUsd);
         document.getElementById("currBtnUsd").classList.toggle("active", isUsd);
         document.getElementById("freePriceDisplay").textContent = isUsd ? "$0" : "₦0";
-        document.getElementById("proMethodPill").textContent = isUsd ? "Paystack ($ USD) • Auto Activation" : "OPay (₦ Naira) • Bank Transfer";
+        document.getElementById("proMethodPill").textContent = isUsd
+          ? "Paystack ($ USD) • Auto Activation"
+          : "Paystack (₦ Naira) • Auto Activation";
         priceEl.textContent = isUsd ? plan.usdText : plan.priceText;
         document.getElementById("proPeriodDisplay").textContent = isUsd
           ? `${plan.period} • ${plan.priceText} Naira`
@@ -1149,7 +1158,7 @@
     }
 
     function setPricingCurrency(method) {
-      selectedModalMethod = method === "usd" ? "usd" : "opay";
+      selectedModalMethod = method === "usd" ? "usd" : (method === "opay" ? "opay" : "ngn");
       updatePricingUI(true);
     }
 
@@ -1177,33 +1186,36 @@
     }
 
     function setSubscriptionModalMethod(method) {
-      selectedModalMethod = method === "opay" ? "opay" : "usd";
+      selectedModalMethod = method === "opay" ? "opay" : (method === "usd" ? "usd" : "ngn");
       updatePricingUI();
       openSubscriptionModal();
     }
 
-    async function startLandingPaystackUsd() {
+    async function startLandingPaystack(currency) {
+      const curr = currency === "USD" ? "USD" : "NGN";
       const plan = PRO_PLANS[selectedBillingPlan] || PRO_PLANS.monthly;
       const emailEl = document.getElementById("landingPaystackEmail");
       const statusEl = document.getElementById("landingPaystackStatus");
       const btn = document.getElementById("landingPaystackBtn");
+      const fallbackBox = document.getElementById("landingOpayFallbackBox");
       const email = (emailEl ? emailEl.value : "").trim().toLowerCase();
+      const labelAmt = curr === "NGN" ? `${plan.priceText} Naira` : `${plan.usdText} USD`;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
         if (statusEl) { statusEl.style.color = "#DC2626"; statusEl.textContent = "Please enter the email address you use in Block Master."; }
         return;
       }
-      if (btn) { btn.disabled = true; btn.textContent = "Preparing USD Checkout..."; }
+      if (btn) { btn.disabled = true; btn.textContent = `Preparing ${curr === "NGN" ? "Naira" : "USD"} Checkout...`; }
       if (statusEl) { statusEl.style.color = "#2563EB"; statusEl.textContent = "Connecting to Paystack..."; }
       try {
         const base = await resolveLandingPaystackApiBase();
         const resp = await fetch(`${base}/api/paystack?action=initialize_guest`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ planId: plan.id, email, source: "pricing_page" })
+          body: JSON.stringify({ planId: plan.id, email, currency: curr, source: "pricing_page" })
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || !data.authorizationUrl) {
-          throw new Error(data.message || data.error || "Could not start Paystack USD checkout.");
+          throw new Error(data.message || data.error || `Could not start Paystack ${curr === "NGN" ? "Naira" : "USD"} checkout.`);
         }
         lastLandingPaystackRef = data.reference || "";
         const verifyWrap = document.getElementById("landingVerifyWrap");
@@ -1214,15 +1226,23 @@
           statusEl.style.color = "#059669";
           statusEl.textContent = data.fallbackNote
             ? `${data.fallbackNote} Opening checkout window...`
-            : `Paystack ${data.amountDisplay || plan.usdText} checkout opened! Complete payment in the Paystack tab, then tap Verify below.`;
+            : `Paystack ${data.amountDisplay || labelAmt} checkout opened! Complete payment in the Paystack tab, then tap Verify below.`;
         }
         const pop = window.open(data.authorizationUrl, "_blank", "noopener,noreferrer");
         if (!pop) window.location.href = data.authorizationUrl;
       } catch (err) {
-        if (statusEl) { statusEl.style.color = "#DC2626"; statusEl.textContent = err.message || "Could not start Paystack checkout."; }
+        if (statusEl) {
+          statusEl.style.color = "#DC2626";
+          statusEl.textContent = `${err.message || "Could not start Paystack checkout."} ${curr === "NGN" ? "You can use OPay bank transfer below instead." : ""}`;
+        }
+        if (fallbackBox) fallbackBox.style.borderColor = "#F59E0B";
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = `Pay ${plan.usdText} USD Now (Paystack)`; }
+        if (btn) { btn.disabled = false; btn.textContent = curr === "NGN" ? `Pay ${plan.priceText} Now (Paystack)` : `Pay ${plan.usdText} USD Now (Paystack)`; }
       }
+    }
+
+    async function startLandingPaystackUsd() {
+      return startLandingPaystack("USD");
     }
 
     async function verifyLandingPaystackUsd() {
@@ -1246,7 +1266,7 @@
           throw new Error(data.message || data.error || "Payment not yet completed.");
         }
         if (statusEl) { statusEl.style.color = "#059669"; statusEl.textContent = data.message || "Payment verified! Your Pro access is active."; }
-        showToast("USD Payment Verified!");
+        showToast("Payment Verified!");
       } catch (err) {
         if (statusEl) { statusEl.style.color = "#DC2626"; statusEl.textContent = err.message || "Could not verify payment."; }
       }
@@ -1258,29 +1278,49 @@
       const body = encodeURIComponent(`Hello AJO,\n\nI just sent ${plan.priceText} for Block Master ${plan.label}.\nMy Google sign-in email is: \nBank / Wallet I sent from: \nSender Account Name: \nTransaction Reference / Session ID: `);
       document.getElementById("legalModalTitle").textContent = `Subscribe to Pro — ${plan.label} (${plan.priceText} / ${plan.usdText} USD)`;
 
+      const isNgn = selectedModalMethod === "ngn";
+      const isUsd = selectedModalMethod === "usd";
       const switcherHtml = `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
-          <button type="button" onclick="setSubscriptionModalMethod('opay')" class="btn ${selectedModalMethod === "opay" ? "btn-blue" : "btn-white"}" style="padding:10px;font-size:13px;">
-            OPay Transfer (${plan.priceText})
+          <button type="button" onclick="setSubscriptionModalMethod('ngn')" class="btn ${isNgn || selectedModalMethod === "opay" ? "btn-blue" : "btn-white"}" style="padding:10px;font-size:13px;">
+            Pay in Naira (${plan.priceText})
           </button>
-          <button type="button" onclick="setSubscriptionModalMethod('usd')" class="btn ${selectedModalMethod === "usd" ? "btn-blue" : "btn-white"}" style="padding:10px;font-size:13px;">
+          <button type="button" onclick="setSubscriptionModalMethod('usd')" class="btn ${isUsd ? "btn-blue" : "btn-white"}" style="padding:10px;font-size:13px;">
             Pay in Dollars (${plan.usdText} USD)
           </button>
         </div>
       `;
 
-      if (selectedModalMethod === "usd") {
+      if (isNgn || isUsd) {
+        const currArg = isNgn ? "NGN" : "USD";
+        const heading = isNgn
+          ? "Instant Naira Payment via Paystack (Recommended):"
+          : "International Payment in US Dollars ($ USD via Paystack):";
+        const methodsDesc = isNgn
+          ? "Card, Bank Transfer, USSD, or Bank Account. Activates Pro automatically in seconds once paid."
+          : "Visa, Mastercard, American Express &amp; Apple Pay worldwide. Activates automatically in seconds once paid.";
+        const ctaLabel = isNgn
+          ? `Pay ${plan.priceText} Now (Paystack)`
+          : `Pay ${plan.usdText} USD Now (Paystack)`;
+        const fallbackHtml = isNgn ? `
+          <div id="landingOpayFallbackBox" style="margin-top:14px;padding:12px;border-radius:12px;border:1px dashed #CBD5E1;background:#F8FAFC;text-align:center;">
+            <div style="font-size:12px;color:#475569;margin-bottom:6px;">Having trouble paying with Paystack?</div>
+            <button type="button" class="btn btn-white" style="width:100%;padding:9px 12px;font-size:12.5px;" onclick="setSubscriptionModalMethod('opay')">
+              Try OPay Bank Transfer Instead (${plan.priceText})
+            </button>
+          </div>
+        ` : "";
         document.getElementById("legalModalBody").innerHTML = `
           ${switcherHtml}
-          <p><strong>International Payment in US Dollars ($ USD via Paystack):</strong></p>
+          <p><strong>${heading}</strong></p>
           <div class="transfer-box">
-            <div><strong>Selected Plan:</strong> ${plan.label} (${plan.usdText} USD &bull; ${plan.period.replace("/ ", "")})</div>
-            <div style="margin-top:4px;"><strong>Accepted Methods:</strong> Visa, Mastercard, American Express &amp; Apple Pay worldwide. Activates automatically in seconds once paid.</div>
+            <div><strong>Selected Plan:</strong> ${plan.label} (${isNgn ? plan.priceText : `${plan.usdText} USD`} &bull; ${plan.period.replace("/ ", "")})</div>
+            <div style="margin-top:4px;"><strong>Accepted Methods:</strong> ${methodsDesc}</div>
           </div>
           <div style="margin-top:12px;">
             <label for="landingPaystackEmail" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#0F172A;">Your Block Master Sign-In Email (where Pro unlocks)</label>
             <input id="landingPaystackEmail" type="email" placeholder="e.g. yourname@gmail.com" style="width:100%;padding:12px;border-radius:10px;border:1px solid #CBD5E1;font-size:14px;margin-bottom:10px;" />
-            <button type="button" id="landingPaystackBtn" class="btn btn-blue" style="width:100%;" onclick="startLandingPaystackUsd()">Pay ${plan.usdText} USD Now (Paystack)</button>
+            <button type="button" id="landingPaystackBtn" class="btn btn-blue" style="width:100%;" onclick="startLandingPaystack('${currArg}')">${ctaLabel}</button>
           </div>
           <div id="landingVerifyWrap" style="margin-top:12px;padding:10px;border-radius:10px;border:1px solid #CBD5E1;background:#F8FAFC;${lastLandingPaystackRef ? "" : "display:none;"}">
             <label for="landingPaystackRefInput" style="display:block;font-size:11.5px;font-weight:700;margin-bottom:4px;color:#334155;">Paystack Reference</label>
@@ -1290,11 +1330,12 @@
             </div>
           </div>
           <div id="landingPaystackStatus" style="margin-top:10px;font-size:12.5px;font-weight:600;"></div>
+          ${fallbackHtml}
         `;
       } else {
         document.getElementById("legalModalBody").innerHTML = `
           ${switcherHtml}
-          <p><strong>Easy Naira Transfer From Any Nigerian Bank or Mobile Wallet (OPay):</strong></p>
+          <p><strong>Backup Option — OPay Naira Bank Transfer:</strong></p>
           <div class="transfer-box">
             <div><strong>Encrypted Receiving Account:</strong> To protect privacy and prevent tampering, receiving bank details are <strong>AES-256 encrypted</strong> and revealed only after you sign in with Google inside the Android app or Web App under <strong>Settings &rarr; Upgrade to Block Master Pro</strong>.</div>
             <div style="margin-top:6px;"><strong>Supported Senders:</strong> Transfer ${plan.priceText} easily from any Nigerian bank or mobile wallet app once signed in.</div>
@@ -1303,6 +1344,11 @@
           <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
             <a href="mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}" class="btn btn-blue" style="flex:1;">Email Proof (${SUPPORT_EMAIL})</a>
             <a href="https://wa.me/${SUPPORT_WHATSAPP_INTL}?text=${body}" target="_blank" rel="noopener noreferrer" class="btn btn-white" style="flex:1;">Send on WhatsApp</a>
+          </div>
+          <div style="margin-top:12px;text-align:center;">
+            <button type="button" class="btn btn-white" style="width:100%;padding:9px 12px;font-size:12.5px;" onclick="setSubscriptionModalMethod('ngn')">
+              &larr; Back to Instant Paystack Naira (${plan.priceText})
+            </button>
           </div>
         `;
       }

@@ -13,6 +13,8 @@ INDEX_FILE = os.path.join(BASE_DIR, 'index.html')
 LOGIN_FILE = os.path.join(BASE_DIR, 'login', 'index.html')
 PRICING_FILE = os.path.join(BASE_DIR, 'pricing', 'index.html')
 NEWSLETTER_FILE = os.path.join(BASE_DIR, 'newsletter', 'index.html')
+PRIVACY_FILE = os.path.join(BASE_DIR, 'privacy', 'index.html')
+TERMS_FILE = os.path.join(BASE_DIR, 'terms', 'index.html')
 LOCAL_APK_FILE = os.path.join(BASE_DIR, 'app-debug.apk')
 APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', 'APK_DOWNLOAD', 'app-debug.apk'))
 FALLBACK_APK_FILE = os.path.abspath(os.path.join(BASE_DIR, '..', '.build-outputs', 'app-debug.apk'))
@@ -390,6 +392,16 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self._send_html_headers(os.path.getsize(NEWSLETTER_FILE))
                 else:
                     self.send_error(404, 'Newsletter Page Not Found')
+            elif req_path in ('/privacy', '/privacy/', '/privacy/index.html'):
+                if os.path.exists(PRIVACY_FILE):
+                    self._send_html_headers(os.path.getsize(PRIVACY_FILE))
+                else:
+                    self.send_error(404, 'Privacy Page Not Found')
+            elif req_path in ('/terms', '/terms/', '/terms/index.html'):
+                if os.path.exists(TERMS_FILE):
+                    self._send_html_headers(os.path.getsize(TERMS_FILE))
+                else:
+                    self.send_error(404, 'Terms Page Not Found')
             elif req_path in ('/signup', '/signup/'):
                 self.send_response(302)
                 self.send_header('Location', '/login?mode=signup')
@@ -452,6 +464,22 @@ class RobustHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     self.wfile.write(content)
                 else:
                     self.send_error(404, 'Newsletter Page Not Found')
+            elif req_path in ('/privacy', '/privacy/', '/privacy/index.html'):
+                if os.path.exists(PRIVACY_FILE):
+                    with open(PRIVACY_FILE, 'rb') as f:
+                        content = f.read()
+                    self._send_html_headers(len(content))
+                    self.wfile.write(content)
+                else:
+                    self.send_error(404, 'Privacy Page Not Found')
+            elif req_path in ('/terms', '/terms/', '/terms/index.html'):
+                if os.path.exists(TERMS_FILE):
+                    with open(TERMS_FILE, 'rb') as f:
+                        content = f.read()
+                    self._send_html_headers(len(content))
+                    self.wfile.write(content)
+                else:
+                    self.send_error(404, 'Terms Page Not Found')
             elif req_path in ('/signup', '/signup/'):
                 self.send_response(302)
                 self.send_header('Location', '/login?mode=signup')

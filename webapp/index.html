@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Block Master — Web App</title>
   <meta name="description" content="Block Master by AJO — 3D Sandcrete Block Calculator, Naira BOQ, PDF/Word Reports &amp; BlockMaster AI." />
+  <link rel="canonical" href="https://my-block-calm.vercel.app/webapp/" />
+  <meta property="og:title" content="Block Master — Web App" />
+  <meta property="og:description" content="3D Sandcrete Block Calculator, Naira BOQ, PDF/Word Reports &amp; Live AI Site Assistant." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://my-block-calm.vercel.app/og-preview.png" />
   <meta name="theme-color" content="#090A0F" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -111,13 +116,13 @@
 
     @media (min-width: 1024px) {
       #appShell, .ai-shell, .live-shell {
-        max-width: 960px;
+        max-width: 1120px;
       }
       #mainContent {
-        padding: 20px 24px 92px;
+        padding: 22px 32px 96px;
       }
       #dashFab {
-        right: max(22px, calc(50% - 456px));
+        right: max(24px, calc(50% - 532px));
       }
     }
     @media (min-width: 680px) {
@@ -1559,7 +1564,7 @@
       activeProject: createDefaultProject(""),
       entitlement: { isAdmin: false, isProActive: false, activePlanId: "", expiresAtMs: 0 },
       billingInfo: { bankName: "OPay (OPay Digital Services Ltd / Paycom)", accountNumber: "", accountName: "Akinyemi Joseph Olusegun", whatsappNumber: "" },
-      payMethodTab: "usd", // usd | opay
+      payMethodTab: "ngn", // ngn (Paystack Naira) | usd (Paystack USD) | opay (Fallback bank transfer)
       pendingPaystackRef: (localStorage.getItem("bm_pending_paystack_ref") || "").trim(),
       paystackBackendUrl: (localStorage.getItem("bm_paystack_api_base") || "https://my-block-calm.vercel.app").trim(),
       paystackBusy: false,
@@ -3598,6 +3603,17 @@
       try {
         const params = new URLSearchParams(window.location.search);
         const returnedRef = (params.get("payment_ref") || "").trim();
+        const shortcut = (params.get("shortcut") || "").trim().toLowerCase();
+        if (shortcut) {
+          params.delete("shortcut");
+          const cleanQsS = params.toString();
+          window.history.replaceState({}, document.title, window.location.pathname + (cleanQsS ? "?" + cleanQsS : "") + window.location.hash);
+          setTimeout(() => {
+            if (shortcut === "calc") startNewProjectInCalc();
+            else if (shortcut === "ai") openAiOverlay();
+            else if (shortcut === "estimate") switchTab(2);
+          }, 350);
+        }
         if (returnedRef && /^[a-zA-Z0-9._-]{6,100}$/.test(returnedRef)) {
           state.pendingPaystackRef = returnedRef;
           localStorage.setItem("bm_pending_paystack_ref", returnedRef);
@@ -10760,7 +10776,7 @@
           <div class="row-between">
             <div>
               <strong style="font-size:13px;">${adm ? "Admin &bull; Full Feature Access" : (state.entitlement.isProActive ? `Pro Active (${state.entitlement.activePlanId.toUpperCase()})` : "Free Plan &bull; Upgrade to Pro")}</strong>
-              <div style="font-size:11px;color:var(--text-muted);">${adm ? `Pending OPay: ${state.pendingAdminRequests.length} &bull; Paystack USD settings` : "$1/$2/$15 USD (Card/Apple Pay) &bull; &#8358;500/&#8358;1,500/&#8358;15,000 OPay"}</div>
+              <div style="font-size:11px;color:var(--text-muted);">${adm ? `Pending OPay: ${state.pendingAdminRequests.length} &bull; Paystack settings` : "&#8358;500/&#8358;1,500/&#8358;15,000 Paystack (OPay backup) &bull; $1/$2/$15 USD"}</div>
             </div>
             <span>&rsaquo;</span>
           </div>
@@ -11018,12 +11034,20 @@
       }
     };
 
-    /* Paystack USD + OPay Naira Pro Paywall & Admin Portal */
+    /* Paystack Naira/USD + OPay Naira Fallback Pro Paywall & Admin Portal */
     window.selectPwaPayPlan = function (planId) {
       window.__selectedPayPlan = planId;
       const plan = PRO_PLANS[planId] || PRO_PLANS.monthly;
-      const usdBtn = document.getElementById("pwaPaystackBtn");
-      if (usdBtn) usdBtn.textContent = `Pay ${plan.priceUsd} USD Now (Instant Unlock)`;
+      const payBtn = document.getElementById("pwaPaystackBtn");
+      if (payBtn) {
+        payBtn.textContent = state.payMethodTab === "usd"
+          ? `Pay ${plan.priceUsd} USD Now (Instant Unlock)`
+          : `Pay ₦${plan.priceNaira.toLocaleString()} Now (Instant Unlock)`;
+      }
+      const fallbackBtn = document.getElementById("pwaOpayFallbackBtn");
+      if (fallbackBtn) {
+        fallbackBtn.textContent = `Try OPay Bank Transfer Instead (₦${plan.priceNaira.toLocaleString()})`;
+      }
       const opayAmount = document.getElementById("pwaOpayAmountLine");
       if (opayAmount) {
         const code = `BM-${(state.user?.uid || "USER").slice(0, 6).toUpperCase()}`;
@@ -11032,16 +11056,19 @@
     };
 
     window.setPwaPayMethodTab = function (method) {
-      state.payMethodTab = method === "opay" ? "opay" : "usd";
+      state.payMethodTab = method === "opay" ? "opay" : (method === "usd" ? "usd" : "ngn");
       openPaywallModal(window.__lastPaywallReason || "", window.__selectedPayPlan || "monthly");
     };
 
-    window.startPwaPaystackUsd = async function () {
+    window.startPwaPaystack = async function (currency) {
       if (!state.user) { showToast("Please sign in first."); return; }
+      const curr = currency === "USD" ? "USD" : "NGN";
       const plan = PRO_PLANS[window.__selectedPayPlan || "monthly"] || PRO_PLANS.monthly;
       const btn = document.getElementById("pwaPaystackBtn");
       const statusBox = document.getElementById("pwaPaystackStatus");
-      if (btn) { btn.disabled = true; btn.textContent = "Preparing USD Checkout..."; }
+      const fallbackBox = document.getElementById("pwaOpayFallbackBox");
+      const labelAmt = curr === "NGN" ? `₦${plan.priceNaira.toLocaleString()}` : `${plan.priceUsd} USD`;
+      if (btn) { btn.disabled = true; btn.textContent = `Preparing ${curr === "NGN" ? "Naira" : "USD"} Checkout...`; }
       if (statusBox) { statusBox.style.color = "var(--primary)"; statusBox.textContent = "Connecting to Paystack..."; }
       try {
         const apiBase = await resolvePwaPaystackApiBase();
@@ -11053,11 +11080,11 @@
             "Content-Type": "application/json",
             Authorization: `Bearer ${idToken}`
           },
-          body: JSON.stringify({ planId: plan.id, source: "pwa" })
+          body: JSON.stringify({ planId: plan.id, currency: curr, source: "pwa" })
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || !data.authorizationUrl) {
-          throw new Error(data.message || data.error || "Could not start Paystack USD checkout.");
+          throw new Error(data.message || data.error || `Could not start Paystack ${curr === "NGN" ? "Naira" : "USD"} checkout.`);
         }
         state.pendingPaystackRef = data.reference || "";
         if (state.pendingPaystackRef) {
@@ -11069,19 +11096,29 @@
         if (verifyWrap) verifyWrap.style.display = "block";
         const note = data.fallbackNote
           ? `${data.fallbackNote} Complete payment in Paystack, then tap Verify below.`
-          : `Paystack ${data.amountDisplay || plan.priceUsd} checkout opened! Complete payment, then tap Verify below.`;
+          : `Paystack ${data.amountDisplay || labelAmt} checkout opened! Complete payment, then tap Verify below.`;
         state.paystackStatusMsg = note;
         if (statusBox) { statusBox.style.color = "var(--success)"; statusBox.textContent = note; }
         const pop = window.open(data.authorizationUrl, "_blank", "noopener,noreferrer");
         if (!pop) window.location.href = data.authorizationUrl;
       } catch (err) {
-        const msg = err.message || "Could not start Paystack checkout.";
+        const msg = `${err.message || "Could not start Paystack checkout."} ${curr === "NGN" ? "You can use OPay bank transfer below instead." : ""}`;
         state.paystackStatusMsg = msg;
         if (statusBox) { statusBox.style.color = "var(--danger)"; statusBox.textContent = msg; }
+        if (fallbackBox) fallbackBox.style.borderColor = "var(--warning)";
         showToast(msg);
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = `Pay ${plan.priceUsd} USD Now (Instant Unlock)`; }
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = curr === "NGN"
+            ? `Pay ₦${plan.priceNaira.toLocaleString()} Now (Instant Unlock)`
+            : `Pay ${plan.priceUsd} USD Now (Instant Unlock)`;
+        }
       }
+    };
+
+    window.startPwaPaystackUsd = async function () {
+      return window.startPwaPaystack("USD");
     };
 
     window.verifyPwaPaystackUsd = async function (overrideRef = "", silentPending = false) {
@@ -11093,7 +11130,7 @@
         if (!silentPending) showToast("Enter your Paystack transaction reference first.");
         return;
       }
-      if (statusBox) { statusBox.style.color = "var(--primary)"; statusBox.textContent = "Verifying USD payment..."; }
+      if (statusBox) { statusBox.style.color = "var(--primary)"; statusBox.textContent = "Verifying payment..."; }
       try {
         const apiBase = await resolvePwaPaystackApiBase();
         if (!apiBase) throw new Error("Paystack backend URL is missing.");
@@ -11131,17 +11168,19 @@
       const plan = PRO_PLANS[defaultPlan] || PRO_PLANS.monthly;
       const code = `BM-${(state.user?.uid || "USER").slice(0, 6).toUpperCase()}`;
       const b = state.billingInfo;
-      const isUsd = state.payMethodTab !== "opay";
+      const isOpay = state.payMethodTab === "opay";
+      const isUsd = state.payMethodTab === "usd";
+      const isNgn = !isOpay && !isUsd;
       openAppModal("Block Master Pro", `
         <div class="card" style="background:rgba(59,130,246,0.1);border-color:rgba(59,130,246,0.35);font-size:12px;">${escapeHtml(window.__lastPaywallReason)}</div>
-        <div class="section-kicker">Step 1: Choose Plan ($ USD or &#8358; NGN)</div>
+        <div class="section-kicker">Step 1: Choose Plan (&#8358; NGN or $ USD)</div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
           ${Object.values(PRO_PLANS).map((pl) => `
             <label class="card row-between" style="margin:0;cursor:pointer;padding:10px 12px;">
               <span><input type="radio" name="proPlanPick" value="${pl.id}" ${pl.id === defaultPlan ? "checked" : ""} onchange="selectPwaPayPlan('${pl.id}')" /> <strong>${pl.label}</strong> (${pl.days}d)</span>
               <span style="text-align:right;">
-                <strong style="color:var(--primary);display:block;font-size:13.5px;">${pl.priceUsd} USD</strong>
-                <span style="font-size:11px;color:var(--text-muted);">&#8358;${pl.priceNaira.toLocaleString()} OPay</span>
+                <strong style="color:var(--primary);display:block;font-size:13.5px;">&#8358;${pl.priceNaira.toLocaleString()}</strong>
+                <span style="font-size:11px;color:var(--text-muted);">${pl.priceUsd} USD</span>
               </span>
             </label>
           `).join("")}
@@ -11149,41 +11188,52 @@
 
         <div class="section-kicker">Step 2: Choose Payment Method</div>
         <div class="grid-2" style="margin-bottom:12px;">
-          <button type="button" class="btn ${isUsd ? "btn-primary" : "btn-subtle"}" style="min-height:44px;font-size:12px;" onclick="setPwaPayMethodTab('usd')">
-            Pay in Dollars ($ USD)
+          <button type="button" class="btn ${isNgn || isOpay ? "btn-primary" : "btn-subtle"}" style="min-height:44px;font-size:12px;" onclick="setPwaPayMethodTab('ngn')">
+            Naira (&#8358; Paystack)
           </button>
-          <button type="button" class="btn ${!isUsd ? "btn-primary" : "btn-subtle"}" style="min-height:44px;font-size:12px;" onclick="setPwaPayMethodTab('opay')">
-            OPay Transfer (&#8358;)
+          <button type="button" class="btn ${isUsd ? "btn-primary" : "btn-subtle"}" style="min-height:44px;font-size:12px;" onclick="setPwaPayMethodTab('usd')">
+            Dollars ($ USD)
           </button>
         </div>
 
-        ${isUsd ? `
+        ${isNgn || isUsd ? `
           <div class="card" style="background:rgba(59,130,246,0.08);border-color:rgba(59,130,246,0.35);">
-            <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Instant USD Payment (Paystack)</div>
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">${isNgn ? "Instant Naira Payment (Paystack)" : "Instant USD Payment (Paystack)"}</div>
             <div style="font-size:11.5px;color:var(--text-muted);line-height:1.5;">
-              Pay securely in <strong>US Dollars ($)</strong> with Visa, Mastercard, American Express, or Apple Pay. Unlocks Pro immediately on <strong>${escapeHtml(state.user?.email || "")}</strong>.
+              ${isNgn
+                ? `Pay securely in <strong>Naira (&#8358;)</strong> via Card, Bank Transfer, USSD, or Bank Account. Unlocks Pro immediately on <strong>${escapeHtml(state.user?.email || "")}</strong>.`
+                : `Pay securely in <strong>US Dollars ($)</strong> with Visa, Mastercard, American Express, or Apple Pay. Unlocks Pro immediately on <strong>${escapeHtml(state.user?.email || "")}</strong>.`
+              }
             </div>
           </div>
-          <button type="button" id="pwaPaystackBtn" class="btn btn-primary" style="width:100%;margin-bottom:10px;" onclick="startPwaPaystackUsd()">
-            Pay ${plan.priceUsd} USD Now (Instant Unlock)
+          <button type="button" id="pwaPaystackBtn" class="btn btn-primary" style="width:100%;margin-bottom:10px;" onclick="startPwaPaystack('${isNgn ? "NGN" : "USD"}')">
+            ${isNgn ? `Pay &#8358;${plan.priceNaira.toLocaleString()} Now (Instant Unlock)` : `Pay ${plan.priceUsd} USD Now (Instant Unlock)`}
           </button>
           <div id="pwaVerifyWrap" class="card" style="${state.pendingPaystackRef ? "" : "display:none;"}">
             <div class="field" style="margin-bottom:8px;">
               <label for="pwaPaystackRefInput">Completed Payment? Verify Reference</label>
               <input id="pwaPaystackRefInput" class="input" value="${escapeHtml(state.pendingPaystackRef)}" placeholder="Transaction reference" />
             </div>
-            <button type="button" class="btn btn-green" style="width:100%;" onclick="verifyPwaPaystackUsd()">Verify Completed USD Payment</button>
+            <button type="button" class="btn btn-green" style="width:100%;" onclick="verifyPwaPaystackUsd()">Verify Completed Payment</button>
           </div>
-          <div id="pwaPaystackStatus" style="font-size:12px;font-weight:600;color:var(--text-muted);">${escapeHtml(state.paystackStatusMsg)}</div>
+          <div id="pwaPaystackStatus" style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:10px;">${escapeHtml(state.paystackStatusMsg)}</div>
+          ${isNgn ? `
+            <div id="pwaOpayFallbackBox" class="card" style="border:1px dashed var(--border);text-align:center;margin-top:6px;">
+              <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">Having trouble paying with Paystack?</div>
+              <button type="button" id="pwaOpayFallbackBtn" class="btn btn-subtle" style="width:100%;min-height:44px;font-size:12px;" onclick="setPwaPayMethodTab('opay')">
+                Try OPay Bank Transfer Instead (&#8358;${plan.priceNaira.toLocaleString()})
+              </button>
+            </div>
+          ` : ""}
         ` : `
-          <div class="section-kicker">OPay Easy Bank Transfer Details (Naira)</div>
+          <div class="section-kicker">Backup Option — OPay Bank Transfer (Naira)</div>
           <div class="card" style="background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.4);">
             <div style="font-size:12px;margin-bottom:4px;">Bank: <strong>${escapeHtml(b.bankName)}</strong></div>
             <div style="font-size:12px;margin-bottom:4px;">Account Name: <strong>${escapeHtml(b.accountName)}</strong></div>
             ${b.accountNumber ? `
               <div class="row-between" style="margin-top:6px;">
                 <div><div style="font-size:10.5px;color:var(--text-muted);">OPay Account No.</div><strong style="font-size:18px;color:var(--success);">${b.accountNumber}</strong></div>
-                <button type="button" class="btn btn-subtle" style="min-height:36px;" onclick="copyText('${b.accountNumber}', 'OPay account copied!')">Copy</button>
+                <button type="button" class="btn btn-subtle" style="min-height:44px;" onclick="copyText('${b.accountNumber}', 'OPay account copied!')">Copy</button>
               </div>
               <div id="pwaOpayAmountLine" style="font-size:11px;color:var(--primary);margin-top:6px;font-weight:700;">Amount: <strong>&#8358;${plan.priceNaira.toLocaleString()}</strong> &bull; Include transfer code: ${code}</div>
             ` : `<div style="font-size:12px;color:var(--danger);">Admin has not published OPay details yet. Email ${SUPPORT_EMAIL}.</div>`}
@@ -11192,7 +11242,8 @@
           <div class="field"><label>Your Bank App</label><input id="paySenderBank" class="input" value="OPay" /></div>
           <div class="field"><label>Sender Account Name</label><input id="paySenderName" class="input" placeholder="Name on your bank transfer" /></div>
           <div class="field"><label>Transaction Reference / Session ID</label><input id="payRefInput" class="input" placeholder="e.g. 24121300894123" /></div>
-          <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitTransferVerification()">Submit Transfer for Verification</button>
+          <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:10px;" onclick="submitTransferVerification()">Submit Transfer for Verification</button>
+          <button type="button" class="btn btn-subtle" style="width:100%;min-height:44px;font-size:12px;" onclick="setPwaPayMethodTab('ngn')">&larr; Back to Instant Paystack Naira</button>
         `}
       `);
     };

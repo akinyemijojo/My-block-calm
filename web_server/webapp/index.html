@@ -796,6 +796,137 @@
     @media (prefers-reduced-motion: reduce) {
       .theme-toggle-card, .theme-icon-badge, .theme-switch, .theme-switch-thumb { transition: none !important; }
     }
+
+    /* Smooth Tab & Card Transitions */
+    @keyframes bmTabFadeIn {
+      from { opacity: 0.72; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes bmCardRise {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    #mainContent.bm-tab-enter > .card,
+    #mainContent.bm-tab-enter > .card-soft,
+    #mainContent.bm-tab-enter > .cad-box,
+    #mainContent.bm-tab-enter > .viz-card {
+      animation: bmCardRise 0.30s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    #mainContent.bm-tab-enter > :nth-child(2) { animation-delay: 0.03s; }
+    #mainContent.bm-tab-enter > :nth-child(3) { animation-delay: 0.06s; }
+    #mainContent.bm-tab-enter > :nth-child(4) { animation-delay: 0.09s; }
+    #mainContent.bm-tab-enter > :nth-child(5) { animation-delay: 0.12s; }
+    #mainContent.bm-tab-enter {
+      animation: bmTabFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Wall Editor Undo / Redo Buttons */
+    .wall-history-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .wall-history-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .hist-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      min-height: 30px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.12s ease, border-color 0.18s ease, opacity 0.18s ease, background 0.18s ease;
+    }
+    .hist-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+    }
+    .hist-btn:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+    .hist-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    /* Offline & Auto-Sync Status Pill */
+    #syncStatusPill {
+      position: absolute;
+      top: calc(64px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 24;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, color 0.22s ease, border-color 0.22s ease;
+    }
+    #syncStatusPill.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #syncStatusPill.offline {
+      background: rgba(180, 83, 9, 0.90);
+      color: #FEF3C7;
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+    #syncStatusPill.syncing {
+      background: rgba(29, 78, 216, 0.90);
+      color: #EFF6FF;
+      border-color: rgba(147, 197, 253, 0.45);
+    }
+    #syncStatusPill.synced {
+      background: rgba(5, 150, 105, 0.90);
+      color: #ECFDF5;
+      border-color: rgba(110, 231, 183, 0.45);
+    }
+    #syncStatusPill .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+    #syncStatusPill.syncing .sync-dot {
+      animation: bmSyncPulse 0.9s ease-in-out infinite;
+    }
+    @keyframes bmSyncPulse {
+      0%, 100% { transform: scale(0.85); opacity: 0.6; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #mainContent.bm-tab-enter,
+      #mainContent.bm-tab-enter > .card,
+      #mainContent.bm-tab-enter > .card-soft,
+      #mainContent.bm-tab-enter > .cad-box,
+      #mainContent.bm-tab-enter > .viz-card,
+      #syncStatusPill.syncing .sync-dot { animation: none !important; }
+      #syncStatusPill, .hist-btn { transition: none !important; }
+    }
     .cad-canvas-wrap {
       position: relative;
       height: 280px;
@@ -1498,6 +1629,11 @@
           </button>
         </div>
       </header>
+
+      <div id="syncStatusPill" role="status" aria-live="polite" aria-atomic="true">
+        <span class="sync-dot" aria-hidden="true"></span>
+        <span id="syncStatusText"></span>
+      </div>
 
       <main id="mainContent"></main>
 
@@ -3299,7 +3435,7 @@
       return `
         <div class="card" style="padding:10px 12px;margin-bottom:10px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
-            <label for="calcDesignCodeSelect" style="font-size:10.5px;font-weight:800;color:var(--primary);letter-spacing:0.04em;margin:0;">DESIGN CODE (LIKE PROTASTRUCTURE)</label>
+            <label for="calcDesignCodeSelect" style="font-size:10.5px;font-weight:800;color:var(--primary);letter-spacing:0.04em;margin:0;">DESIGN CODE</label>
             <span style="font-size:10px;color:var(--text-muted);font-weight:700;">Active Rules</span>
           </div>
           <select id="calcDesignCodeSelect" class="input" style="padding:9px 10px;font-size:12px;font-weight:700;min-height:42px;" onchange="onDesignCodeChanged(this.value)">
@@ -3714,6 +3850,13 @@
       });
       unsubs.push(() => unsubProj());
 
+      // Update offline/sync status pill and auto-flush queued changes when online
+      if (!navigator.onLine) {
+        updateSyncStatusPill("offline");
+      } else {
+        setTimeout(() => flushPendingCloudSync(), 350);
+      }
+
       // Firestore Entitlement listener
       const entRef = doc(firestore, "users", uid, "entitlement", "current");
       const unsubEnt = onSnapshot(entRef, (snap) => {
@@ -4030,9 +4173,281 @@
         triggerLiquidNavAnimation(navEl, activeBtn, movedTab);
       }
       document.getElementById("dashFab").classList.toggle("show", idx === 0 && !!state.user);
-      document.getElementById("mainContent").scrollTop = 0;
+      const mainEl = document.getElementById("mainContent");
+      mainEl.scrollTop = 0;
       renderActiveTab();
+      if (movedTab && mainEl) {
+        mainEl.classList.remove("bm-tab-enter");
+        void mainEl.offsetWidth;
+        mainEl.classList.add("bm-tab-enter");
+        setTimeout(() => mainEl.classList.remove("bm-tab-enter"), 420);
+      }
     };
+
+    /* Animated Counting Numbers helper */
+    function animateCountText(el, targetVal, formatter, durationMs = 300) {
+      if (!el) return;
+      const target = Number.isFinite(targetVal) ? targetVal : 0;
+      if (el._bmRafId) { cancelAnimationFrame(el._bmRafId); el._bmRafId = null; }
+      const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const prevRaw = el.dataset.bmAnimVal;
+      const start = (prevRaw !== undefined && prevRaw !== "") ? Number(prevRaw) : NaN;
+      el.dataset.bmAnimVal = String(target);
+      if (prefersReduced || !Number.isFinite(start) || Math.abs(target - start) < 1e-6) {
+        el.textContent = formatter(target);
+        return;
+      }
+      const startTime = performance.now();
+      const delta = target - start;
+      function tick(now) {
+        const t = Math.min(1, (now - startTime) / durationMs);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const current = start + delta * eased;
+        el.textContent = formatter(t >= 1 ? target : current);
+        if (t < 1) {
+          el._bmRafId = requestAnimationFrame(tick);
+        } else {
+          el._bmRafId = null;
+        }
+      }
+      el._bmRafId = requestAnimationFrame(tick);
+    }
+
+    /* Wall Editor Undo / Redo Stack */
+    const _wallHistory = { undo: [], redo: [], lastPushTs: 0, lastKey: "" };
+    const WALL_HISTORY_LIMIT = 30;
+
+    function refreshWallHistoryButtons() {
+      const undoBtn = document.getElementById("wallUndoBtn");
+      const redoBtn = document.getElementById("wallRedoBtn");
+      if (undoBtn) {
+        undoBtn.disabled = _wallHistory.undo.length === 0;
+        undoBtn.title = _wallHistory.undo.length ? `Undo (${_wallHistory.undo.length} step${_wallHistory.undo.length === 1 ? "" : "s"})` : "Nothing to undo";
+      }
+      if (redoBtn) {
+        redoBtn.disabled = _wallHistory.redo.length === 0;
+        redoBtn.title = _wallHistory.redo.length ? `Redo (${_wallHistory.redo.length} step${_wallHistory.redo.length === 1 ? "" : "s"})` : "Nothing to redo";
+      }
+    }
+
+    function resetWallUndoHistory() {
+      _wallHistory.undo = [];
+      _wallHistory.redo = [];
+      _wallHistory.lastPushTs = 0;
+      _wallHistory.lastKey = "";
+      refreshWallHistoryButtons();
+    }
+
+    function captureWallUndoSnapshot(coalesceKey = "") {
+      if (!state.activeProject) return;
+      const now = Date.now();
+      if (coalesceKey && coalesceKey === _wallHistory.lastKey && (now - _wallHistory.lastPushTs) < 600) {
+        _wallHistory.lastPushTs = now;
+        return;
+      }
+      const snap = JSON.stringify(state.activeProject);
+      if (_wallHistory.undo.length && _wallHistory.undo[_wallHistory.undo.length - 1] === snap) return;
+      _wallHistory.undo.push(snap);
+      if (_wallHistory.undo.length > WALL_HISTORY_LIMIT) _wallHistory.undo.shift();
+      _wallHistory.redo = [];
+      _wallHistory.lastPushTs = now;
+      _wallHistory.lastKey = coalesceKey;
+      refreshWallHistoryButtons();
+    }
+
+    window.undoWallEdit = function () {
+      if (!_wallHistory.undo.length) return;
+      const currentSnap = JSON.stringify(state.activeProject);
+      const prevSnap = _wallHistory.undo.pop();
+      _wallHistory.redo.push(currentSnap);
+      _wallHistory.lastKey = "";
+      try {
+        state.activeProject = JSON.parse(prevSnap);
+        const eff = getEffectiveStoreyCount(state.activeProject);
+        if (state.activeEditorStorey >= eff) state.activeEditorStorey = Math.max(0, eff - 1);
+        if (state.activeCadStoreyTab >= eff) state.activeCadStoreyTab = -1;
+        state.activeCadWallTab = 0;
+        renderActiveTab();
+        refreshWallHistoryButtons();
+        showToast("Undid last edit");
+      } catch (_) {}
+    };
+
+    window.redoWallEdit = function () {
+      if (!_wallHistory.redo.length) return;
+      const currentSnap = JSON.stringify(state.activeProject);
+      const nextSnap = _wallHistory.redo.pop();
+      _wallHistory.undo.push(currentSnap);
+      _wallHistory.lastKey = "";
+      try {
+        state.activeProject = JSON.parse(nextSnap);
+        const eff = getEffectiveStoreyCount(state.activeProject);
+        if (state.activeEditorStorey >= eff) state.activeEditorStorey = Math.max(0, eff - 1);
+        if (state.activeCadStoreyTab >= eff) state.activeCadStoreyTab = -1;
+        state.activeCadWallTab = 0;
+        renderActiveTab();
+        refreshWallHistoryButtons();
+        showToast("Redid edit");
+      } catch (_) {}
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (state.activeTab !== 1 || !state.user) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const k = (e.key || "").toLowerCase();
+      if (k === "z" && !e.shiftKey) {
+        if (_wallHistory.undo.length) { e.preventDefault(); window.undoWallEdit(); }
+      } else if ((k === "z" && e.shiftKey) || k === "y") {
+        if (_wallHistory.redo.length) { e.preventDefault(); window.redoWallEdit(); }
+      }
+    });
+
+    /* Offline Banner & Auto-Sync Queue */
+    let _syncPillTimer = null;
+    let _syncFlushing = false;
+
+    function getPendingSyncKey() {
+      return state.user ? `bm_pending_sync_${state.user.uid}` : "";
+    }
+
+    function readPendingSyncQueue() {
+      const k = getPendingSyncKey();
+      if (!k) return { saves: [], deletes: [] };
+      try {
+        const raw = JSON.parse(localStorage.getItem(k) || "{}");
+        return {
+          saves: Array.isArray(raw.saves) ? raw.saves.map(Number).filter(Number.isFinite) : [],
+          deletes: Array.isArray(raw.deletes) ? raw.deletes.map(Number).filter(Number.isFinite) : []
+        };
+      } catch (_) {
+        return { saves: [], deletes: [] };
+      }
+    }
+
+    function writePendingSyncQueue(q) {
+      const k = getPendingSyncKey();
+      if (!k) return;
+      try {
+        localStorage.setItem(k, JSON.stringify({
+          saves: Array.from(new Set(q.saves)),
+          deletes: Array.from(new Set(q.deletes))
+        }));
+      } catch (_) {}
+    }
+
+    function queuePendingSave(id) {
+      const q = readPendingSyncQueue();
+      const numId = Number(id);
+      if (!Number.isFinite(numId)) return;
+      if (!q.saves.includes(numId)) q.saves.push(numId);
+      q.deletes = q.deletes.filter((x) => x !== numId);
+      writePendingSyncQueue(q);
+    }
+
+    function dequeuePendingSave(id) {
+      const q = readPendingSyncQueue();
+      const numId = Number(id);
+      q.saves = q.saves.filter((x) => x !== numId);
+      writePendingSyncQueue(q);
+    }
+
+    function queuePendingDelete(id) {
+      const q = readPendingSyncQueue();
+      const numId = Number(id);
+      if (!Number.isFinite(numId)) return;
+      q.saves = q.saves.filter((x) => x !== numId);
+      if (!q.deletes.includes(numId)) q.deletes.push(numId);
+      writePendingSyncQueue(q);
+    }
+
+    function dequeuePendingDelete(id) {
+      const q = readPendingSyncQueue();
+      const numId = Number(id);
+      q.deletes = q.deletes.filter((x) => x !== numId);
+      writePendingSyncQueue(q);
+    }
+
+    function updateSyncStatusPill(mode, customText) {
+      const pill = document.getElementById("syncStatusPill");
+      const textEl = document.getElementById("syncStatusText");
+      if (!pill || !textEl) return;
+      if (_syncPillTimer) { clearTimeout(_syncPillTimer); _syncPillTimer = null; }
+      if (mode === "hidden") {
+        pill.classList.remove("show");
+        return;
+      }
+      pill.classList.remove("offline", "syncing", "synced");
+      pill.classList.add(mode, "show");
+      if (mode === "offline") {
+        const q = readPendingSyncQueue();
+        const cnt = q.saves.length + q.deletes.length;
+        textEl.textContent = customText || (cnt > 0 ? `Offline \u2022 ${cnt} waiting to sync` : "Offline \u2022 Saved on device");
+      } else if (mode === "syncing") {
+        textEl.textContent = customText || "Syncing to cloud...";
+      } else if (mode === "synced") {
+        textEl.textContent = customText || "Synced to cloud \u2713";
+        _syncPillTimer = setTimeout(() => {
+          if (navigator.onLine) pill.classList.remove("show");
+        }, 2600);
+      }
+    }
+
+    async function flushPendingCloudSync() {
+      if (_syncFlushing || !state.user || !navigator.onLine) return;
+      const q = readPendingSyncQueue();
+      const total = q.saves.length + q.deletes.length;
+      if (total === 0) return;
+      _syncFlushing = true;
+      updateSyncStatusPill("syncing", `Syncing ${total} change${total === 1 ? "" : "s"}...`);
+      let syncedCount = 0;
+      let failed = false;
+      for (const id of [...q.saves]) {
+        const proj = state.projects.find((x) => Number(x.id) === Number(id));
+        if (!proj) { dequeuePendingSave(id); continue; }
+        try {
+          await rtdbSet(rtdbRef(rtdb, `users/${state.user.uid}/projects/${id}`), proj);
+          dequeuePendingSave(id);
+          syncedCount++;
+        } catch (_) {
+          failed = true;
+        }
+      }
+      for (const id of [...q.deletes]) {
+        try {
+          await rtdbRemove(rtdbRef(rtdb, `users/${state.user.uid}/projects/${id}`));
+          dequeuePendingDelete(id);
+          syncedCount++;
+        } catch (_) {
+          failed = true;
+        }
+      }
+      _syncFlushing = false;
+      if (failed && !navigator.onLine) {
+        updateSyncStatusPill("offline");
+      } else if (syncedCount > 0 && !failed) {
+        updateSyncStatusPill("synced", "Synced to cloud \u2713");
+      } else if (failed) {
+        updateSyncStatusPill("offline", "Sync paused \u2022 Retrying when ready");
+      } else {
+        updateSyncStatusPill("hidden");
+      }
+    }
+
+    window.addEventListener("offline", () => {
+      if (state.user) updateSyncStatusPill("offline");
+    });
+    window.addEventListener("online", () => {
+      if (!state.user) return;
+      const q = readPendingSyncQueue();
+      if (q.saves.length + q.deletes.length > 0) {
+        flushPendingCloudSync();
+      } else {
+        updateSyncStatusPill("synced", "Back online \u2713");
+      }
+    });
 
     function renderActiveTab() {
       const container = document.getElementById("mainContent");
@@ -4218,6 +4633,7 @@
       state.activeEditorStorey = 0;
       state.activeCadStoreyTab = -1;
       state.activeCadWallTab = 0;
+      resetWallUndoHistory();
       switchTab(1);
     };
 
@@ -4229,6 +4645,7 @@
       state.activeEditorStorey = 0;
       state.activeCadStoreyTab = -1;
       state.activeCadWallTab = 0;
+      resetWallUndoHistory();
       switchTab(1);
     };
 
@@ -4239,6 +4656,7 @@
       state.activeEditorStorey = 0;
       state.activeCadStoreyTab = -1;
       state.activeCadWallTab = 0;
+      resetWallUndoHistory();
       switchTab(1);
     };
 
@@ -4248,8 +4666,22 @@
       localStorage.setItem(`bm_projects_${state.user.uid}`, JSON.stringify(state.projects));
       state.selectedShareIds.delete(Number(id));
       renderActiveTab();
-      try { await rtdbRemove(rtdbRef(rtdb, `users/${state.user.uid}/projects/${id}`)); } catch (_) {}
-      showToast("Project deleted");
+      if (!navigator.onLine) {
+        queuePendingDelete(id);
+        updateSyncStatusPill("offline");
+        showToast("Deleted on device (will sync when online)");
+        return;
+      }
+      try {
+        await rtdbRemove(rtdbRef(rtdb, `users/${state.user.uid}/projects/${id}`));
+        dequeuePendingDelete(id);
+        updateSyncStatusPill("synced", "Synced to cloud \u2713");
+        showToast("Project deleted");
+      } catch (_) {
+        queuePendingDelete(id);
+        updateSyncStatusPill("offline");
+        showToast("Deleted locally (will sync when online)");
+      }
     };
 
     /* TAB 1: CALCULATOR + 3D SINGLE BLOCK + 3D CAD WALL VISUALIZER */
@@ -4309,7 +4741,19 @@
           </div>
         </div>
 
-        <div class="section-kicker">Storeys, Wall Layout &amp; Openings</div>
+        <div class="wall-history-bar">
+          <div class="section-kicker" style="margin-bottom:0;">Storeys, Wall Layout &amp; Openings</div>
+          <div class="wall-history-btns">
+            <button type="button" id="wallUndoBtn" class="hist-btn" onclick="undoWallEdit()" disabled aria-label="Undo last wall edit">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+              <span>Undo</span>
+            </button>
+            <button type="button" id="wallRedoBtn" class="hist-btn" onclick="redoWallEdit()" disabled aria-label="Redo wall edit">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+              <span>Redo</span>
+            </button>
+          </div>
+        </div>
         <div class="card">
           ${renderStoreyControlsHtml(p, walls)}
           <div id="wallsListContainer">
@@ -4365,10 +4809,10 @@
         <div class="card-soft" style="margin-bottom:10px;">
           <div id="calcResultHeader" style="font-size:11px;font-weight:800;color:var(--primary);letter-spacing:0.05em;">TOTAL ESTIMATED BLOCKS REQUIRED${m.storeyCount > 1 ? ` (${m.storeyCount} STOREYS)` : ""}</div>
           <div class="row-between" style="margin-top:4px;">
-            <div id="calcTotalBlocksVal" style="font-size:28px;font-weight:900;">${m.finalBlockCount} pcs</div>
+            <div id="calcTotalBlocksVal" data-bm-anim-val="${m.finalBlockCount}" style="font-size:28px;font-weight:900;">${m.finalBlockCount} pcs</div>
             <div style="text-align:right;font-size:12px;color:var(--text-muted);">
               Net Area:<br>
-              <strong id="calcNetAreaVal" style="color:var(--text);font-size:14px;">${formatNum(m.netWallAreaM2)} m&sup2;</strong>
+              <strong id="calcNetAreaVal" data-bm-anim-val="${m.netWallAreaM2}" style="color:var(--text);font-size:14px;">${formatNum(m.netWallAreaM2)} m&sup2;</strong>
             </div>
           </div>
           <div id="calcStoreyBreakdownStrip">
@@ -4399,14 +4843,14 @@
               <div style="font-size:12px;font-weight:700;">Cement (50kg bags @ 1440 kg/m&sup3;)</div>
               <div id="calcCementFormula" style="font-size:11px;color:var(--text-muted);">${formatMixPart(m.mixCementParts)}/${formatMixPart(m.mixCementParts + m.mixSandParts)} &times; ${formatNum(m.dryMixVolumeM3)} m&sup3; = ${m.cementVolumeM3.toFixed(3)} m&sup3; &divide; 0.0347 = ${formatNum(m.exactCementBags)}</div>
             </div>
-            <strong id="calcCementBagsVal" style="font-size:13.5px;color:var(--primary);white-space:nowrap;">${m.cementBagsCount} bag(s)</strong>
+            <strong id="calcCementBagsVal" data-bm-anim-val="${m.cementBagsCount}" style="font-size:13.5px;color:var(--primary);white-space:nowrap;">${m.cementBagsCount} bag(s)</strong>
           </div>
           <div class="row-between" style="padding:6px 0 0;border-top:1px solid var(--border);gap:8px;">
             <div>
               <div style="font-size:12px;font-weight:700;">Sharp Sand (@ 1600 kg/m&sup3;)</div>
               <div id="calcSandFormula" style="font-size:11px;color:var(--text-muted);">${formatMixPart(m.mixSandParts)}/${formatMixPart(m.mixCementParts + m.mixSandParts)} &times; ${formatNum(m.dryMixVolumeM3)} m&sup3; = ${formatNum(m.sandVolumeM3)} m&sup3; &times; 1.60 t/m&sup3;</div>
             </div>
-            <strong id="calcSandTonnesVal" style="font-size:13.5px;color:var(--primary);white-space:nowrap;">${formatNum(m.sandTonnes)} tonnes</strong>
+            <strong id="calcSandTonnesVal" data-bm-anim-val="${m.sandTonnes}" style="font-size:13.5px;color:var(--primary);white-space:nowrap;">${formatNum(m.sandTonnes)} tonnes</strong>
           </div>
           <div id="calcAddonsWrap">${renderCalcAddonsHtml(p, m)}</div>
         </div>
@@ -4423,6 +4867,7 @@
       startSingleBlockLoop();
       attachCalcCadOrbit();
       startCalcCadLoop();
+      refreshWallHistoryButtons();
     }
 
     function renderStoreyControlsHtml(p, walls) {
@@ -4524,6 +4969,7 @@
       const p = state.activeProject;
       const walls = getParsedWalls(p);
       if (wIdx < 0 || wIdx >= walls.length) return;
+      captureWallUndoSnapshot();
       const layouts = ensureWallLayoutForProject(p);
       const curIncluded = isWallIncluded(layouts[wIdx]);
       layouts[wIdx] = { ...layouts[wIdx], included: !curIncluded };
@@ -4541,6 +4987,7 @@
       const layouts = ensureWallLayoutForProject(p);
       const matching = layouts.filter((s) => normalizeZoneType(s?.zone) === z);
       if (!matching.length) return;
+      captureWallUndoSnapshot();
       const anyOn = matching.some((s) => isWallIncluded(s));
       const nextState = !anyOn;
       const updated = layouts.map((s) => normalizeZoneType(s?.zone) === z ? { ...s, included: nextState } : s);
@@ -4608,8 +5055,8 @@
       const sbHt = document.getElementById("sbHt"); if (sbHt) sbHt.textContent = `${Math.round(p.blockHeightMm)}mm`;
       const resHdr = document.getElementById("calcResultHeader");
       if (resHdr) resHdr.textContent = `TOTAL ESTIMATED BLOCKS REQUIRED${m.storeyCount > 1 ? ` (${m.storeyCount} STOREYS)` : ""}`;
-      const totEl = document.getElementById("calcTotalBlocksVal"); if (totEl) totEl.textContent = `${m.finalBlockCount} pcs`;
-      const netEl = document.getElementById("calcNetAreaVal"); if (netEl) netEl.textContent = `${formatNum(m.netWallAreaM2)} m²`;
+      const totEl = document.getElementById("calcTotalBlocksVal"); if (totEl) animateCountText(totEl, m.finalBlockCount, (v) => `${Math.round(v)} pcs`);
+      const netEl = document.getElementById("calcNetAreaVal"); if (netEl) animateCountText(netEl, m.netWallAreaM2, (v) => `${formatNum(v)} m²`);
       const sbWrap = document.getElementById("calcStoreyBreakdownStrip");
       if (sbWrap) sbWrap.innerHTML = renderCalcResultStoreyBreakdownHtml(m);
       const cFmt = formatMixPart(m.mixCementParts);
@@ -4619,10 +5066,10 @@
       if (dryF) dryF.textContent = `Dry mix vol: ${m.finalBlockCount} pcs × ${m.solidVolPerBlockM3.toFixed(4)} m³ × 1.25 = ${formatNum(m.dryMixVolumeM3)} m³ (Mix ${cFmt}:${sFmt})`;
       const cemF = document.getElementById("calcCementFormula");
       if (cemF) cemF.textContent = `${cFmt}/${pFmt} × ${formatNum(m.dryMixVolumeM3)} m³ = ${m.cementVolumeM3.toFixed(3)} m³ ÷ 0.0347 = ${formatNum(m.exactCementBags)}`;
-      const cemV = document.getElementById("calcCementBagsVal"); if (cemV) cemV.textContent = `${m.cementBagsCount} bag(s)`;
+      const cemV = document.getElementById("calcCementBagsVal"); if (cemV) animateCountText(cemV, m.cementBagsCount, (v) => `${Math.round(v)} bag(s)`);
       const sndF = document.getElementById("calcSandFormula");
       if (sndF) sndF.textContent = `${sFmt}/${pFmt} × ${formatNum(m.dryMixVolumeM3)} m³ = ${formatNum(m.sandVolumeM3)} m³ × 1.60 t/m³`;
-      const sndV = document.getElementById("calcSandTonnesVal"); if (sndV) sndV.textContent = `${formatNum(m.sandTonnes)} tonnes`;
+      const sndV = document.getElementById("calcSandTonnesVal"); if (sndV) animateCountText(sndV, m.sandTonnes, (v) => `${formatNum(v)} tonnes`);
       const trustWrap = document.getElementById("calcTrustBadgeWrap");
       if (trustWrap) trustWrap.innerHTML = renderCalcTrustBadgeHtml(p);
       const codeWrap = document.getElementById("calcDesignCodeWrap");
@@ -4893,6 +5340,7 @@
       const p = state.activeProject;
       const walls = getParsedWalls(p);
       if (wIdx < 0 || wIdx >= walls.length) return;
+      captureWallUndoSnapshot(opts.preserveElevationFocus ? `op_${wIdx}_${state.selectedOpeningIdx}` : "");
       const layouts = ensureWallLayoutForProject(p);
       const w = walls[wIdx];
       const clamped = nextOpeningsRaw.map((op) => clampOpeningToWall(op, w.length, w.height));
@@ -5002,22 +5450,26 @@
     };
 
     window.setBlockMixPreset = function (c, s) {
+      captureWallUndoSnapshot();
       state.activeProject = { ...state.activeProject, mixCementParts: c, mixSandParts: s };
       renderActiveTab();
     };
     window.onMixRatioChanged = function (field, val) {
+      captureWallUndoSnapshot(`mix_${field}`);
       const v = parseFloat(val);
       state.activeProject = { ...state.activeProject, [field]: Number.isFinite(v) && v >= 0 ? v : 0 };
       refreshCalcLiveOutputs();
     };
     window.toggleCalcAddon = function (field, checked) {
       if (!["includeLayingMortar", "includePlastering", "includeLintels"].includes(field)) return;
+      captureWallUndoSnapshot();
       state.activeProject = { ...state.activeProject, [field]: Boolean(checked) };
       refreshCalcLiveOutputs();
     };
     window.onDesignCodeChanged = function (codeId) {
       const spec = DESIGN_CODES[codeId];
       if (!spec) return;
+      captureWallUndoSnapshot();
       state.activeProject = { ...state.activeProject, designCode: spec.id };
       refreshCalcLiveOutputs();
       showToast(`Design code set to ${spec.shortLabel} (${spec.mortarJointMm}mm joint)`);
@@ -5031,19 +5483,23 @@
       state.activeEditorStorey = 0;
       state.activeCadStoreyTab = -1;
       state.activeCadWallTab = 0;
+      resetWallUndoHistory();
       renderActiveTab();
       showToast("New Estimation Draft Created");
     };
     window.onInchesChanged = function (val) {
+      captureWallUndoSnapshot("inches");
       const inches = parseFloat(val) || 0;
       state.activeProject = { ...state.activeProject, blockWidthInches: inches, blockWidthMm: inches * 25.4 };
       refreshCalcLiveOutputs();
     };
     window.setBlockPreset = function (inches, mm) {
+      captureWallUndoSnapshot();
       state.activeProject = { ...state.activeProject, blockWidthInches: inches, blockWidthMm: mm, blockHeightMm: 225, blockLengthMm: 450 };
       renderActiveTab();
     };
     window.onCustomMmChanged = function (field, val) {
+      captureWallUndoSnapshot(`mm_${field}`);
       const v = parseFloat(val) || 0;
       const patch = { [field]: v };
       if (field === "blockWidthMm") patch.blockWidthInches = +(v / 25.4).toFixed(2);
@@ -5058,6 +5514,7 @@
       renderActiveTab();
     };
     window.copyFloorBelowToActive = function () {
+      captureWallUndoSnapshot();
       const f = Math.max(1, state.activeEditorStorey || 0);
       state.activeProject = withStoreyCopiedFrom(state.activeProject, f - 1, f);
       state.activeCadWallTab = 0;
@@ -5069,6 +5526,7 @@
       if (trimmed === "") return;
       const parsed = parseInt(trimmed, 10);
       if (!Number.isFinite(parsed) || parsed < 1) return;
+      captureWallUndoSnapshot("storey_cnt");
       const cnt = Math.min(20, parsed);
       state.activeProject = withStoreyCountUpdated(state.activeProject, cnt);
       if (state.activeEditorStorey >= cnt) state.activeEditorStorey = cnt - 1;
@@ -5085,6 +5543,7 @@
       el.value = String(cnt);
       const curEff = getEffectiveStoreyCount(state.activeProject);
       if (curEff !== cnt) {
+        captureWallUndoSnapshot("storey_cnt");
         state.activeProject = withStoreyCountUpdated(state.activeProject, cnt);
         if (state.activeEditorStorey >= cnt) state.activeEditorStorey = cnt - 1;
         if (state.activeCadStoreyTab >= cnt) state.activeCadStoreyTab = -1;
@@ -5097,6 +5556,7 @@
       if (trimmed === "") return;
       const parsed = parseInt(trimmed, 10);
       if (!Number.isFinite(parsed) || parsed < 1) return;
+      captureWallUndoSnapshot("wall_cnt");
       const cnt = Math.min(60, parsed);
       const safeFloor = Math.max(0, state.activeEditorStorey || 0);
       state.activeProject = withWallCountForStorey(state.activeProject, safeFloor, cnt);
@@ -5118,15 +5578,18 @@
       const safeFloor = Math.max(0, state.activeEditorStorey || 0);
       const currentFloorCnt = getParsedWalls(state.activeProject).filter((w) => w.floorIndex === safeFloor).length;
       if (currentFloorCnt !== cnt) {
+        captureWallUndoSnapshot("wall_cnt");
         state.activeProject = withWallCountForStorey(state.activeProject, safeFloor, cnt);
         renderActiveTab();
       }
     };
     window.onWastageChanged = function (val) {
+      captureWallUndoSnapshot("wastage");
       state.activeProject = { ...state.activeProject, wastageFactorPercent: parseFloat(val) || 0 };
       refreshCalcLiveOutputs();
     };
     window.onSingleWallChanged = function (idx, field, val) {
+      captureWallUndoSnapshot(`w_${idx}_${field}`);
       const num = field.includes("Count") ? (parseInt(val, 10) || 0) : (parseFloat(val) || 0);
       const updatedProj = updateWallAt(state.activeProject, idx, { [field]: num });
       const layouts = parseWallLayouts(state.activeProject);
@@ -5206,10 +5669,23 @@
       else state.projects.unshift(p);
       localStorage.setItem(`bm_projects_${state.user.uid}`, JSON.stringify(state.projects));
 
+      if (!navigator.onLine) {
+        queuePendingSave(p.id);
+        updateSyncStatusPill("offline");
+        showToast("Saved on device (will sync when online)");
+        switchTab(targetTab);
+        return;
+      }
+
       try {
+        updateSyncStatusPill("syncing", "Syncing to cloud...");
         await rtdbSet(rtdbRef(rtdb, `users/${state.user.uid}/projects/${p.id}`), p);
+        dequeuePendingSave(p.id);
+        updateSyncStatusPill("synced", "Synced to cloud \u2713");
         showToast("Project saved & synced to cloud!");
       } catch (_) {
+        queuePendingSave(p.id);
+        updateSyncStatusPill("offline");
         showToast("Saved locally (will sync when online)");
       }
       switchTab(targetTab);
@@ -5518,11 +5994,11 @@
       poly([pts[4], pts[5], pts[6], pts[7]], topFill, edgeStroke, 1.05);
 
       // Actual running-bond block courses & staggered head joints on wall face
-      if (!skipBondLines && scale >= 6.5) {
-        const courseH = scale >= 12 ? bH : bH * 2;
-        const jointCol = wc.ext ? "rgba(148,197,255,0.30)" : "rgba(203,213,225,0.24)";
+      if (!skipBondLines && scale >= 3.5) {
+        const courseH = scale >= 11 ? bH : (scale >= 6.5 ? bH * 2 : bH * 3);
+        const jointCol = wc.ext ? "rgba(148,197,255,0.34)" : "rgba(203,213,225,0.28)";
         ctx.strokeStyle = jointCol;
-        ctx.lineWidth = 0.65;
+        ctx.lineWidth = scale >= 9 ? 0.68 : 0.55;
         let rowIdx = 0;
         for (let cz = z0 + courseH; cz < z1 - 0.04; cz += courseH) {
           const a = project3D(wc.x1 + visSign * ht * sinTh, wc.y1 - visSign * ht * cosTh, cz, yaw, pitch, scale, cx, cy);
@@ -5531,9 +6007,9 @@
           rowIdx++;
         }
         // Vertical staggered head joints (running bond)
-        if (scale >= 10) {
-          const maxRows = Math.min(20, Math.max(1, Math.floor((z1 - z0) / courseH)));
-          const blockStep = scale >= 15 ? bLen : bLen * 2;
+        if (scale >= 4.5) {
+          const maxRows = Math.min(24, Math.max(1, Math.floor((z1 - z0) / courseH)));
+          const blockStep = scale >= 14 ? bLen : (scale >= 8 ? bLen * 2 : bLen * 3);
           for (let r = 0; r < maxRows; r++) {
             const rz0 = z0 + r * courseH;
             const rz1 = Math.min(z1, rz0 + courseH);
@@ -6031,7 +6507,7 @@
       const floorKeys = Object.keys(visibleFloors).map(Number).sort((a, b) => a - b);
       const visibleFloorCount = Math.max(1, floorKeys.length);
       const useFastPanels = (state.activeCadWallTab === 0 && (wallConfigs.length > 4 || visibleFloorCount > 1));
-      const skipBondLines = (wallConfigs.length > 20 || visibleFloorCount >= 3);
+      const skipBondLines = false;
 
       // Render strictly bottom-to-top per storey: Slab -> RC Columns -> Back-to-Front Walls & Openings
       floorKeys.forEach((floorIdx) => {
@@ -6384,7 +6860,7 @@
         <div class="card">
           <div class="section-kicker" style="margin-bottom:6px;">Estimation Overview - Bill of Quantities${m.storeyCount > 1 ? ` (${m.storeyCount} Storeys)` : ""}</div>
           <div style="font-size:12px;color:var(--text-muted);">Grand Total BoQ (incl. Materials &amp; Logistics)</div>
-          <div id="estGrandTotal" style="font-size:28px;font-weight:900;color:var(--primary);margin-top:2px;">${formatCurrency(m.totalBoqCost)}</div>
+          <div id="estGrandTotal" data-bm-anim-val="${m.totalBoqCost}" style="font-size:28px;font-weight:900;color:var(--primary);margin-top:2px;">${formatCurrency(m.totalBoqCost)}</div>
         </div>
 
         <div class="section-kicker">Edit Unit Selling Rates (&#8358; Naira)</div>
@@ -6403,15 +6879,15 @@
         <div class="card">
           <div class="row-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
             <div><strong style="font-size:13px;">Concrete hollow blocks required</strong><div style="font-size:11px;color:var(--text-muted);">${m.finalBlockCount} blocks @ ${formatCurrency(p.pricePerBlockNaira)}</div></div>
-            <strong id="estBlockSubtotal" style="color:var(--primary);">${formatCurrency(m.blockCost)}</strong>
+            <strong id="estBlockSubtotal" data-bm-anim-val="${m.blockCost}" style="color:var(--primary);">${formatCurrency(m.blockCost)}</strong>
           </div>
           <div class="row-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
             <div><strong style="font-size:13px;">Wastage Buffer allowance</strong><div style="font-size:11px;color:var(--text-muted);">${Math.round(p.wastageFactorPercent)}% (+${extraBlocks} pcs included above)</div></div>
-            <strong id="estWasteSubtotal" style="color:var(--text-muted);">${formatCurrency(extraBlocks * (p.pricePerBlockNaira || 0))}</strong>
+            <strong id="estWasteSubtotal" data-bm-anim-val="${extraBlocks * (p.pricePerBlockNaira || 0)}" style="color:var(--text-muted);">${formatCurrency(extraBlocks * (p.pricePerBlockNaira || 0))}</strong>
           </div>
           <div class="row-between" style="padding-top:8px;">
             <div><strong style="font-size:13px;">Transportation &amp; Delivery</strong><div style="font-size:11px;color:var(--text-muted);">1 Lump sum</div></div>
-            <strong id="estTransportSubtotal" style="color:var(--primary);">${formatCurrency(p.transportationCostNaira)}</strong>
+            <strong id="estTransportSubtotal" data-bm-anim-val="${p.transportationCostNaira || 0}" style="color:var(--primary);">${formatCurrency(p.transportationCostNaira)}</strong>
           </div>
         </div>
 
@@ -6445,10 +6921,11 @@
       const m = calculateMetrics(p);
       const baseBlocks = m.rawBlockCount <= 0 ? 0 : Math.ceil(m.rawBlockCount - 1e-9);
       const extraBlocks = Math.max(0, m.finalBlockCount - baseBlocks);
-      const g = document.getElementById("estGrandTotal"); if (g) g.textContent = formatCurrency(m.totalBoqCost);
-      const b = document.getElementById("estBlockSubtotal"); if (b) b.textContent = formatCurrency(m.blockCost);
-      const w = document.getElementById("estWasteSubtotal"); if (w) w.textContent = formatCurrency(extraBlocks * (p.pricePerBlockNaira || 0));
-      const t = document.getElementById("estTransportSubtotal"); if (t) t.textContent = formatCurrency(p.transportationCostNaira);
+      const wasteCost = extraBlocks * (p.pricePerBlockNaira || 0);
+      const g = document.getElementById("estGrandTotal"); if (g) animateCountText(g, m.totalBoqCost, (v) => formatCurrency(v));
+      const b = document.getElementById("estBlockSubtotal"); if (b) animateCountText(b, m.blockCost, (v) => formatCurrency(v));
+      const w = document.getElementById("estWasteSubtotal"); if (w) animateCountText(w, wasteCost, (v) => formatCurrency(v));
+      const t = document.getElementById("estTransportSubtotal"); if (t) animateCountText(t, p.transportationCostNaira || 0, (v) => formatCurrency(v));
     };
 
     /* TAB 3: SHARE & DOCUMENT EXPORT (PDF + DOCX + EMAIL + WHATSAPP + X) */

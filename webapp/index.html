@@ -119,7 +119,7 @@
         max-width: 1120px;
       }
       #mainContent {
-        padding: 22px 32px 96px;
+        padding: 22px 32px calc(118px + var(--safe-bottom));
       }
       #dashFab {
         right: max(24px, calc(50% - 532px));
@@ -328,50 +328,128 @@
       flex: 1;
       overflow-y: auto;
       overflow-x: clip;
-      padding: 16px 16px 86px;
+      padding: 16px 16px calc(112px + var(--safe-bottom));
       -webkit-overflow-scrolling: touch;
     }
 
-    /* Bottom Navigation */
+    /* Floating Liquid-Glass Bottom Navigation (iPhone WhatsApp style) */
     .bottom-nav {
-      flex-shrink: 0;
+      --active-tab: 0;
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(12px + var(--safe-bottom));
+      width: calc(100% - 28px);
+      max-width: 460px;
+      padding: 5px;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      padding-bottom: var(--safe-bottom);
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(24, 30, 44, 0.60) 0%, rgba(12, 16, 26, 0.72) 100%);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 16px 40px rgba(0, 0, 0, 0.48),
+        0 2px 8px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.26),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+      isolation: isolate;
       z-index: 25;
+      transition: background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    body.light .bottom-nav {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(241, 245, 249, 0.62) 100%);
+      border: 1px solid rgba(15, 23, 42, 0.10);
+      box-shadow:
+        0 14px 36px rgba(15, 23, 42, 0.16),
+        0 2px 6px rgba(15, 23, 42, 0.08),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.94),
+        inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+    }
+    .nav-glass-indicator {
+      position: absolute;
+      top: 5px;
+      bottom: 5px;
+      left: 5px;
+      width: calc((100% - 10px) / 4);
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 0;
+      transform: translateX(calc(var(--active-tab, 0) * 100%));
+      transition: transform 0.36s cubic-bezier(0.32, 1.18, 0.45, 1), background 0.25s ease, box-shadow 0.25s ease;
+      background: linear-gradient(180deg, rgba(59, 130, 246, 0.34) 0%, rgba(37, 99, 235, 0.20) 100%);
+      border: 1px solid rgba(147, 197, 253, 0.30);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.32),
+        0 4px 16px rgba(37, 99, 235, 0.26);
+    }
+    body.light .nav-glass-indicator {
+      background: linear-gradient(180deg, rgba(37, 99, 235, 0.15) 0%, rgba(59, 130, 246, 0.09) 100%);
+      border: 1px solid rgba(37, 99, 235, 0.20);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        0 4px 12px rgba(37, 99, 235, 0.14);
     }
     .nav-item {
+      position: relative;
+      z-index: 1;
       border: none;
       background: transparent;
-      color: var(--text-dim);
-      padding: 9px 4px 10px;
+      color: rgba(226, 232, 240, 0.68);
+      padding: 7px 4px 7px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
-      font-size: 10.5px;
+      gap: 2px;
+      font-size: 10px;
       font-weight: 700;
+      letter-spacing: 0.01em;
       cursor: pointer;
-      min-height: 56px;
+      min-height: 52px;
+      border-radius: 999px;
+      transition: color 0.22s ease, transform 0.14s ease;
     }
-    .nav-item.active { color: var(--primary); }
+    body.light .nav-item {
+      color: rgba(15, 23, 42, 0.58);
+    }
+    .nav-item:active {
+      transform: scale(0.92);
+    }
+    .nav-item svg {
+      transition: transform 0.24s cubic-bezier(0.32, 1.25, 0.5, 1), filter 0.22s ease;
+    }
+    .nav-item.active {
+      color: #60A5FA;
+    }
+    body.light .nav-item.active {
+      color: #1D4ED8;
+    }
+    .nav-item.active svg {
+      transform: translateY(-1px) scale(1.06);
+      filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.42));
+    }
+    body.light .nav-item.active svg {
+      filter: none;
+    }
     .nav-pill {
-      padding: 4px 14px;
+      padding: 2px 10px;
       border-radius: 999px;
       display: flex;
       align-items: center;
       justify-content: center;
+      background: transparent;
     }
-    .nav-item.active .nav-pill { background: rgba(59,130,246,0.16); }
+    @media (prefers-reduced-motion: reduce) {
+      .nav-glass-indicator, .nav-item, .nav-item svg { transition: none; }
+    }
 
     /* Floating Action Button (Dashboard) */
     #dashFab {
       position: fixed;
       right: max(18px, calc(50% - 262px));
-      bottom: calc(74px + var(--safe-bottom));
+      bottom: calc(96px + var(--safe-bottom));
       width: 56px;
       height: 56px;
       border-radius: 16px;
@@ -1141,25 +1219,27 @@
       .top-bar-inner { height: 52px; padding: 0 6px; }
       .icon-btn { width: 40px; height: 40px; }
       .top-brand { font-size: 14.5px; letter-spacing: 0.05em; gap: 6px; }
-      #mainContent { padding: 12px 12px 82px; }
+      #mainContent { padding: 12px 12px calc(106px + var(--safe-bottom)); }
       .card { padding: 12px; margin-bottom: 12px; }
       .card-soft { padding: 14px; margin-bottom: 12px; }
       .btn { min-height: 42px; padding: 9px 11px; font-size: 12.5px; }
       .input { min-height: 42px; padding: 8px 10px; }
-      .nav-item { min-height: 52px; padding: 7px 2px 8px; font-size: 10px; }
-      .nav-pill { padding: 3px 11px; }
+      .bottom-nav { width: calc(100% - 20px); bottom: calc(10px + var(--safe-bottom)); padding: 4px; }
+      .nav-glass-indicator { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); }
+      .nav-item { min-height: 50px; padding: 6px 2px 6px; font-size: 9.8px; }
+      .nav-pill { padding: 2px 8px; }
       .cad-canvas-wrap { height: 230px; }
       .cad-pill { font-size: 10.5px; padding: 4px 8px; }
       .voice-orb { width: 124px; height: 124px; }
       .modal-backdrop { padding: 10px; }
       .modal-card { padding: 15px; border-radius: 16px; }
-      #dashFab { width: 50px; height: 50px; right: 14px; bottom: calc(68px + var(--safe-bottom)); }
+      #dashFab { width: 50px; height: 50px; right: 14px; bottom: calc(88px + var(--safe-bottom)); }
     }
 
     /* Toast */
     #toastPill {
       position: fixed;
-      bottom: calc(76px + var(--safe-bottom));
+      bottom: calc(96px + var(--safe-bottom));
       left: 50%;
       transform: translateX(-50%) translateY(16px);
       background: #0F172A;
@@ -1217,7 +1297,7 @@
     </div>
 
     <!-- Authenticated Main App Chrome -->
-    <div id="authedChrome" style="display:none;flex-direction:column;height:100%;">
+    <div id="authedChrome" style="display:none;position:relative;flex-direction:column;height:100%;">
       <header class="top-bar">
         <div class="top-bar-inner">
           <button type="button" class="icon-btn" onclick="openNotificationsModal()" aria-label="Notifications and updates">
@@ -1238,7 +1318,8 @@
 
       <main id="mainContent"></main>
 
-      <nav class="bottom-nav" aria-label="Main navigation">
+      <nav class="bottom-nav" id="bottomNav" aria-label="Main navigation">
+        <span class="nav-glass-indicator" aria-hidden="true"></span>
         <button type="button" class="nav-item active" data-tab="0" onclick="switchTab(0)">
           <span class="nav-pill">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
@@ -3658,6 +3739,8 @@
     window.switchTab = function (idx) {
       if (idx !== 1) stopCadSpinLoop();
       state.activeTab = idx;
+      const navEl = document.getElementById("bottomNav");
+      if (navEl) navEl.style.setProperty("--active-tab", String(idx));
       document.querySelectorAll(".nav-item").forEach((b, i) => b.classList.toggle("active", i === idx));
       document.getElementById("dashFab").classList.toggle("show", idx === 0 && !!state.user);
       document.getElementById("mainContent").scrollTop = 0;

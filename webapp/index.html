@@ -820,45 +820,121 @@
       animation: bmTabFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* Wall Editor Undo / Redo Buttons */
-    .wall-history-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-    .wall-history-btns {
+    /* Floating Calculator Undo / Redo Glass Pill (bottom-left above nav) */
+    #calcHistoryFab {
+      position: absolute;
+      left: 14px;
+      bottom: calc(86px + var(--safe-bottom));
+      z-index: 24;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      max-width: calc(100% - 28px);
+      padding: 4px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(24, 30, 44, 0.72) 0%, rgba(12, 16, 26, 0.84) 100%);
+      backdrop-filter: blur(22px) saturate(185%);
+      -webkit-backdrop-filter: blur(22px) saturate(185%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      opacity: 0;
+      transform: translateY(10px) scale(0.95);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.28, 1.22, 0.42, 1);
+    }
+    body.light #calcHistoryFab {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(241, 245, 249, 0.78) 100%);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      box-shadow:
+        0 10px 26px rgba(15, 23, 42, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+    #calcHistoryFab.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+    .calc-hist-divider {
+      width: 1px;
+      height: 22px;
+      background: rgba(148, 163, 184, 0.28);
       flex-shrink: 0;
     }
     .hist-btn {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      border: 1px solid var(--border);
-      background: var(--surface);
+      gap: 6px;
+      border: none;
+      background: transparent;
       color: var(--text);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 5px 9px;
-      min-height: 30px;
+      padding: 6px 10px;
+      min-height: 36px;
+      max-width: 175px;
       border-radius: 999px;
       cursor: pointer;
       font-family: inherit;
-      transition: transform 0.12s ease, border-color 0.18s ease, opacity 0.18s ease, background 0.18s ease;
+      text-align: left;
+      transition: background 0.16s ease, transform 0.12s ease, opacity 0.18s ease;
     }
     .hist-btn:hover:not(:disabled) {
-      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.16);
+    }
+    body.light .hist-btn:hover:not(:disabled) {
+      background: rgba(37, 99, 235, 0.10);
     }
     .hist-btn:active:not(:disabled) {
       transform: scale(0.94);
     }
     .hist-btn:disabled {
-      opacity: 0.38;
+      opacity: 0.34;
       cursor: not-allowed;
+    }
+    .hist-btn svg {
+      flex-shrink: 0;
+      color: #60A5FA;
+    }
+    body.light .hist-btn svg {
+      color: #1D4ED8;
+    }
+    .hist-btn:disabled svg {
+      color: currentColor;
+    }
+    .hist-btn-copy {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.12;
+    }
+    .hist-btn-title {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .hist-btn:not(:disabled) .hist-btn-title {
+      color: #60A5FA;
+    }
+    body.light .hist-btn:not(:disabled) .hist-btn-title {
+      color: #1D4ED8;
+    }
+    .hist-btn-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 118px;
+    }
+    .hist-btn:disabled .hist-btn-sub {
+      display: none;
+    }
+    @media (max-width: 420px) {
+      #calcHistoryFab { left: 10px; bottom: calc(80px + var(--safe-bottom)); max-width: calc(100% - 20px); }
+      .hist-btn { padding: 5px 8px; max-width: 152px; }
+      .hist-btn-sub { max-width: 98px; font-size: 10.5px; }
     }
 
     /* Offline & Auto-Sync Status Pill */
@@ -1636,6 +1712,24 @@
       </div>
 
       <main id="mainContent"></main>
+
+      <div id="calcHistoryFab" role="group" aria-label="Undo and redo calculator edits">
+        <button type="button" id="wallUndoBtn" class="hist-btn" onclick="undoWallEdit()" disabled aria-label="Undo">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+          <span class="hist-btn-copy">
+            <span class="hist-btn-title">Undo</span>
+            <span id="wallUndoSub" class="hist-btn-sub"></span>
+          </span>
+        </button>
+        <span class="calc-hist-divider" aria-hidden="true"></span>
+        <button type="button" id="wallRedoBtn" class="hist-btn" onclick="redoWallEdit()" disabled aria-label="Redo">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+          <span class="hist-btn-copy">
+            <span class="hist-btn-title">Redo</span>
+            <span id="wallRedoSub" class="hist-btn-sub"></span>
+          </span>
+        </button>
+      </div>
 
       <nav class="bottom-nav" id="bottomNav" aria-label="Main navigation">
         <span class="nav-glass-indicator" aria-hidden="true"></span>
@@ -4176,6 +4270,7 @@
       const mainEl = document.getElementById("mainContent");
       mainEl.scrollTop = 0;
       renderActiveTab();
+      refreshWallHistoryButtons();
       if (movedTab && mainEl) {
         mainEl.classList.remove("bm-tab-enter");
         void mainEl.offsetWidth;
@@ -4218,15 +4313,30 @@
     const WALL_HISTORY_LIMIT = 30;
 
     function refreshWallHistoryButtons() {
+      const fab = document.getElementById("calcHistoryFab");
       const undoBtn = document.getElementById("wallUndoBtn");
       const redoBtn = document.getElementById("wallRedoBtn");
+      const undoSub = document.getElementById("wallUndoSub");
+      const redoSub = document.getElementById("wallRedoSub");
+      const undoTop = _wallHistory.undo.length ? _wallHistory.undo[_wallHistory.undo.length - 1] : null;
+      const redoTop = _wallHistory.redo.length ? _wallHistory.redo[_wallHistory.redo.length - 1] : null;
       if (undoBtn) {
-        undoBtn.disabled = _wallHistory.undo.length === 0;
-        undoBtn.title = _wallHistory.undo.length ? `Undo (${_wallHistory.undo.length} step${_wallHistory.undo.length === 1 ? "" : "s"})` : "Nothing to undo";
+        undoBtn.disabled = !undoTop;
+        const txt = undoTop ? `Undo ${undoTop.label}` : "Nothing to undo";
+        undoBtn.title = undoTop ? `${txt} (${_wallHistory.undo.length})` : txt;
+        undoBtn.setAttribute("aria-label", txt);
       }
+      if (undoSub) undoSub.textContent = undoTop ? undoTop.label : "";
       if (redoBtn) {
-        redoBtn.disabled = _wallHistory.redo.length === 0;
-        redoBtn.title = _wallHistory.redo.length ? `Redo (${_wallHistory.redo.length} step${_wallHistory.redo.length === 1 ? "" : "s"})` : "Nothing to redo";
+        redoBtn.disabled = !redoTop;
+        const txt = redoTop ? `Redo ${redoTop.label}` : "Nothing to redo";
+        redoBtn.title = redoTop ? `${txt} (${_wallHistory.redo.length})` : txt;
+        redoBtn.setAttribute("aria-label", txt);
+      }
+      if (redoSub) redoSub.textContent = redoTop ? redoTop.label : "";
+      if (fab) {
+        const shouldShow = state.activeTab === 1 && !!state.user && (!!undoTop || !!redoTop);
+        fab.classList.toggle("show", shouldShow);
       }
     }
 
@@ -4238,16 +4348,18 @@
       refreshWallHistoryButtons();
     }
 
-    function captureWallUndoSnapshot(coalesceKey = "") {
+    function captureWallUndoSnapshot(coalesceKey = "", label = "Wall edit") {
       if (!state.activeProject) return;
+      const cleanLabel = String(label || "Wall edit").trim();
       const now = Date.now();
       if (coalesceKey && coalesceKey === _wallHistory.lastKey && (now - _wallHistory.lastPushTs) < 600) {
         _wallHistory.lastPushTs = now;
         return;
       }
       const snap = JSON.stringify(state.activeProject);
-      if (_wallHistory.undo.length && _wallHistory.undo[_wallHistory.undo.length - 1] === snap) return;
-      _wallHistory.undo.push(snap);
+      const last = _wallHistory.undo.length ? _wallHistory.undo[_wallHistory.undo.length - 1] : null;
+      if (last && last.snap === snap) return;
+      _wallHistory.undo.push({ snap, label: cleanLabel });
       if (_wallHistory.undo.length > WALL_HISTORY_LIMIT) _wallHistory.undo.shift();
       _wallHistory.redo = [];
       _wallHistory.lastPushTs = now;
@@ -4258,36 +4370,36 @@
     window.undoWallEdit = function () {
       if (!_wallHistory.undo.length) return;
       const currentSnap = JSON.stringify(state.activeProject);
-      const prevSnap = _wallHistory.undo.pop();
-      _wallHistory.redo.push(currentSnap);
+      const entry = _wallHistory.undo.pop();
+      _wallHistory.redo.push({ snap: currentSnap, label: entry.label });
       _wallHistory.lastKey = "";
       try {
-        state.activeProject = JSON.parse(prevSnap);
+        state.activeProject = JSON.parse(entry.snap);
         const eff = getEffectiveStoreyCount(state.activeProject);
         if (state.activeEditorStorey >= eff) state.activeEditorStorey = Math.max(0, eff - 1);
         if (state.activeCadStoreyTab >= eff) state.activeCadStoreyTab = -1;
         state.activeCadWallTab = 0;
         renderActiveTab();
         refreshWallHistoryButtons();
-        showToast("Undid last edit");
+        showToast(`Undid: ${entry.label}`);
       } catch (_) {}
     };
 
     window.redoWallEdit = function () {
       if (!_wallHistory.redo.length) return;
       const currentSnap = JSON.stringify(state.activeProject);
-      const nextSnap = _wallHistory.redo.pop();
-      _wallHistory.undo.push(currentSnap);
+      const entry = _wallHistory.redo.pop();
+      _wallHistory.undo.push({ snap: currentSnap, label: entry.label });
       _wallHistory.lastKey = "";
       try {
-        state.activeProject = JSON.parse(nextSnap);
+        state.activeProject = JSON.parse(entry.snap);
         const eff = getEffectiveStoreyCount(state.activeProject);
         if (state.activeEditorStorey >= eff) state.activeEditorStorey = Math.max(0, eff - 1);
         if (state.activeCadStoreyTab >= eff) state.activeCadStoreyTab = -1;
         state.activeCadWallTab = 0;
         renderActiveTab();
         refreshWallHistoryButtons();
-        showToast("Redid edit");
+        showToast(`Redid: ${entry.label}`);
       } catch (_) {}
     };
 
@@ -4741,19 +4853,7 @@
           </div>
         </div>
 
-        <div class="wall-history-bar">
-          <div class="section-kicker" style="margin-bottom:0;">Storeys, Wall Layout &amp; Openings</div>
-          <div class="wall-history-btns">
-            <button type="button" id="wallUndoBtn" class="hist-btn" onclick="undoWallEdit()" disabled aria-label="Undo last wall edit">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
-              <span>Undo</span>
-            </button>
-            <button type="button" id="wallRedoBtn" class="hist-btn" onclick="redoWallEdit()" disabled aria-label="Redo wall edit">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
-              <span>Redo</span>
-            </button>
-          </div>
-        </div>
+        <div class="section-kicker">Storeys, Wall Layout &amp; Openings</div>
         <div class="card">
           ${renderStoreyControlsHtml(p, walls)}
           <div id="wallsListContainer">
@@ -4969,9 +5069,9 @@
       const p = state.activeProject;
       const walls = getParsedWalls(p);
       if (wIdx < 0 || wIdx >= walls.length) return;
-      captureWallUndoSnapshot();
       const layouts = ensureWallLayoutForProject(p);
       const curIncluded = isWallIncluded(layouts[wIdx]);
+      captureWallUndoSnapshot("", curIncluded ? "Exclude wall" : "Include wall");
       layouts[wIdx] = { ...layouts[wIdx], included: !curIncluded };
       state.activeProject = { ...p, wallLayoutJson: JSON.stringify(layouts) };
       const container = document.getElementById("wallsListContainer");
@@ -4987,7 +5087,7 @@
       const layouts = ensureWallLayoutForProject(p);
       const matching = layouts.filter((s) => normalizeZoneType(s?.zone) === z);
       if (!matching.length) return;
-      captureWallUndoSnapshot();
+      captureWallUndoSnapshot("", `${getZoneDisplayLabel(z)} toggle`);
       const anyOn = matching.some((s) => isWallIncluded(s));
       const nextState = !anyOn;
       const updated = layouts.map((s) => normalizeZoneType(s?.zone) === z ? { ...s, included: nextState } : s);
@@ -5340,7 +5440,7 @@
       const p = state.activeProject;
       const walls = getParsedWalls(p);
       if (wIdx < 0 || wIdx >= walls.length) return;
-      captureWallUndoSnapshot(opts.preserveElevationFocus ? `op_${wIdx}_${state.selectedOpeningIdx}` : "");
+      captureWallUndoSnapshot(opts.preserveElevationFocus ? `op_${wIdx}_${state.selectedOpeningIdx}` : "", opts.historyLabel || "Opening edit");
       const layouts = ensureWallLayoutForProject(p);
       const w = walls[wIdx];
       const clamped = nextOpeningsRaw.map((op) => clampOpeningToWall(op, w.length, w.height));
@@ -5405,7 +5505,7 @@
         inferred: false
       }, w.length, w.height));
       state.selectedOpeningIdx = ops.length - 1;
-      applyWallOpeningsChange(wIdx, ops);
+      applyWallOpeningsChange(wIdx, ops, { historyLabel: isDoor ? "Add door" : "Add window" });
     };
 
     window.updateElevationOpening = function (field, rawVal, forceFullRefresh = false) {
@@ -5433,7 +5533,12 @@
       ops[idx] = cur;
       state.selectedOpeningIdx = idx;
       const keepFocus = !forceFullRefresh && field !== "type";
-      applyWallOpeningsChange(wIdx, ops, { preserveElevationFocus: keepFocus });
+      const opLbl = field === "offsetM" ? "Opening position"
+        : field === "sillM" ? "Opening sill"
+        : (field === "widthM" || field === "heightM") ? "Opening size"
+        : field === "type" ? "Opening type"
+        : "Opening label";
+      applyWallOpeningsChange(wIdx, ops, { preserveElevationFocus: keepFocus, historyLabel: opLbl });
     };
 
     window.deleteElevationOpening = function (opIdx) {
@@ -5444,32 +5549,34 @@
       const layouts = ensureWallLayoutForProject(state.activeProject);
       const ops = resolveWallOpenings(w, layouts[wIdx]);
       if (opIdx < 0 || opIdx >= ops.length) return;
+      const removedType = ops[opIdx]?.type === "door" ? "Remove door" : "Remove window";
       ops.splice(opIdx, 1);
       state.selectedOpeningIdx = ops.length ? Math.max(0, opIdx - 1) : -1;
-      applyWallOpeningsChange(wIdx, ops);
+      applyWallOpeningsChange(wIdx, ops, { historyLabel: removedType });
     };
 
     window.setBlockMixPreset = function (c, s) {
-      captureWallUndoSnapshot();
+      captureWallUndoSnapshot("", `Mix ${c}:${s}`);
       state.activeProject = { ...state.activeProject, mixCementParts: c, mixSandParts: s };
       renderActiveTab();
     };
     window.onMixRatioChanged = function (field, val) {
-      captureWallUndoSnapshot(`mix_${field}`);
+      captureWallUndoSnapshot(`mix_${field}`, "Mix ratio");
       const v = parseFloat(val);
       state.activeProject = { ...state.activeProject, [field]: Number.isFinite(v) && v >= 0 ? v : 0 };
       refreshCalcLiveOutputs();
     };
     window.toggleCalcAddon = function (field, checked) {
       if (!["includeLayingMortar", "includePlastering", "includeLintels"].includes(field)) return;
-      captureWallUndoSnapshot();
+      const addonLbl = field === "includeLayingMortar" ? "Laying mortar" : (field === "includePlastering" ? "Plastering" : "Lintel add-on");
+      captureWallUndoSnapshot("", addonLbl);
       state.activeProject = { ...state.activeProject, [field]: Boolean(checked) };
       refreshCalcLiveOutputs();
     };
     window.onDesignCodeChanged = function (codeId) {
       const spec = DESIGN_CODES[codeId];
       if (!spec) return;
-      captureWallUndoSnapshot();
+      captureWallUndoSnapshot("", "Design code");
       state.activeProject = { ...state.activeProject, designCode: spec.id };
       refreshCalcLiveOutputs();
       showToast(`Design code set to ${spec.shortLabel} (${spec.mortarJointMm}mm joint)`);
@@ -5488,18 +5595,19 @@
       showToast("New Estimation Draft Created");
     };
     window.onInchesChanged = function (val) {
-      captureWallUndoSnapshot("inches");
+      captureWallUndoSnapshot("inches", "Block width");
       const inches = parseFloat(val) || 0;
       state.activeProject = { ...state.activeProject, blockWidthInches: inches, blockWidthMm: inches * 25.4 };
       refreshCalcLiveOutputs();
     };
     window.setBlockPreset = function (inches, mm) {
-      captureWallUndoSnapshot();
+      captureWallUndoSnapshot("", `${inches}" block size`);
       state.activeProject = { ...state.activeProject, blockWidthInches: inches, blockWidthMm: mm, blockHeightMm: 225, blockLengthMm: 450 };
       renderActiveTab();
     };
     window.onCustomMmChanged = function (field, val) {
-      captureWallUndoSnapshot(`mm_${field}`);
+      const dimLbl = field === "blockWidthMm" ? "Block thickness" : (field === "blockHeightMm" ? "Block height" : "Block length");
+      captureWallUndoSnapshot(`mm_${field}`, dimLbl);
       const v = parseFloat(val) || 0;
       const patch = { [field]: v };
       if (field === "blockWidthMm") patch.blockWidthInches = +(v / 25.4).toFixed(2);
@@ -5514,7 +5622,7 @@
       renderActiveTab();
     };
     window.copyFloorBelowToActive = function () {
-      captureWallUndoSnapshot();
+      captureWallUndoSnapshot("", "Copy floor walls");
       const f = Math.max(1, state.activeEditorStorey || 0);
       state.activeProject = withStoreyCopiedFrom(state.activeProject, f - 1, f);
       state.activeCadWallTab = 0;
@@ -5526,7 +5634,7 @@
       if (trimmed === "") return;
       const parsed = parseInt(trimmed, 10);
       if (!Number.isFinite(parsed) || parsed < 1) return;
-      captureWallUndoSnapshot("storey_cnt");
+      captureWallUndoSnapshot("storey_cnt", "Storey count");
       const cnt = Math.min(20, parsed);
       state.activeProject = withStoreyCountUpdated(state.activeProject, cnt);
       if (state.activeEditorStorey >= cnt) state.activeEditorStorey = cnt - 1;
@@ -5543,7 +5651,7 @@
       el.value = String(cnt);
       const curEff = getEffectiveStoreyCount(state.activeProject);
       if (curEff !== cnt) {
-        captureWallUndoSnapshot("storey_cnt");
+        captureWallUndoSnapshot("storey_cnt", "Storey count");
         state.activeProject = withStoreyCountUpdated(state.activeProject, cnt);
         if (state.activeEditorStorey >= cnt) state.activeEditorStorey = cnt - 1;
         if (state.activeCadStoreyTab >= cnt) state.activeCadStoreyTab = -1;
@@ -5556,7 +5664,7 @@
       if (trimmed === "") return;
       const parsed = parseInt(trimmed, 10);
       if (!Number.isFinite(parsed) || parsed < 1) return;
-      captureWallUndoSnapshot("wall_cnt");
+      captureWallUndoSnapshot("wall_cnt", "Wall count");
       const cnt = Math.min(60, parsed);
       const safeFloor = Math.max(0, state.activeEditorStorey || 0);
       state.activeProject = withWallCountForStorey(state.activeProject, safeFloor, cnt);
@@ -5578,18 +5686,25 @@
       const safeFloor = Math.max(0, state.activeEditorStorey || 0);
       const currentFloorCnt = getParsedWalls(state.activeProject).filter((w) => w.floorIndex === safeFloor).length;
       if (currentFloorCnt !== cnt) {
-        captureWallUndoSnapshot("wall_cnt");
+        captureWallUndoSnapshot("wall_cnt", "Wall count");
         state.activeProject = withWallCountForStorey(state.activeProject, safeFloor, cnt);
         renderActiveTab();
       }
     };
     window.onWastageChanged = function (val) {
-      captureWallUndoSnapshot("wastage");
+      captureWallUndoSnapshot("wastage", "Wastage %");
       state.activeProject = { ...state.activeProject, wastageFactorPercent: parseFloat(val) || 0 };
       refreshCalcLiveOutputs();
     };
     window.onSingleWallChanged = function (idx, field, val) {
-      captureWallUndoSnapshot(`w_${idx}_${field}`);
+      const wLabel = field === "length" ? "Wall length"
+        : field === "height" ? "Wall height"
+        : field === "doorCount" ? "Wall doors"
+        : field === "windowCount" ? "Wall windows"
+        : field.startsWith("door") ? "Door size"
+        : field.startsWith("window") ? "Window size"
+        : "Wall dimension";
+      captureWallUndoSnapshot(`w_${idx}_${field}`, wLabel);
       const num = field.includes("Count") ? (parseInt(val, 10) || 0) : (parseFloat(val) || 0);
       const updatedProj = updateWallAt(state.activeProject, idx, { [field]: num });
       const layouts = parseWallLayouts(state.activeProject);

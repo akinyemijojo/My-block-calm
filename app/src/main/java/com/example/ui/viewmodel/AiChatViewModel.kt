@@ -14,6 +14,8 @@ import com.example.data.remote.AiConversationDoc
 import com.example.data.remote.DailyQuotaExceededException
 import com.example.data.remote.EntitlementStatus
 import com.example.data.remote.SubscriptionRepository
+import com.example.utils.CurrencyCatalog
+import com.example.utils.LocalPriceEstimate
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -1160,5 +1162,89 @@ class AiChatViewModel(
         if (_uiState.value is AiChatUiState.Error) {
             _uiState.value = AiChatUiState.Idle
         }
+    }
+
+    suspend fun estimateLocalMaterialPrice(
+        currencyCode: String,
+        blockWidthMm: Double,
+        blockHeightMm: Double,
+        blockLengthMm: Double,
+        locationHint: String
+    ): Result<LocalPriceEstimate> {
+        val info = CurrencyCatalog.byCode(currencyCode)
+        val regionLabel = locationHint.trim().ifEmpty { info.region }
+        val prompt = """
+            Give a realistic approximate market price estimate for ONE hollow concrete/sandcrete masonry block and ONE typical local delivery/logistics trip in $regionLabel using currency ${info.code} (${info.name}).
+            Block dimensions: ${blockLengthMm.toInt()}x${blockHeightMm.toInt()}x${blockWidthMm.toInt()} mm.
+            Respond with ONLY valid JSON matching this exact structure (no markdown, no explanation):
+            {"currencyCode":"${info.code}","locationLabel":"$regionLabel","unitBlockLow":0,"unitBlockHigh":0,"unitBlockSuggested":0,"transportEstimate":0,"note":"1 short sentence mentioning this is an approximate range"}
+            All numbers must be positive numeric values in ${info.code} for a single block (unitBlock*) and a typical small delivery trip (transportEstimate).
+        """.trimIndent()
+
+        val sysInstruction = content {
+            text("You are BlockMaster AI, a civil engineering quantity estimator. Return ONLY valid JSON with realistic approximate local masonry material price ranges in the requested currency.")
+        }
+
+        val models = listOf(
+            "gemini-4-hydrogen" to ThinkingLevel.LOW,
+            "gemini-3.5-flash-lite" to ThinkingLevel.MINIMAL
+        )
+
+        var lastError: Exception? = null
+        for ((modelName, level) in models) {
+            try {
+                val model = Firebase.ai.generativeModel(
+                    modelName = modelName,
+                    generationConfig = generationConfig {
+                        responseMimeType = "application/json"
+                        maxOutputTokens = 512
+                        thinkingConfig = thinkingConfig { thinkingLevel = level }
+                    },
+                    systemInstruction = sysInstruction
+                )
+                val response = withTimeout(25_000L) {
+                    model.generateContent(prompt)
+                }
+                val rawText = response.text?.trim().orEmpty()
+                val cleaned = rawText
+                    .removePrefix("```json")
+                    .removePrefix("```")
+                    .removeSuffix("```")
+                    .trim()
+                val startIdx = cleaned.indexOf('{')
+                val endIdx = cleaned.lastIndexOf('}')
+                if (startIdx < 0 || endIdx <= startIdx) {
+                    throw IllegalStateException("AI returned an unexpected response format.")
+                }
+                val obj = JSONObject(cleaned.substring(startIdx, endIdx + 1))
+                val low = obj.optDouble("unitBlockLow", 0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+                val high = obj.optDouble("unitBlockHigh", low).takeIf { it.isFinite() && it > 0.0 } ?: low
+                val suggested = obj.optDouble("unitBlockSuggested", if (low > 0 && high > 0) (low + high) / 2.0 else low)
+                    .takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+                if (suggested <= 0.0) {
+                    throw IllegalStateException("Could not determine a valid local price estimate.")
+                }
+                val transport = obj.optDouble("transportEstimate", 0.0).takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+                val note = obj.optString("note", "Approximate market range — confirm with a local supplier.")
+                    .trim()
+                    .ifEmpty { "Approximate market range — confirm with a local supplier." }
+                return Result.success(
+                    LocalPriceEstimate(
+                        currencyCode = info.code,
+                        locationLabel = obj.optString("locationLabel", regionLabel).ifBlank { regionLabel },
+                        unitBlockLow = CurrencyCatalog.roundForCurrency(if (low > 0) low else suggested, info.code),
+                        unitBlockHigh = CurrencyCatalog.roundForCurrency(if (high > 0) high else suggested, info.code),
+                        unitBlockSuggested = CurrencyCatalog.roundForCurrency(suggested, info.code),
+                        transportEstimate = CurrencyCatalog.roundForCurrency(transport, info.code),
+                        note = note
+                    )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        return Result.failure(lastError ?: IllegalStateException("Could not fetch local price estimate. Please try again."))
     }
 }

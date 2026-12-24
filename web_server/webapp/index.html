@@ -2052,7 +2052,17 @@
       verifyEmail: "",
       activeTab: 0,
       isDark: localStorage.getItem("bm_dark") !== "0",
+      currencyCode: (localStorage.getItem("bm_currency_code") || "NGN").toUpperCase(),
       currency: "₦",
+      convertOnCurrencySwitch: localStorage.getItem("bm_convert_on_switch") !== "0",
+      fxRates: null,
+      fxUpdatedAt: Number(localStorage.getItem("bm_fx_updated_at") || 0),
+      fxSource: localStorage.getItem("bm_fx_source") || "offline fallback",
+      fxLoading: false,
+      aiPriceBusy: false,
+      aiPriceEstimate: null,
+      aiPriceError: "",
+      aiPriceLocation: "",
       projects: [],
       selectedShareIds: new Set(),
       activeProject: createDefaultProject(""),
@@ -2409,9 +2419,270 @@
       return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
+    const CURRENCY_CATALOG = [
+      { code: "NGN", symbol: "₦", name: "Nigerian Naira", region: "Nigeria", decimals: 2 },
+      { code: "USD", symbol: "$", name: "US Dollar", region: "United States", decimals: 2 },
+      { code: "EUR", symbol: "€", name: "Euro", region: "Eurozone", decimals: 2 },
+      { code: "GBP", symbol: "£", name: "British Pound", region: "United Kingdom", decimals: 2 },
+      { code: "GHS", symbol: "₵", name: "Ghanaian Cedi", region: "Ghana", decimals: 2 },
+      { code: "KES", symbol: "KSh ", name: "Kenyan Shilling", region: "Kenya", decimals: 2 },
+      { code: "ZAR", symbol: "R", name: "South African Rand", region: "South Africa", decimals: 2 },
+      { code: "CAD", symbol: "CA$", name: "Canadian Dollar", region: "Canada", decimals: 2 },
+      { code: "AUD", symbol: "A$", name: "Australian Dollar", region: "Australia", decimals: 2 },
+      { code: "INR", symbol: "₹", name: "Indian Rupee", region: "India", decimals: 2 },
+      { code: "AED", symbol: "AED ", name: "UAE Dirham", region: "United Arab Emirates", decimals: 2 },
+      { code: "SAR", symbol: "SAR ", name: "Saudi Riyal", region: "Saudi Arabia", decimals: 2 },
+      { code: "XOF", symbol: "CFA ", name: "West African CFA", region: "Senegal / Ivory Coast", decimals: 0 },
+      { code: "XAF", symbol: "FCFA ", name: "Central African CFA", region: "Cameroon", decimals: 0 },
+      { code: "EGP", symbol: "E£", name: "Egyptian Pound", region: "Egypt", decimals: 2 },
+      { code: "MAD", symbol: "MAD ", name: "Moroccan Dirham", region: "Morocco", decimals: 2 },
+      { code: "JPY", symbol: "¥", name: "Japanese Yen", region: "Japan", decimals: 0 },
+      { code: "CNY", symbol: "CN¥", name: "Chinese Yuan", region: "China", decimals: 2 }
+    ];
+
+    const DEFAULT_FX_FROM_NGN = {
+      NGN: 1.0, USD: 0.000645, EUR: 0.000595, GBP: 0.000508, GHS: 0.0096, KES: 0.083,
+      ZAR: 0.0118, CAD: 0.00089, AUD: 0.00099, INR: 0.0545, AED: 0.00237, SAR: 0.00242,
+      XOF: 0.39, XAF: 0.39, EGP: 0.032, MAD: 0.0064, JPY: 0.098, CNY: 0.00468
+    };
+
+    function getCurrencyInfo(code = state.currencyCode) {
+      const norm = String(code || "NGN").trim().toUpperCase();
+      return CURRENCY_CATALOG.find((c) => c.code === norm) || { code: norm, symbol: norm + " ", name: norm, region: norm, decimals: 2 };
+    }
+
+    function loadCachedFxRates() {
+      try {
+        const raw = localStorage.getItem("bm_fx_rates");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...DEFAULT_FX_FROM_NGN, ...parsed, NGN: 1.0 };
+        }
+      } catch (_) {}
+      return { ...DEFAULT_FX_FROM_NGN };
+    }
+
+    state.fxRates = loadCachedFxRates();
+    state.currency = getCurrencyInfo(state.currencyCode).symbol;
+    state.aiPriceLocation = getCurrencyInfo(state.currencyCode).region;
+
+    function roundForCurrency(amount, code = state.currencyCode) {
+      const num = Number(amount);
+      if (!Number.isFinite(num)) return 0;
+      const info = getCurrencyInfo(code);
+      if (info.decimals === 0) return Math.round(num);
+      if (code === "NGN" && Math.abs(num) >= 10) return Math.round(num);
+      if (Math.abs(num) >= 100) return Math.round(num);
+      return Math.round(num * 100) / 100;
+    }
+
+    function convertCurrencyAmount(amount, fromCode, toCode) {
+      const val = Number(amount) || 0;
+      if (!val || fromCode === toCode) return val;
+      const rates = state.fxRates || DEFAULT_FX_FROM_NGN;
+      const fromRate = fromCode === "NGN" ? 1.0 : Number(rates[fromCode] || 0);
+      const toRate = toCode === "NGN" ? 1.0 : Number(rates[toCode] || 0);
+      if (fromRate <= 0 || toRate <= 0) return val;
+      return roundForCurrency((val / fromRate) * toRate, toCode);
+    }
+
+    function formatFxSummary() {
+      const code = state.currencyCode;
+      const rates = state.fxRates || DEFAULT_FX_FROM_NGN;
+      const ageMs = state.fxUpdatedAt > 0 ? Math.max(0, Date.now() - state.fxUpdatedAt) : -1;
+      let ageStr = "Offline estimate";
+      if (ageMs >= 0) {
+        const mins = Math.floor(ageMs / 60000);
+        if (mins < 1) ageStr = "Live just now";
+        else if (mins < 60) ageStr = `Updated ${mins}m ago`;
+        else if (mins < 1440) ageStr = `Updated ${Math.floor(mins / 60)}h ago`;
+        else ageStr = `Updated ${Math.floor(mins / 1440)}d ago`;
+      }
+      if (code === "NGN") {
+        const usdPerNgn = Number(rates.USD || 0);
+        if (usdPerNgn > 0) {
+          return `1 USD ≈ ₦${Math.round(1 / usdPerNgn).toLocaleString("en-US")} • ${ageStr}`;
+        }
+        return `Base currency • ${ageStr}`;
+      }
+      const perNgn = Number(rates[code] || 0);
+      if (perNgn > 0) {
+        const ngnPerUnit = 1 / perNgn;
+        const ngnStr = ngnPerUnit >= 100
+          ? Math.round(ngnPerUnit).toLocaleString("en-US")
+          : ngnPerUnit.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return `1 ${code} ≈ ₦${ngnStr} • ${ageStr}`;
+      }
+      return `Saved rate • ${ageStr}`;
+    }
+
+    window.refreshLiveFxRates = async function (showFeedback = true) {
+      if (state.fxLoading) return;
+      state.fxLoading = true;
+      const sumEl = document.getElementById("estFxSummary");
+      if (sumEl) sumEl.textContent = "Updating live exchange rates...";
+      let updated = false;
+      try {
+        const res = await fetch("https://open.er-api.com/v6/latest/NGN");
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.result === "success" && data.rates) {
+            state.fxRates = { ...DEFAULT_FX_FROM_NGN, ...data.rates, NGN: 1.0 };
+            state.fxUpdatedAt = Date.now();
+            state.fxSource = "live";
+            localStorage.setItem("bm_fx_rates", JSON.stringify(state.fxRates));
+            localStorage.setItem("bm_fx_updated_at", String(state.fxUpdatedAt));
+            localStorage.setItem("bm_fx_source", state.fxSource);
+            updated = true;
+          }
+        }
+      } catch (_) {}
+      if (!updated) {
+        try {
+          const res2 = await fetch("https://api.frankfurter.app/latest?from=USD");
+          if (res2.ok) {
+            const data2 = await res2.json();
+            if (data2 && data2.rates) {
+              const usdPerNgn = Number((state.fxRates && state.fxRates.USD) || DEFAULT_FX_FROM_NGN.USD);
+              const merged = { ...(state.fxRates || DEFAULT_FX_FROM_NGN), NGN: 1.0, USD: usdPerNgn };
+              Object.keys(data2.rates).forEach((k) => {
+                const v = Number(data2.rates[k]);
+                if (Number.isFinite(v) && v > 0) merged[k.toUpperCase()] = usdPerNgn * v;
+              });
+              state.fxRates = merged;
+              state.fxUpdatedAt = Date.now();
+              state.fxSource = "live (ECB)";
+              localStorage.setItem("bm_fx_rates", JSON.stringify(state.fxRates));
+              localStorage.setItem("bm_fx_updated_at", String(state.fxUpdatedAt));
+              localStorage.setItem("bm_fx_source", state.fxSource);
+              updated = true;
+            }
+          }
+        } catch (_) {}
+      }
+      state.fxLoading = false;
+      if (state.activeTab === 2) {
+        const el = document.getElementById("estFxSummary");
+        if (el) el.textContent = formatFxSummary();
+      }
+      if (showFeedback) {
+        showToast(updated ? "Live exchange rates updated!" : "Offline — using saved exchange rates");
+      }
+    };
+
+    window.selectAppCurrency = function (newCode, convertOverride) {
+      const targetInfo = getCurrencyInfo(newCode);
+      const oldCode = state.currencyCode;
+      if (targetInfo.code === oldCode) return;
+      const shouldConvert = typeof convertOverride === "boolean" ? convertOverride : state.convertOnCurrencySwitch;
+      if (shouldConvert) {
+        captureWallUndoSnapshot("currency", "Currency");
+        state.activeProject = {
+          ...state.activeProject,
+          pricePerBlockNaira: convertCurrencyAmount(state.activeProject.pricePerBlockNaira, oldCode, targetInfo.code),
+          transportationCostNaira: convertCurrencyAmount(state.activeProject.transportationCostNaira, oldCode, targetInfo.code)
+        };
+      }
+      state.currencyCode = targetInfo.code;
+      state.currency = targetInfo.symbol;
+      state.aiPriceLocation = targetInfo.region;
+      state.aiPriceEstimate = null;
+      state.aiPriceError = "";
+      localStorage.setItem("bm_currency_code", targetInfo.code);
+      if (state.activeTab === 2 || state.activeTab === 0 || state.activeTab === 3) {
+        renderActiveTab();
+      }
+      const settingsSelect = document.getElementById("settingsCurrencySelect");
+      if (settingsSelect) settingsSelect.value = targetInfo.code;
+      showToast(`Currency set to ${targetInfo.symbol.trim()} ${targetInfo.code}${shouldConvert ? " (converted)" : ""}`);
+    };
+
+    window.toggleConvertOnSwitch = function (checked) {
+      state.convertOnCurrencySwitch = Boolean(checked);
+      localStorage.setItem("bm_convert_on_switch", state.convertOnCurrencySwitch ? "1" : "0");
+    };
+
+    window.estimateLocalMaterialPriceAi = async function () {
+      if (state.aiPriceBusy) return;
+      const locInput = document.getElementById("estAiLocationInput");
+      const info = getCurrencyInfo(state.currencyCode);
+      const locationLabel = (locInput ? locInput.value : state.aiPriceLocation || "").trim() || info.region;
+      state.aiPriceLocation = locationLabel;
+      state.aiPriceBusy = true;
+      state.aiPriceError = "";
+      renderActiveTab();
+      try {
+        const p = state.activeProject;
+        const prompt = `Give a realistic approximate market price estimate for ONE hollow concrete/sandcrete masonry block and ONE typical local delivery/logistics trip in ${locationLabel} using currency ${info.code} (${info.name}).
+Block dimensions: ${Math.round(p.blockLengthMm || 450)}x${Math.round(p.blockHeightMm || 225)}x${Math.round(p.blockWidthMm || 225)} mm.
+Respond with ONLY valid JSON matching this exact structure (no markdown, no explanation):
+{"currencyCode":"${info.code}","locationLabel":"${locationLabel}","unitBlockLow":0,"unitBlockHigh":0,"unitBlockSuggested":0,"transportEstimate":0,"note":"1 short sentence mentioning this is an approximate range"}`;
+        const raw = await callGeminiRest({
+          parts: [{ text: prompt }],
+          systemText: "You are BlockMaster AI, a civil engineering quantity estimator. Return ONLY valid JSON with realistic approximate local masonry material price ranges in the requested currency.",
+          responseMimeType: "application/json",
+          maxOutputTokens: 512,
+          includeHistory: false,
+          thinkingLevel: "LOW",
+          timeoutMs: 25000
+        });
+        const cleaned = String(raw || "").replace(/```json/gi, "").replace(/```/g, "").trim();
+        const sIdx = cleaned.indexOf("{");
+        const eIdx = cleaned.lastIndexOf("}");
+        if (sIdx < 0 || eIdx <= sIdx) throw new Error("AI returned an unexpected format.");
+        const obj = JSON.parse(cleaned.slice(sIdx, eIdx + 1));
+        const low = Number(obj.unitBlockLow) > 0 ? Number(obj.unitBlockLow) : 0;
+        const high = Number(obj.unitBlockHigh) > 0 ? Number(obj.unitBlockHigh) : low;
+        const suggested = Number(obj.unitBlockSuggested) > 0 ? Number(obj.unitBlockSuggested) : (low > 0 && high > 0 ? (low + high) / 2 : 0);
+        if (suggested <= 0) throw new Error("Could not determine a valid local price estimate.");
+        const transport = Number(obj.transportEstimate) >= 0 ? Number(obj.transportEstimate) : 0;
+        state.aiPriceEstimate = {
+          currencyCode: info.code,
+          locationLabel: String(obj.locationLabel || locationLabel),
+          unitBlockLow: roundForCurrency(low || suggested, info.code),
+          unitBlockHigh: roundForCurrency(high || suggested, info.code),
+          unitBlockSuggested: roundForCurrency(suggested, info.code),
+          transportEstimate: roundForCurrency(transport, info.code),
+          note: String(obj.note || "Approximate market range — confirm with a local supplier.")
+        };
+      } catch (err) {
+        state.aiPriceError = err?.message || "Could not fetch AI price estimate. Check your connection and sign-in.";
+      } finally {
+        state.aiPriceBusy = false;
+        if (state.activeTab === 2) renderActiveTab();
+      }
+    };
+
+    window.applyAiEstimatedPrice = function () {
+      const est = state.aiPriceEstimate;
+      if (!est) return;
+      captureWallUndoSnapshot("ai_price", "AI price");
+      state.activeProject = {
+        ...state.activeProject,
+        pricePerBlockNaira: est.unitBlockSuggested,
+        transportationCostNaira: est.transportEstimate > 0 ? est.transportEstimate : state.activeProject.transportationCostNaira
+      };
+      renderActiveTab();
+      showToast(`Applied AI approximate price for ${est.locationLabel}`);
+    };
+
+    window.dismissAiPriceEstimate = function () {
+      state.aiPriceEstimate = null;
+      state.aiPriceError = "";
+      if (state.activeTab === 2) renderActiveTab();
+    };
+
+    // Auto-refresh live FX rates silently on startup if online and stale (>6h)
+    if (navigator.onLine && (!state.fxUpdatedAt || Date.now() - state.fxUpdatedAt > 6 * 3600 * 1000)) {
+      setTimeout(() => { window.refreshLiveFxRates(false); }, 1200);
+    }
+
     function formatCurrency(val, sym = state.currency) {
       const n = Number(val) || 0;
-      return sym + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const cat = typeof CURRENCY_CATALOG !== "undefined" ? CURRENCY_CATALOG : [];
+      const info = cat.find((c) => c.symbol === sym);
+      const dec = info && info.decimals === 0 ? 0 : 2;
+      return sym + n.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
     }
 
     function formatNum(val, dec = 2) {
@@ -6978,15 +7249,57 @@
           <div id="estGrandTotal" data-bm-anim-val="${m.totalBoqCost}" style="font-size:28px;font-weight:900;color:var(--primary);margin-top:2px;">${formatCurrency(m.totalBoqCost)}</div>
         </div>
 
-        <div class="section-kicker">Edit Unit Selling Rates (&#8358; Naira)</div>
+        <div class="section-kicker">Currency &amp; Live Exchange Rate</div>
+        <div class="card">
+          <div class="row-between" style="gap:8px;margin-bottom:8px;">
+            <div style="min-width:0;">
+              <strong style="font-size:13px;display:block;">Active Currency</strong>
+              <div id="estFxSummary" style="font-size:11px;color:var(--text-muted);margin-top:2px;">${escapeHtml(formatFxSummary())}</div>
+            </div>
+            <button type="button" class="btn btn-outline" style="min-height:42px;padding:6px 12px;font-size:11.5px;flex-shrink:0;" onclick="refreshLiveFxRates(true)">${state.fxLoading ? "Updating..." : "Refresh Rates"}</button>
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <select id="estCurrencySelect" class="input" onchange="selectAppCurrency(this.value)">
+              ${CURRENCY_CATALOG.map((c) => `<option value="${c.code}" ${c.code === state.currencyCode ? "selected" : ""}>${escapeHtml(c.symbol.trim())}  ${c.code} — ${escapeHtml(c.name)} (${escapeHtml(c.region)})</option>`).join("")}
+            </select>
+          </div>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--text-muted);margin-bottom:12px;cursor:pointer;">
+            <span>Convert current prices when switching currency</span>
+            <input type="checkbox" ${state.convertOnCurrencySwitch ? "checked" : ""} onchange="toggleConvertOnSwitch(this.checked)" style="width:18px;height:18px;accent-color:var(--primary);" />
+          </label>
+          <div style="display:flex;gap:8px;align-items:flex-end;">
+            <div class="field" style="flex:1;margin:0;">
+              <label>City / Country for AI Estimate</label>
+              <input id="estAiLocationInput" class="input" type="text" value="${escapeHtml(state.aiPriceLocation || getCurrencyInfo(state.currencyCode).region)}" placeholder="e.g. Lagos, London, Accra" oninput="state.aiPriceLocation = this.value" />
+            </div>
+            <button type="button" class="btn btn-primary" style="min-height:46px;padding:0 14px;font-size:12px;flex-shrink:0;" onclick="estimateLocalMaterialPriceAi()" ${state.aiPriceBusy ? "disabled" : ""}>
+              ${state.aiPriceBusy ? "Checking..." : "AI Price"}
+            </button>
+          </div>
+          ${state.aiPriceError ? `<div style="margin-top:8px;font-size:11.5px;color:#ef4444;">${escapeHtml(state.aiPriceError)}</div>` : ""}
+          ${state.aiPriceEstimate ? `
+            <div style="margin-top:10px;padding:12px;border-radius:12px;background:rgba(37,99,235,0.08);border:1px solid rgba(37,99,235,0.32);">
+              <div class="row-between" style="margin-bottom:4px;">
+                <strong style="font-size:12px;color:var(--primary);">AI Estimate &bull; ${escapeHtml(state.aiPriceEstimate.locationLabel)}</strong>
+                <button type="button" style="background:none;border:none;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="dismissAiPriceEstimate()">Hide</button>
+              </div>
+              <div style="font-size:12px;">Range: <strong>${formatCurrency(state.aiPriceEstimate.unitBlockLow, getCurrencyInfo(state.aiPriceEstimate.currencyCode).symbol)} &ndash; ${formatCurrency(state.aiPriceEstimate.unitBlockHigh, getCurrencyInfo(state.aiPriceEstimate.currencyCode).symbol)}</strong> / block</div>
+              <div style="font-size:12.5px;margin-top:2px;">Suggested: <strong>${formatCurrency(state.aiPriceEstimate.unitBlockSuggested, getCurrencyInfo(state.aiPriceEstimate.currencyCode).symbol)}</strong> / block${state.aiPriceEstimate.transportEstimate > 0 ? ` &bull; Delivery ~${formatCurrency(state.aiPriceEstimate.transportEstimate, getCurrencyInfo(state.aiPriceEstimate.currencyCode).symbol)}` : ""}</div>
+              <div style="font-size:10.5px;color:var(--text-muted);margin-top:4px;">${escapeHtml(state.aiPriceEstimate.note)} Always confirm with a local supplier before buying.</div>
+              <button type="button" class="btn btn-outline" style="width:100%;min-height:42px;margin-top:8px;font-size:12px;" onclick="applyAiEstimatedPrice()">Apply Suggested Price</button>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="section-kicker">Edit Unit Selling Rates (${escapeHtml(getCurrencyInfo(state.currencyCode).symbol.trim())} ${escapeHtml(state.currencyCode)})</div>
         <div class="card">
           <div class="field">
-            <label>Price per Individual Block (&#8358;)</label>
-            <input class="input" type="number" value="${p.pricePerBlockNaira}" oninput="onEstimateRateChanged('pricePerBlockNaira', this.value)" />
+            <label>Price per Individual Block (${escapeHtml(getCurrencyInfo(state.currencyCode).symbol.trim())})</label>
+            <input class="input" type="number" step="any" value="${p.pricePerBlockNaira}" oninput="onEstimateRateChanged('pricePerBlockNaira', this.value)" />
           </div>
           <div class="grid-2">
-            <div class="field" style="margin:0;"><label>Logistics &amp; Transport (&#8358;)</label><input class="input" type="number" value="${p.transportationCostNaira}" oninput="onEstimateRateChanged('transportationCostNaira', this.value)" /></div>
-            <div class="field" style="margin:0;"><label>Wastage Buffer (%)</label><input class="input" type="number" value="${p.wastageFactorPercent}" oninput="onEstimateRateChanged('wastageFactorPercent', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Logistics &amp; Transport (${escapeHtml(getCurrencyInfo(state.currencyCode).symbol.trim())})</label><input class="input" type="number" step="any" value="${p.transportationCostNaira}" oninput="onEstimateRateChanged('transportationCostNaira', this.value)" /></div>
+            <div class="field" style="margin:0;"><label>Wastage Buffer (%)</label><input class="input" type="number" step="any" value="${p.wastageFactorPercent}" oninput="onEstimateRateChanged('wastageFactorPercent', this.value)" /></div>
           </div>
         </div>
 
@@ -7317,10 +7630,17 @@
     window.downloadReportPdf = function () {
       const entries = getSelectedReportEntries();
       if (!entries.length) return;
-      const rawLines = wrapPdfLines(
-        buildNeatShareableReport(entries).replace(/\u20A6/g, "NGN ").replace(/[\u2014\u2013]/g, "-").split("\n"),
-        84
-      );
+      const pdfSafeText = buildNeatShareableReport(entries)
+        .replace(/\u20A6/g, "NGN ")
+        .replace(/\u20AC/g, "EUR ")
+        .replace(/\u00A3/g, "GBP ")
+        .replace(/\u20B5/g, "GHS ")
+        .replace(/\u20B9/g, "INR ")
+        .replace(/CN\u00A5/g, "CNY ")
+        .replace(/\u00A5/g, "JPY ")
+        .replace(/E\u00A3/g, "EGP ")
+        .replace(/[\u2014\u2013]/g, "-");
+      const rawLines = wrapPdfLines(pdfSafeText.split("\n"), 84);
       const escPdf = (s) => s.replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
       const perPage = 44;
       const pages = [];
@@ -11763,6 +12083,13 @@
           </span>
           <span class="theme-switch" aria-hidden="true"><span class="theme-switch-thumb"></span></span>
         </button>
+
+        <div class="card" style="padding:12px;margin-bottom:10px;">
+          <label for="settingsCurrencySelect" style="display:block;font-size:12px;font-weight:800;margin-bottom:6px;">Default Currency (Synced with Estimate)</label>
+          <select id="settingsCurrencySelect" class="input" onchange="selectAppCurrency(this.value)">
+            ${CURRENCY_CATALOG.map((c) => `<option value="${c.code}" ${c.code === state.currencyCode ? "selected" : ""}>${escapeHtml(c.symbol.trim())}  ${c.code} — ${escapeHtml(c.name)}</option>`).join("")}
+          </select>
+        </div>
 
         <button type="button" class="btn btn-subtle" style="width:100%;justify-content:space-between;margin-bottom:8px;" onclick="openCivilHandbookModal()">
           <span><strong>CIVIL HANDBOOK</strong> &mdash; Masonry specs</span><span>&rsaquo;</span>

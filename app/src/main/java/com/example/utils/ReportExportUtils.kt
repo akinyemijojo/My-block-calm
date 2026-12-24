@@ -278,10 +278,15 @@ private fun renderPdfBytes(
         strokeWidth = 1f
     }
 
-    val safeCurrency = if (currencySymbol == "₦" && !paintBody.hasGlyph("\u20A6")) {
-        "NGN "
-    } else {
-        currencySymbol
+    val safeCurrency = when {
+        currencySymbol.trim() == "₦" && !paintBody.hasGlyph("\u20A6") -> "NGN "
+        currencySymbol.trim() == "₵" && !paintBody.hasGlyph("\u20B5") -> "GHS "
+        currencySymbol.trim() == "₹" && !paintBody.hasGlyph("\u20B9") -> "INR "
+        currencySymbol.trim() == "€" && !paintBody.hasGlyph("\u20AC") -> "EUR "
+        currencySymbol.trim() == "£" && !paintBody.hasGlyph("\u00A3") -> "GBP "
+        currencySymbol.any { it.code > 127 && !paintBody.hasGlyph(it.toString()) } ->
+            "${CurrencyCatalog.codeForSymbol(currencySymbol)} "
+        else -> currencySymbol
     }
 
     val dateLabel = SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault()).format(Date())

@@ -58,10 +58,24 @@ import com.example.data.remote.EntitlementStatus
 import com.example.data.remote.SubscriptionPlan
 import com.example.data.remote.SubscriptionRepository
 import com.example.ui.components.AdminSubscriptionManagerDialog
+import com.example.ui.components.AnimatedDoubleCountText
+import com.example.ui.components.AnimatedIntCountText
+import com.example.ui.components.DesignCodeSelectorCard
+import com.example.ui.components.EngineeringRuleCheckCard
+import com.example.ui.components.EstimateCurrencyControlCard
+import com.example.ui.components.FloatingUndoRedoPill
+import com.example.ui.components.LiquidGlassBottomBar
+import com.example.ui.components.OptionalSiteAddonsCard
+import com.example.ui.components.SettingsAppearanceToggleCard
+import com.example.ui.components.SettingsCurrencyRow
 import com.example.ui.components.SingleBlockVisualizer
 import com.example.ui.components.SubscriptionPaywallDialog
+import com.example.ui.components.SyncStatusPill
 import com.example.ui.components.WallBlockVisualizer
 import com.example.ui.components.WelcomePlansDialog
+import com.example.utils.CurrencyCatalog
+import com.example.utils.EngineeringOptions
+import com.example.utils.LocalPriceEstimate
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.tween
 import com.example.ui.screens.AuthScreen
@@ -238,9 +252,22 @@ fun MainAppLayout(
     val textToolbar = LocalTextToolbar.current
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
     val activeProj by viewModel.activeProject.collectAsStateWithLifecycle()
+    val engineeringOptions by viewModel.engineeringOptions.collectAsStateWithLifecycle()
     val calcs by viewModel.activeProjectCalculations.collectAsStateWithLifecycle()
     val allProjects by viewModel.allProjects.collectAsStateWithLifecycle()
     val currency by viewModel.currencySymbol.collectAsStateWithLifecycle()
+    val currencyCode by viewModel.currencyCode.collectAsStateWithLifecycle()
+    val fxRates by viewModel.fxRates.collectAsStateWithLifecycle()
+    val convertOnSwitch by viewModel.convertOnCurrencySwitch.collectAsStateWithLifecycle()
+    val isDark by viewModel.isDarkMode.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var isEstimatingAiPrice by remember { mutableStateOf(false) }
+    var aiPriceEstimate by remember { mutableStateOf<LocalPriceEstimate?>(null) }
+    var aiPriceEstimateError by remember { mutableStateOf<String?>(null) }
+    val undoLabel by viewModel.undoLabel.collectAsStateWithLifecycle()
+    val redoLabel by viewModel.redoLabel.collectAsStateWithLifecycle()
+    val syncBannerState by viewModel.syncBannerState.collectAsStateWithLifecycle()
+    val syncBannerMessage by viewModel.syncBannerMessage.collectAsStateWithLifecycle()
     val entitlement by subscriptionViewModel.entitlementStatus.collectAsStateWithLifecycle()
     val pendingAdminCount by subscriptionViewModel.pendingAdminRequestCount.collectAsStateWithLifecycle()
     val paystackBackendUrl by subscriptionViewModel.paystackBackendUrl.collectAsStateWithLifecycle()
@@ -405,93 +432,17 @@ fun MainAppLayout(
                 )
             )
         },
-        bottomBar = {
-            // Elegant Navigation bar with custom scale-in animated selection pills
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp,
-                windowInsets = WindowInsets.navigationBars
-            ) {
-                NavigationBarItem(
-                    selected = currentTab == 0,
-                    onClick = { viewModel.setTab(0) },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentTab == 0) Icons.Filled.Dashboard else Icons.Outlined.Dashboard,
-                            contentDescription = "Dashboard"
-                        )
-                    },
-                    label = { Text("Dashboard", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier.testTag("nav_dashboard")
-                )
-
-                NavigationBarItem(
-                    selected = currentTab == 1,
-                    onClick = { viewModel.setTab(1) },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentTab == 1) Icons.Filled.Calculate else Icons.Outlined.Calculate,
-                            contentDescription = "Calculator"
-                        )
-                    },
-                    label = { Text("Calculator", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier.testTag("nav_calculator")
-                )
-
-                NavigationBarItem(
-                    selected = currentTab == 2,
-                    onClick = { viewModel.setTab(2) },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentTab == 2) Icons.Filled.Payments else Icons.Outlined.Payments,
-                            contentDescription = "Estimate"
-                        )
-                    },
-                    label = { Text("Estimate", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier.testTag("nav_estimation")
-                )
-
-                NavigationBarItem(
-                    selected = currentTab == 3,
-                    onClick = { viewModel.setTab(3) },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentTab == 3) Icons.Filled.Share else Icons.Outlined.Share,
-                            contentDescription = "Share"
-                        )
-                    },
-                    label = { Text("Share", fontSize = 11.sp, fontWeight = FontWeight.Medium) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier.testTag("nav_share")
-                )
-            }
-        },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             if (currentTab == 0) {
                 FloatingActionButton(
                     onClick = { showFabActionDialog = true },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color.White,
-                    modifier = Modifier.testTag("fab_new_project")
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 86.dp)
+                        .testTag("fab_new_project")
                 ) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = "Create or Ask BlockMaster AI")
                 }
@@ -503,12 +454,13 @@ fun MainAppLayout(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                // Snappy screen transition
+                // Smooth tab transition (fade + gentle vertical rise)
                 AnimatedContent(
                     targetState = currentTab,
                     transitionSpec = {
-                        fadeIn(animationSpec = tween(durationMillis = 160)) togetherWith
-                            fadeOut(animationSpec = tween(durationMillis = 120))
+                        (fadeIn(animationSpec = tween(durationMillis = 220)) +
+                            slideInVertically(animationSpec = tween(durationMillis = 220)) { it / 28 }) togetherWith
+                            fadeOut(animationSpec = tween(durationMillis = 150))
                     },
                     label = "TabTransitions"
                 ) { targetTab ->
@@ -533,6 +485,11 @@ fun MainAppLayout(
                         1 -> CalculatorScreen(
                             project = activeProj,
                             calculations = calcs,
+                            engineeringOptions = engineeringOptions,
+                            onSelectDesignCode = { viewModel.setDesignCode(it) },
+                            onToggleLayingMortar = { viewModel.toggleLayingMortar(it) },
+                            onTogglePlastering = { viewModel.togglePlastering(it) },
+                            onToggleLintels = { viewModel.toggleLintels(it) },
                             onUpdateProject = { viewModel.updateActiveProject(it) },
                             onSaveProject = {
                                 val isNewLimitReached = activeProj.id == 0 && !entitlement.hasFullAccess && allProjects.size >= entitlement.maxSavedProjects
@@ -551,6 +508,59 @@ fun MainAppLayout(
                             project = activeProj,
                             calculations = calcs,
                             currency = currency,
+                            currencyCode = currencyCode,
+                            fxRates = fxRates,
+                            convertOnSwitch = convertOnSwitch,
+                            onSelectCurrency = { code ->
+                                aiPriceEstimate = null
+                                aiPriceEstimateError = null
+                                viewModel.selectCurrency(code)
+                            },
+                            onToggleConvertOnSwitch = { viewModel.setConvertOnCurrencySwitch(it) },
+                            onRefreshRates = {
+                                viewModel.refreshFxRates { ok ->
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) "Live exchange rates updated" else "Could not refresh rates — using saved rates",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            onRequestAiEstimate = { locationHint ->
+                                scope.launch {
+                                    isEstimatingAiPrice = true
+                                    aiPriceEstimateError = null
+                                    val result = aiViewModel.estimateLocalMaterialPrice(
+                                        currencyCode = currencyCode,
+                                        blockWidthMm = activeProj.blockWidthMm,
+                                        blockHeightMm = activeProj.blockHeightMm,
+                                        blockLengthMm = activeProj.blockLengthMm,
+                                        locationHint = locationHint
+                                    )
+                                    isEstimatingAiPrice = false
+                                    result.onSuccess { est ->
+                                        aiPriceEstimate = est
+                                    }.onFailure { err ->
+                                        aiPriceEstimateError = err.localizedMessage ?: "Could not fetch AI price estimate. Check your connection and try again."
+                                    }
+                                }
+                            },
+                            isEstimatingAi = isEstimatingAiPrice,
+                            aiEstimate = aiPriceEstimate,
+                            aiEstimateError = aiPriceEstimateError,
+                            onApplyAiEstimate = { est ->
+                                viewModel.updateActiveProject { p ->
+                                    p.copy(
+                                        pricePerBlockNaira = est.unitBlockSuggested,
+                                        transportationCostNaira = if (est.transportEstimate > 0.0) est.transportEstimate else p.transportationCostNaira
+                                    )
+                                }
+                                Toast.makeText(context, "Applied AI approximate price for ${est.locationLabel}", Toast.LENGTH_SHORT).show()
+                            },
+                            onDismissAiEstimate = {
+                                aiPriceEstimate = null
+                                aiPriceEstimateError = null
+                            },
                             onUpdateProject = { viewModel.updateActiveProject(it) },
                             onSaveAndFinish = {
                                 val isNewLimitReached = activeProj.id == 0 && !entitlement.hasFullAccess && allProjects.size >= entitlement.maxSavedProjects
@@ -578,6 +588,48 @@ fun MainAppLayout(
                         )
                     }
                 }
+
+                // Real-time offline & cloud auto-sync status pill
+                SyncStatusPill(
+                    state = syncBannerState,
+                    message = syncBannerMessage,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp, start = 16.dp, end = 16.dp)
+                )
+
+                // Floating bottom-left Undo/Redo pill on Calculator tab
+                if (currentTab == 1) {
+                    FloatingUndoRedoPill(
+                        undoLabel = undoLabel,
+                        redoLabel = redoLabel,
+                        onUndo = {
+                            val lbl = viewModel.undo()
+                            if (lbl != null) {
+                                Toast.makeText(context, "Undid: $lbl", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onRedo = {
+                            val lbl = viewModel.redo()
+                            if (lbl != null) {
+                                Toast.makeText(context, "Redid: $lbl", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        isDark = isDark,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .navigationBarsPadding()
+                            .padding(start = 14.dp, bottom = 90.dp)
+                    )
+                }
+
+                // Floating liquid-glass bottom navigation bar (iPhone WhatsApp style)
+                LiquidGlassBottomBar(
+                    currentTab = currentTab,
+                    onSelectTab = { viewModel.setTab(it) },
+                    isDark = isDark,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
         }
     )
@@ -795,7 +847,8 @@ fun DashboardScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .navigationBarsPadding()
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 112.dp)
     ) {
         // Engineering Welcome Card banner
         Card(
@@ -1064,6 +1117,11 @@ fun SavedProjectItem(
 fun CalculatorScreen(
     project: BlockProject,
     calculations: BlockViewModel.ProjectMetrics,
+    engineeringOptions: EngineeringOptions,
+    onSelectDesignCode: (String) -> Unit,
+    onToggleLayingMortar: (Boolean) -> Unit,
+    onTogglePlastering: (Boolean) -> Unit,
+    onToggleLintels: (Boolean) -> Unit,
     onUpdateProject: ((BlockProject) -> BlockProject) -> Unit,
     onSaveProject: () -> Unit,
     onResetProject: () -> Unit
@@ -1073,11 +1131,17 @@ fun CalculatorScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .navigationBarsPadding()
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 156.dp)
     ) {
         
         // Project ID Title field with "New" calculation option in a horizontal Row
         var tempName by remember(project.id, project.timestamp) { mutableStateOf(project.name) }
+        LaunchedEffect(project.name) {
+            if (tempName != project.name) {
+                tempName = project.name
+            }
+        }
         
         Row(
             modifier = Modifier
@@ -1853,8 +1917,8 @@ fun CalculatorScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = "${calculations.finalBlockCount}",
+                        AnimatedIntCountText(
+                            targetValue = calculations.finalBlockCount,
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.primary
@@ -1874,8 +1938,9 @@ fun CalculatorScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        text = String.format(Locale.US, "%.2f m²", calculations.netWallAreaM2),
+                    AnimatedDoubleCountText(
+                        targetValue = calculations.netWallAreaM2,
+                        formatter = { String.format(Locale.US, "%.2f m²", it) },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -2039,8 +2104,9 @@ fun CalculatorScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(
-                        text = "${calculations.cementBagsCount} bag(s)",
+                    AnimatedIntCountText(
+                        targetValue = calculations.cementBagsCount,
+                        formatter = { "$it bag(s)" },
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.primary
@@ -2076,8 +2142,9 @@ fun CalculatorScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(
-                        text = String.format(Locale.US, "%.2f tonnes", calculations.sandTonnes),
+                    AnimatedDoubleCountText(
+                        targetValue = calculations.sandTonnes,
+                        formatter = { String.format(Locale.US, "%.2f tonnes", it) },
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.primary
@@ -2085,6 +2152,26 @@ fun CalculatorScreen(
                 }
             }
         }
+
+        DesignCodeSelectorCard(
+            selectedCodeId = engineeringOptions.designCodeId,
+            onSelectCode = onSelectDesignCode
+        )
+
+        OptionalSiteAddonsCard(
+            options = engineeringOptions,
+            layingMortar = calculations.layingMortar,
+            plastering = calculations.plastering,
+            lintels = calculations.lintels,
+            onToggleMortar = onToggleLayingMortar,
+            onTogglePlastering = onTogglePlastering,
+            onToggleLintels = onToggleLintels
+        )
+
+        EngineeringRuleCheckCard(
+            designCodeShort = calculations.designCodeShort,
+            summary = calculations.ruleCheck
+        )
 
         // Submit Save Floating Button inside calculator screen
         Button(
@@ -2150,15 +2237,48 @@ fun EstimationScreen(
     project: BlockProject,
     calculations: BlockViewModel.ProjectMetrics,
     currency: String,
+    currencyCode: String,
+    fxRates: com.example.utils.FxRatesState,
+    convertOnSwitch: Boolean,
+    onSelectCurrency: (String) -> Unit,
+    onToggleConvertOnSwitch: (Boolean) -> Unit,
+    onRefreshRates: () -> Unit,
+    onRequestAiEstimate: (String) -> Unit,
+    isEstimatingAi: Boolean,
+    aiEstimate: LocalPriceEstimate?,
+    aiEstimateError: String?,
+    onApplyAiEstimate: (LocalPriceEstimate) -> Unit,
+    onDismissAiEstimate: () -> Unit,
     onUpdateProject: ((BlockProject) -> BlockProject) -> Unit,
     onSaveAndFinish: () -> Unit,
     onSaveAndShare: () -> Unit
 ) {
+    val activeCurrencyInfo = CurrencyCatalog.byCode(currencyCode)
+    val symLabel = activeCurrencyInfo.symbol.trim()
+    var blockPriceText by remember(project.id, currencyCode) {
+        mutableStateOf(CurrencyCatalog.formatEditableAmount(project.pricePerBlockNaira))
+    }
+    var transportText by remember(project.id, currencyCode) {
+        mutableStateOf(CurrencyCatalog.formatEditableAmount(project.transportationCostNaira))
+    }
+    LaunchedEffect(project.pricePerBlockNaira) {
+        val parsed = blockPriceText.safeToDoubleOrNull() ?: 0.0
+        if (kotlin.math.abs(parsed - project.pricePerBlockNaira) > 0.005) {
+            blockPriceText = CurrencyCatalog.formatEditableAmount(project.pricePerBlockNaira)
+        }
+    }
+    LaunchedEffect(project.transportationCostNaira) {
+        val parsed = transportText.safeToDoubleOrNull() ?: 0.0
+        if (kotlin.math.abs(parsed - project.transportationCostNaira) > 0.005) {
+            transportText = CurrencyCatalog.formatEditableAmount(project.transportationCostNaira)
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .navigationBarsPadding()
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 112.dp)
     ) {
         
         // BOQ Card details header
@@ -2188,8 +2308,9 @@ fun EstimationScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(
-                            text = formatCurrency(calculations.totalBoqCost, currency),
+                        AnimatedDoubleCountText(
+                            targetValue = calculations.totalBoqCost,
+                            formatter = { formatCurrency(it, currency) },
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.primary
@@ -2205,9 +2326,26 @@ fun EstimationScreen(
             }
         }
 
+        // Currency selector + live FX conversion + BlockMaster AI local price estimator
+        EstimateCurrencyControlCard(
+            currencyCode = currencyCode,
+            fxRates = fxRates,
+            convertOnSwitch = convertOnSwitch,
+            onSelectCurrency = onSelectCurrency,
+            onToggleConvertOnSwitch = onToggleConvertOnSwitch,
+            onRefreshRates = onRefreshRates,
+            onRequestAiEstimate = onRequestAiEstimate,
+            isEstimatingAi = isEstimatingAi,
+            aiEstimate = aiEstimate,
+            aiEstimateError = aiEstimateError,
+            onApplyAiEstimate = onApplyAiEstimate,
+            onDismissAiEstimate = onDismissAiEstimate,
+            formatMoney = { amt, sym -> formatCurrency(amt, sym) }
+        )
+
         // Adjustable Materials Price Matrix
         Text(
-            text = "EDIT UNIT SELLING RATES (₦ NAIRA)",
+            text = "EDIT UNIT SELLING RATES ($symLabel ${activeCurrencyInfo.code})",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
@@ -2222,29 +2360,31 @@ fun EstimationScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 OutlinedTextField(
-                    value = if (project.pricePerBlockNaira == 0.0) "" else project.pricePerBlockNaira.toInt().toString(),
-                    onValueChange = {
-                        val v = it.safeToDoubleOrNull() ?: 0.0
+                    value = blockPriceText,
+                    onValueChange = { raw ->
+                        blockPriceText = raw
+                        val v = raw.safeToDoubleOrNull() ?: 0.0
                         onUpdateProject { p -> p.copy(pricePerBlockNaira = v) }
                     },
-                    label = { Text("Price per Individual Block (₦)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    label = { Text("Price per Individual Block ($symLabel)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(8.dp),
-                    leadingIcon = { Text("₦ ", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp)) }
+                    leadingIcon = { Text("$symLabel ", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp)) }
                 )
                 
                 Spacer(modifier = Modifier.height(12.dp))
                 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = if (project.transportationCostNaira == 0.0) "" else project.transportationCostNaira.toInt().toString(),
-                        onValueChange = {
-                            val v = it.safeToDoubleOrNull() ?: 0.0
+                        value = transportText,
+                        onValueChange = { raw ->
+                            transportText = raw
+                            val v = raw.safeToDoubleOrNull() ?: 0.0
                             onUpdateProject { p -> p.copy(transportationCostNaira = v) }
                         },
-                        label = { Text("Logistics & Transport (₦)", fontSize = 11.sp) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = { Text("Logistics & Transport ($symLabel)", fontSize = 11.sp) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(8.dp),
                         leadingIcon = { Icon(imageVector = Icons.Default.LocalShipping, contentDescription = null, modifier = Modifier.size(18.dp)) }
@@ -2284,7 +2424,9 @@ fun EstimationScreen(
                 qty = "${calculations.finalBlockCount} blocks",
                 rate = "${formatCurrency(project.pricePerBlockNaira, currency)} each",
                 total = formatCurrency(calculations.blockCost, currency),
-                icon = Icons.Default.Grid4x4
+                icon = Icons.Default.Grid4x4,
+                animatedTotal = calculations.blockCost,
+                currency = currency
             )
 
             BoqBreakdownItem(
@@ -2389,7 +2531,9 @@ fun BoqBreakdownItem(
     qty: String,
     rate: String,
     total: String,
-    icon: ImageVector
+    icon: ImageVector,
+    animatedTotal: Double? = null,
+    currency: String = "₦"
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -2420,13 +2564,24 @@ fun BoqBreakdownItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )
             }
-            Text(
-                text = total,
-                fontWeight = FontWeight.Black,
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.End
-            )
+            if (animatedTotal != null) {
+                AnimatedDoubleCountText(
+                    targetValue = animatedTotal,
+                    formatter = { formatCurrency(it, currency) },
+                    fontWeight = FontWeight.Black,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End
+                )
+            } else {
+                Text(
+                    text = total,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End
+                )
+            }
         }
     }
 }
@@ -2470,7 +2625,8 @@ fun ShareScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .navigationBarsPadding()
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 112.dp)
     ) {
         // Header card
         Card(
@@ -3079,6 +3235,7 @@ fun PremiumSettingsDialog(
 ) {
     val context = LocalContext.current
     val isDark by viewModel.isDarkMode.collectAsStateWithLifecycle()
+    val settingsCurrencyCode by viewModel.currencyCode.collectAsStateWithLifecycle()
     val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
     
     var showHandbookDialog by remember { mutableStateOf(false) }
@@ -3286,26 +3443,17 @@ fun PremiumSettingsDialog(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Dark Mode toggle (Clean title "Dark Mode" as requested)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.BrightnessMedium, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(text = "Dark Mode", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    }
-                    Switch(
-                        checked = isDark,
-                        onCheckedChange = { viewModel.toggleDarkMode() },
-                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.testTag("dark_mode_switch")
-                    )
-                }
+                // Upgraded Appearance toggle card (dynamically shows "Dark Mode" / "Light Mode")
+                SettingsAppearanceToggleCard(
+                    isDark = isDark,
+                    onToggle = { viewModel.toggleDarkMode() }
+                )
+
+                // Synced Default Currency picker
+                SettingsCurrencyRow(
+                    currencyCode = settingsCurrencyCode,
+                    onSelectCurrency = { viewModel.selectCurrency(it) }
+                )
 
                 // Reference guidelines handbook - CLICKABLE BUTTON as requested!
                 Card(
@@ -3372,7 +3520,7 @@ fun PremiumSettingsDialog(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Build Version: v2.1.2026 Pro",
+                                text = "Build Version: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary

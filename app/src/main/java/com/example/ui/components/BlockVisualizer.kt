@@ -878,7 +878,7 @@ fun WallBlockVisualizer(
                     val visibleFloors = wallsToDraw.groupBy { it.floorIndex }
                     val visibleFloorCount = visibleFloors.size.coerceAtLeast(1)
                     val useFullPlanPanels = (activeWallTab == 0 && (wallsToDraw.size > 4 || visibleFloorCount > 1))
-                    val skipDenseBondLines = (wallsToDraw.size > 20 || visibleFloorCount >= 3)
+                    val skipDenseBondLines = false
 
                     // Render strictly bottom-to-top per storey: Slab -> RC Columns -> Back-to-Front Walls & Openings
                     visibleFloors.keys.sorted().forEach { floorIdx ->
@@ -1374,7 +1374,11 @@ private fun DrawScope.drawArchitecturalWallPanel3D(
         1f
     )
     val edgeColor = if (wc.isExterior) Color(0xFF38BDF8) else Color(0xFF94A3B8)
-    val bondLineColor = edgeColor.copy(alpha = 0.28f)
+    val bondLineColor = if (wc.isExterior) {
+        Color(0xFF7DD3FC).copy(alpha = 0.56f)
+    } else {
+        Color(0xFFCBD5E1).copy(alpha = 0.48f)
+    }
 
     fun drawBox3D(tA: Float, tB: Float, zA: Float, zB: Float) {
         if (tB - tA <= 0.005f || zB - zA <= 0.05f) return
@@ -1409,31 +1413,58 @@ private fun DrawScope.drawArchitecturalWallPanel3D(
         drawPath(top, color = topFill)
 
         if (!skipBondLines) {
-            var zCourse = worldZA + blockHeightM
-            while (zCourse < worldZB - 0.05f) {
-                val cStart = projectPoint3D(Point3D(ax + halfT * sinTh, ay - halfT * cosTh, zCourse), yaw, pitch, scale, cx, cy)
-                val cEnd = projectPoint3D(Point3D(bx + halfT * sinTh, by - halfT * cosTh, zCourse), yaw, pitch, scale, cx, cy)
-                drawLine(color = bondLineColor, start = cStart, end = cEnd, strokeWidth = 0.8f)
-                zCourse += blockHeightM
+            val courseStep = when {
+                scale >= 11f -> blockHeightM
+                scale >= 6.5f -> blockHeightM * 2f
+                else -> blockHeightM * 3f
             }
-
+            val vertStep = when {
+                scale >= 14f -> blockLengthM
+                scale >= 8f -> blockLengthM * 2f
+                else -> blockLengthM * 3f
+            }
             val segLenM = (tB - tA) * wc.length
-            val vertStep = max(blockLengthM * 2f, 0.9f)
-            var s = vertStep
-            while (s < segLenM - 0.15f) {
-                val tFrac = tA + (s / wc.length)
-                val vx = wc.x1 + tFrac * dx
-                val vy = wc.y1 + tFrac * dy
-                val vBot = projectPoint3D(Point3D(vx + halfT * sinTh, vy - halfT * cosTh, worldZA), yaw, pitch, scale, cx, cy)
-                val vTop = projectPoint3D(Point3D(vx + halfT * sinTh, vy - halfT * cosTh, worldZB), yaw, pitch, scale, cx, cy)
-                drawLine(color = bondLineColor, start = vBot, end = vTop, strokeWidth = 0.6f)
-                s += vertStep
+            val hStroke = if (scale < 8f) 0.95f else 1.15f
+            val vStroke = if (scale < 8f) 0.78f else 0.95f
+
+            fun drawFaceJoints(sign: Float, faceAlpha: Float) {
+                val fc = bondLineColor.copy(alpha = bondLineColor.alpha * faceAlpha)
+                var courseIdx = 0
+                var zCourse = worldZA
+                while (zCourse < worldZB - 0.02f) {
+                    val zNext = minOf(zCourse + courseStep, worldZB)
+                    if (zCourse > worldZA + 0.02f) {
+                        val cStart = projectPoint3D(Point3D(ax + sign * halfT * sinTh, ay - sign * halfT * cosTh, zCourse), yaw, pitch, scale, cx, cy)
+                        val cEnd = projectPoint3D(Point3D(bx + sign * halfT * sinTh, by - sign * halfT * cosTh, zCourse), yaw, pitch, scale, cx, cy)
+                        drawLine(color = fc, start = cStart, end = cEnd, strokeWidth = hStroke)
+                    }
+                    if (segLenM > vertStep * 0.45f) {
+                        val stagger = if (courseIdx % 2 == 1) vertStep * 0.5f else 0f
+                        var s = stagger
+                        while (s < segLenM - 0.1f) {
+                            if (s > 0.1f) {
+                                val tFrac = tA + (s / wc.length)
+                                val vx = wc.x1 + tFrac * dx
+                                val vy = wc.y1 + tFrac * dy
+                                val vBot = projectPoint3D(Point3D(vx + sign * halfT * sinTh, vy - sign * halfT * cosTh, zCourse), yaw, pitch, scale, cx, cy)
+                                val vTop = projectPoint3D(Point3D(vx + sign * halfT * sinTh, vy - sign * halfT * cosTh, zNext), yaw, pitch, scale, cx, cy)
+                                drawLine(color = fc.copy(alpha = fc.alpha * 0.9f), start = vBot, end = vTop, strokeWidth = vStroke)
+                            }
+                            s += vertStep
+                        }
+                    }
+                    zCourse += courseStep
+                    courseIdx++
+                }
             }
+            // Draw joints on BOTH front and back faces so rotating around multi-storey views always shows mortar lines
+            drawFaceJoints(1f, 1.0f)
+            drawFaceJoints(-1f, 0.72f)
         }
 
-        drawPath(front, color = edgeColor, style = Stroke(width = 1.2f))
-        drawPath(back, color = edgeColor.copy(alpha = 0.55f), style = Stroke(width = 0.9f))
-        drawPath(top, color = edgeColor, style = Stroke(width = 1.1f))
+        drawPath(front, color = edgeColor, style = Stroke(width = 1.25f))
+        drawPath(back, color = edgeColor.copy(alpha = 0.62f), style = Stroke(width = 0.95f))
+        drawPath(top, color = edgeColor, style = Stroke(width = 1.15f))
     }
 
     var cursorT = 0f

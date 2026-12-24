@@ -15,8 +15,8 @@ android {
     applicationId = "blockcalculator.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 4
+    versionName = "1.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -128,4 +128,29 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
+}
+
+val syncDebugApkMirrors = tasks.register("syncDebugApkMirrors") {
+  val sourceApk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
+  val mirrorFiles = listOf(
+    rootProject.layout.projectDirectory.file("app-debug.apk"),
+    rootProject.layout.projectDirectory.file("web_server/app-debug.apk"),
+    rootProject.layout.projectDirectory.file("APK_DOWNLOAD/app-debug.apk"),
+  )
+  inputs.file(sourceApk)
+  outputs.files(mirrorFiles)
+  doLast {
+    val src = sourceApk.get().asFile
+    if (src.exists()) {
+      mirrorFiles.forEach { target ->
+        val dst = target.asFile
+        dst.parentFile?.mkdirs()
+        src.copyTo(dst, overwrite = true)
+      }
+    }
+  }
+}
+
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+  finalizedBy(syncDebugApkMirrors)
 }

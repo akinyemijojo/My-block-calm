@@ -1,21 +1,55 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.database.AppDatabase
 import com.example.data.local.entity.BlockProject
 import com.example.data.repository.BlockRepository
+import com.example.utils.CurrencyCatalog
+import com.example.utils.DesignCodeCatalog
+import com.example.utils.EngineeringCalculator
+import com.example.utils.EngineeringOptions
+import com.example.utils.EngineeringOptionsStore
+import com.example.utils.FxRatesState
+import com.example.utils.LayingMortarMetrics
+import com.example.utils.LintelMetrics
+import com.example.utils.LiveFxService
+import com.example.utils.PlasteringMetrics
+import com.example.utils.RuleCheckSummary
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 
 class BlockViewModel(application: Application) : AndroidViewModel(application) {
+    data class ProjectHistoryEntry(
+        val project: BlockProject,
+        val label: String
+    )
+
+    enum class SyncBannerState {
+        HIDDEN,
+        OFFLINE,
+        SYNCING,
+        SYNCED
+    }
+
     private val database = AppDatabase.getDatabase(application)
     private val repository = BlockRepository(database.blockProjectDao())
+    private val syncPrefs = application.getSharedPreferences("bm_sync_prefs", Context.MODE_PRIVATE)
+    private val connectivityManager =
+        application.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
     // UI state for navigation tab: 0=Dashboard, 1=Calculator, 2=Estimation, 3=Share
     private val _currentTab = MutableStateFlow(0)
@@ -25,18 +59,417 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
     private val _isDarkMode = MutableStateFlow(true) // Dark mode as default premium vibe
     val isDarkMode: StateFlow<Boolean> = _isDarkMode.asStateFlow()
 
-    private val _currencySymbol = MutableStateFlow("₦")
+    private val _currencyCode = MutableStateFlow(LiveFxService.loadSelectedCurrencyCode(application))
+    val currencyCode: StateFlow<String> = _currencyCode.asStateFlow()
+
+    private val _currencySymbol = MutableStateFlow(CurrencyCatalog.byCode(_currencyCode.value).symbol)
     val currencySymbol: StateFlow<String> = _currencySymbol.asStateFlow()
+
+    private val _convertOnCurrencySwitch = MutableStateFlow(LiveFxService.loadConvertOnSwitch(application))
+    val convertOnCurrencySwitch: StateFlow<Boolean> = _convertOnCurrencySwitch.asStateFlow()
+
+    private val _fxRates = MutableStateFlow(LiveFxService.loadCachedRates(application))
+    val fxRates: StateFlow<FxRatesState> = _fxRates.asStateFlow()
+
+    fun setConvertOnCurrencySwitch(enabled: Boolean) {
+        _convertOnCurrencySwitch.value = enabled
+        LiveFxService.saveConvertOnSwitch(getApplication(), enabled)
+    }
+
+    fun selectCurrency(newCode: String, convertPrices: Boolean = _convertOnCurrencySwitch.value) {
+        val targetInfo = CurrencyCatalog.byCode(newCode)
+        val oldCode = _currencyCode.value
+        if (targetInfo.code == oldCode) return
+        _currencyCode.value = targetInfo.code
+        _currencySymbol.value = targetInfo.symbol
+        LiveFxService.saveSelectedCurrencyCode(getApplication(), targetInfo.code)
+        if (convertPrices) {
+            val rates = _fxRates.value.ratesFromNgn
+            updateActiveProject { p ->
+                p.copy(
+                    pricePerBlockNaira = CurrencyCatalog.convertAmount(p.pricePerBlockNaira, oldCode, targetInfo.code, rates),
+                    transportationCostNaira = CurrencyCatalog.convertAmount(p.transportationCostNaira, oldCode, targetInfo.code, rates)
+                )
+            }
+        }
+    }
+
+    fun refreshFxRates(onDone: ((Boolean) -> Unit)? = null) {
+        if (_fxRates.value.isLoading) return
+        _fxRates.value = _fxRates.value.copy(isLoading = true)
+        viewModelScope.launch {
+            val beforeTs = _fxRates.value.updatedAtMs
+            val updated = LiveFxService.fetchLiveRates(getApplication())
+            _fxRates.value = updated.copy(isLoading = false)
+            onDone?.invoke(updated.updatedAtMs > 0L && updated.updatedAtMs != beforeTs || updated.source.startsWith("live"))
+        }
+    }
 
     // Active project editor state - starts with Nigerian 9-inch blocks template
     private val _activeProject = MutableStateFlow(BlockProject(name = "New Estimation"))
     val activeProject: StateFlow<BlockProject> = _activeProject.asStateFlow()
+
+    // Non-destructive per-project engineering standards & optional add-ons (stored in SharedPreferences)
+    private val _engineeringOptions = MutableStateFlow(EngineeringOptionsStore.load(application, 0))
+    val engineeringOptions: StateFlow<EngineeringOptions> = _engineeringOptions.asStateFlow()
+
+    private fun updateEngineeringOptions(updater: (EngineeringOptions) -> EngineeringOptions) {
+        val next = updater(_engineeringOptions.value)
+        _engineeringOptions.value = next
+        EngineeringOptionsStore.save(getApplication(), _activeProject.value.id, next)
+    }
+
+    fun setDesignCode(codeId: String) {
+        val valid = DesignCodeCatalog.byId(codeId).id
+        updateEngineeringOptions { it.copy(designCodeId = valid) }
+    }
+
+    fun toggleLayingMortar(enabled: Boolean) {
+        updateEngineeringOptions { it.copy(includeLayingMortar = enabled) }
+    }
+
+    fun togglePlastering(enabled: Boolean) {
+        updateEngineeringOptions { it.copy(includePlastering = enabled) }
+    }
+
+    fun toggleLintels(enabled: Boolean) {
+        updateEngineeringOptions { it.copy(includeLintels = enabled) }
+    }
+
+    // Labeled Undo/Redo history stack (max 30, 600ms coalescing for same-label rapid edits)
+    private val undoStack = ArrayDeque<ProjectHistoryEntry>()
+    private val redoStack = ArrayDeque<ProjectHistoryEntry>()
+    private var lastHistoryPushMs = 0L
+    private var lastHistoryLabel = ""
+
+    private val _undoLabel = MutableStateFlow<String?>(null)
+    val undoLabel: StateFlow<String?> = _undoLabel.asStateFlow()
+
+    private val _redoLabel = MutableStateFlow<String?>(null)
+    val redoLabel: StateFlow<String?> = _redoLabel.asStateFlow()
+
+    // Connectivity & Cloud Auto-Sync status
+    private val _isOnline = MutableStateFlow(checkCurrentlyOnline())
+    val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
+
+    private val _syncBannerState = MutableStateFlow(
+        if (checkCurrentlyOnline()) SyncBannerState.HIDDEN else SyncBannerState.OFFLINE
+    )
+    val syncBannerState: StateFlow<SyncBannerState> = _syncBannerState.asStateFlow()
+
+    private val _syncBannerMessage = MutableStateFlow(
+        if (checkCurrentlyOnline()) "" else "Working offline · Changes saved on device"
+    )
+    val syncBannerMessage: StateFlow<String> = _syncBannerMessage.asStateFlow()
+
+    private var syncedHideJob: Job? = null
+    private var networkCallbackRegistered = false
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            val wasOffline = !_isOnline.value
+            _isOnline.value = true
+            if (wasOffline) {
+                viewModelScope.launch {
+                    flushPendingCloudSync(showSyncedEvenIfEmpty = true)
+                }
+            }
+        }
+
+        override fun onLost(network: Network) {
+            viewModelScope.launch {
+                delay(250)
+                val onlineNow = checkCurrentlyOnline()
+                _isOnline.value = onlineNow
+                if (!onlineNow) {
+                    syncedHideJob?.cancel()
+                    val pendingCount = getPendingTotalCount(_currentUserId.value)
+                    _syncBannerState.value = SyncBannerState.OFFLINE
+                    _syncBannerMessage.value = if (pendingCount > 0) {
+                        "Offline · $pendingCount pending change(s) queued"
+                    } else {
+                        "Working offline · Changes saved on device"
+                    }
+                }
+            }
+        }
+    }
+
+    init {
+        registerNetworkCallback()
+        if (_isOnline.value) {
+            val ageMs = System.currentTimeMillis() - _fxRates.value.updatedAtMs
+            if (_fxRates.value.updatedAtMs <= 0L || ageMs > 6L * 60L * 60L * 1000L) {
+                refreshFxRates()
+            }
+        }
+    }
+
+    private fun registerNetworkCallback() {
+        val cm = connectivityManager ?: return
+        try {
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(request, networkCallback)
+            networkCallbackRegistered = true
+        } catch (_: Exception) {
+            networkCallbackRegistered = false
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        if (networkCallbackRegistered) {
+            try {
+                connectivityManager?.unregisterNetworkCallback(networkCallback)
+            } catch (_: Exception) {
+            }
+            networkCallbackRegistered = false
+        }
+    }
+
+    private fun checkCurrentlyOnline(): Boolean {
+        val cm = connectivityManager ?: return true
+        return try {
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun refreshHistoryLabels() {
+        _undoLabel.value = undoStack.lastOrNull()?.label
+        _redoLabel.value = redoStack.lastOrNull()?.label
+    }
+
+    fun clearHistory() {
+        undoStack.clear()
+        redoStack.clear()
+        lastHistoryPushMs = 0L
+        lastHistoryLabel = ""
+        refreshHistoryLabels()
+    }
+
+    private fun inferEditLabel(prev: BlockProject, next: BlockProject): String = when {
+        prev.blockWidthMm != next.blockWidthMm ||
+            prev.blockWidthInches != next.blockWidthInches ||
+            prev.blockLengthMm != next.blockLengthMm ||
+            prev.blockHeightMm != next.blockHeightMm -> {
+            if (prev.blockWidthMm != next.blockWidthMm &&
+                prev.blockLengthMm == next.blockLengthMm &&
+                prev.blockHeightMm == next.blockHeightMm
+            ) "Block width" else "Block size"
+        }
+        prev.mixCementParts != next.mixCementParts || prev.mixSandParts != next.mixSandParts -> "Mix ratio"
+        prev.wastageFactorPercent != next.wastageFactorPercent -> "Wastage %"
+        prev.storeyCount != next.storeyCount -> "Storey count"
+        prev.wallCount != next.wallCount -> "Wall count"
+        prev.transportationCostNaira != next.transportationCostNaira -> "Transport cost"
+        prev.pricePerBlockNaira != next.pricePerBlockNaira ||
+            prev.pricePerCementBagNaira != next.pricePerCementBagNaira ||
+            prev.pricePerSandTonneNaira != next.pricePerSandTonneNaira ||
+            prev.pricePerLaborLayNaira != next.pricePerLaborLayNaira -> "Unit price"
+        prev.name != next.name -> "Project name"
+        prev.doorCount != next.doorCount ||
+            prev.windowCount != next.windowCount ||
+            prev.doorWidthM != next.doorWidthM ||
+            prev.doorHeightM != next.doorHeightM ||
+            prev.windowWidthM != next.windowWidthM ||
+            prev.windowHeightM != next.windowHeightM -> "Door/window"
+        prev.wallLengthM != next.wallLengthM -> "Wall length"
+        prev.wallHeightM != next.wallHeightM -> "Wall height"
+        prev.wallDimensionsText != next.wallDimensionsText -> {
+            val prevWalls = prev.getAllWalls()
+            val nextWalls = next.getAllWalls()
+            if (prevWalls.size != nextWalls.size) {
+                "Wall count"
+            } else {
+                var detected = "Wall edit"
+                for (i in prevWalls.indices) {
+                    val a = prevWalls[i]
+                    val b = nextWalls[i]
+                    if (a != b) {
+                        detected = when {
+                            a.doorCount != b.doorCount || a.windowCount != b.windowCount ||
+                                abs(a.doorWidthM - b.doorWidthM) > 1e-6 ||
+                                abs(a.doorHeightM - b.doorHeightM) > 1e-6 ||
+                                abs(a.windowWidthM - b.windowWidthM) > 1e-6 ||
+                                abs(a.windowHeightM - b.windowHeightM) > 1e-6 -> "Door/window"
+                            abs(a.length - b.length) > 1e-6 -> "Wall length"
+                            abs(a.height - b.height) > 1e-6 -> "Wall height"
+                            else -> "Wall edit"
+                        }
+                        break
+                    }
+                }
+                detected
+            }
+        }
+        else -> "Wall edit"
+    }
+
+    fun undo(): String? {
+        val entry = undoStack.removeLastOrNull() ?: return null
+        val current = _activeProject.value
+        redoStack.addLast(ProjectHistoryEntry(project = current, label = entry.label))
+        while (redoStack.size > 30) redoStack.removeFirstOrNull()
+        _activeProject.value = entry.project
+        lastHistoryPushMs = 0L
+        lastHistoryLabel = ""
+        refreshHistoryLabels()
+        return entry.label
+    }
+
+    fun redo(): String? {
+        val entry = redoStack.removeLastOrNull() ?: return null
+        val current = _activeProject.value
+        undoStack.addLast(ProjectHistoryEntry(project = current, label = entry.label))
+        while (undoStack.size > 30) undoStack.removeFirstOrNull()
+        _activeProject.value = entry.project
+        lastHistoryPushMs = 0L
+        lastHistoryLabel = ""
+        refreshHistoryLabels()
+        return entry.label
+    }
+
+    private fun pendingSavesKey(uid: String) = "pending_saves_$uid"
+    private fun pendingDeletesKey(uid: String) = "pending_deletes_$uid"
+
+    private fun getPendingSet(key: String): MutableSet<String> {
+        return syncPrefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
+    }
+
+    private fun putPendingSet(key: String, values: Set<String>) {
+        syncPrefs.edit().putStringSet(key, values.toSet()).apply()
+    }
+
+    private fun getPendingTotalCount(uid: String?): Int {
+        if (uid.isNullOrBlank()) return 0
+        return getPendingSet(pendingSavesKey(uid)).size + getPendingSet(pendingDeletesKey(uid)).size
+    }
+
+    private fun enqueuePendingSave(uid: String, projectId: Int) {
+        if (uid.isBlank() || projectId <= 0) return
+        val saves = getPendingSet(pendingSavesKey(uid))
+        saves.add(projectId.toString())
+        putPendingSet(pendingSavesKey(uid), saves)
+        val deletes = getPendingSet(pendingDeletesKey(uid))
+        if (deletes.remove(projectId.toString())) {
+            putPendingSet(pendingDeletesKey(uid), deletes)
+        }
+    }
+
+    private fun clearPendingSave(uid: String, projectId: Int) {
+        if (uid.isBlank() || projectId <= 0) return
+        val saves = getPendingSet(pendingSavesKey(uid))
+        if (saves.remove(projectId.toString())) {
+            putPendingSet(pendingSavesKey(uid), saves)
+        }
+    }
+
+    private fun enqueuePendingDelete(uid: String, projectId: Int) {
+        if (uid.isBlank() || projectId <= 0) return
+        val deletes = getPendingSet(pendingDeletesKey(uid))
+        deletes.add(projectId.toString())
+        putPendingSet(pendingDeletesKey(uid), deletes)
+        val saves = getPendingSet(pendingSavesKey(uid))
+        if (saves.remove(projectId.toString())) {
+            putPendingSet(pendingSavesKey(uid), saves)
+        }
+    }
+
+    private fun clearPendingDelete(uid: String, projectId: Int) {
+        if (uid.isBlank() || projectId <= 0) return
+        val deletes = getPendingSet(pendingDeletesKey(uid))
+        if (deletes.remove(projectId.toString())) {
+            putPendingSet(pendingDeletesKey(uid), deletes)
+        }
+    }
+
+    private fun showOfflineBanner(uid: String?) {
+        syncedHideJob?.cancel()
+        val pendingCount = getPendingTotalCount(uid)
+        _syncBannerState.value = SyncBannerState.OFFLINE
+        _syncBannerMessage.value = if (pendingCount > 0) {
+            "Offline · $pendingCount pending change(s) queued"
+        } else {
+            "Working offline · Changes saved on device"
+        }
+    }
+
+    private fun showSyncedBanner(message: String = "All changes synced to cloud") {
+        syncedHideJob?.cancel()
+        _syncBannerState.value = SyncBannerState.SYNCED
+        _syncBannerMessage.value = message
+        syncedHideJob = viewModelScope.launch {
+            delay(2600)
+            if (_syncBannerState.value == SyncBannerState.SYNCED) {
+                _syncBannerState.value = SyncBannerState.HIDDEN
+            }
+        }
+    }
+
+    fun flushPendingCloudSync(showSyncedEvenIfEmpty: Boolean = false) {
+        val user = FirebaseAuth.getInstance().currentUser ?: run {
+            if (_isOnline.value && showSyncedEvenIfEmpty) {
+                showSyncedBanner("Back online")
+            }
+            return
+        }
+        val uid = user.uid
+        if (!_isOnline.value && !checkCurrentlyOnline()) {
+            showOfflineBanner(uid)
+            return
+        }
+        _isOnline.value = true
+        val saves = getPendingSet(pendingSavesKey(uid))
+        val deletes = getPendingSet(pendingDeletesKey(uid))
+        if (saves.isEmpty() && deletes.isEmpty()) {
+            if (showSyncedEvenIfEmpty) {
+                showSyncedBanner("Back online · All changes synced")
+            } else if (_syncBannerState.value == SyncBannerState.OFFLINE) {
+                showSyncedBanner("Back online")
+            }
+            return
+        }
+        _syncBannerState.value = SyncBannerState.SYNCING
+        _syncBannerMessage.value = "Syncing ${saves.size + deletes.size} change(s) to cloud..."
+        viewModelScope.launch {
+            val localById = try {
+                repository.getAllProjectsForUser(uid).first().associateBy { it.id }
+            } catch (_: Exception) {
+                emptyMap()
+            }
+            for (idStr in saves.toList()) {
+                val id = idStr.toIntOrNull() ?: continue
+                val proj = localById[id]
+                if (proj != null) {
+                    saveProjectToRealtimeDatabase(proj, fromFlush = true)
+                } else {
+                    clearPendingSave(uid, id)
+                }
+            }
+            for (idStr in deletes.toList()) {
+                val id = idStr.toIntOrNull() ?: continue
+                deleteProjectFromRealtimeDatabase(id, fromFlush = true)
+            }
+        }
+    }
 
     private val _currentUserId = MutableStateFlow<String?>(null)
 
     fun setCurrentUserId(uid: String?) {
         _currentUserId.value = uid
         _activeProject.value = BlockProject(name = "New Estimation", userId = uid ?: "")
+        clearHistory()
+        if (_isOnline.value) {
+            flushPendingCloudSync(showSyncedEvenIfEmpty = false)
+        } else {
+            showOfflineBanner(uid)
+        }
         
         // If logged in, associate any local anonymous projects with this user
         if (!uid.isNullOrBlank()) {
@@ -76,9 +509,9 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedShares = MutableStateFlow<Set<Int>>(emptySet())
     val selectedShares: StateFlow<Set<Int>> = _selectedShares.asStateFlow()
 
-    // Estimation details calculated live based on active project state
-    val activeProjectCalculations = _activeProject.map { proj ->
-        calculateProjectMetrics(proj)
+    // Estimation details calculated live based on active project state + design code / add-ons
+    val activeProjectCalculations = combine(_activeProject, _engineeringOptions) { proj, opts ->
+        calculateProjectMetrics(proj, opts)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -94,11 +527,29 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateActiveProject(updater: (BlockProject) -> BlockProject) {
-        _activeProject.value = updater(_activeProject.value)
+        val prev = _activeProject.value
+        val next = updater(prev)
+        if (next == prev) return
+        val label = inferEditLabel(prev, next)
+        val now = System.currentTimeMillis()
+        val shouldCoalesce = undoStack.isNotEmpty() &&
+            lastHistoryLabel == label &&
+            (now - lastHistoryPushMs) < 600L
+        if (!shouldCoalesce) {
+            undoStack.addLast(ProjectHistoryEntry(project = prev, label = label))
+            while (undoStack.size > 30) undoStack.removeFirstOrNull()
+        }
+        redoStack.clear()
+        lastHistoryPushMs = now
+        lastHistoryLabel = label
+        _activeProject.value = next
+        refreshHistoryLabels()
     }
 
     fun loadProjectIntoEditor(project: BlockProject) {
         _activeProject.value = project
+        _engineeringOptions.value = EngineeringOptionsStore.load(getApplication(), project.id)
+        clearHistory()
         _currentTab.value = 1 // Switch to calculator tab immediately when custom loaded
     }
 
@@ -112,6 +563,8 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
             )
         )
         _activeProject.value = prepared
+        _engineeringOptions.value = EngineeringOptionsStore.load(getApplication(), 0)
+        clearHistory()
         _currentTab.value = 1 // Open Calculator tab so user can calculate blocks, estimate cost & share
     }
 
@@ -134,7 +587,7 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun populateEstimate(project: BlockProject): BlockProject {
-        val metrics = calculateProjectMetrics(project)
+        val metrics = calculateProjectMetrics(project, _engineeringOptions.value)
         return project.copy(
             estimatedBlockCount = metrics.finalBlockCount,
             estimatedCementBags = metrics.cementBagsCount,
@@ -174,6 +627,7 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
                 updatedProj
             }
             _activeProject.value = savedProj
+            EngineeringOptionsStore.save(getApplication(), savedProj.id, _engineeringOptions.value)
             _selectedShares.value = _selectedShares.value + savedProj.id
             saveProjectToRealtimeDatabase(savedProj)
             _currentTab.value = targetTab
@@ -201,6 +655,7 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
                 updatedProj
             }
             _activeProject.value = savedProj
+            EngineeringOptionsStore.save(getApplication(), savedProj.id, _engineeringOptions.value)
             saveProjectToRealtimeDatabase(savedProj)
             // Transition back to the dashboard!
             _currentTab.value = 0
@@ -213,41 +668,87 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
             deleteProjectFromRealtimeDatabase(project.id)
             if (_activeProject.value.id == project.id) {
                 _activeProject.value = BlockProject(name = "New Estimation", userId = _currentUserId.value ?: "")
+                _engineeringOptions.value = EngineeringOptionsStore.load(getApplication(), 0)
             }
         }
     }
 
     fun resetEditor() {
         _activeProject.value = BlockProject(name = "New Estimation", userId = _currentUserId.value ?: "")
+        _engineeringOptions.value = EngineeringOptions(
+            designCodeId = _engineeringOptions.value.designCodeId
+        )
+        EngineeringOptionsStore.save(getApplication(), 0, _engineeringOptions.value)
+        clearHistory()
     }
 
-    private fun saveProjectToRealtimeDatabase(project: BlockProject) {
+    private fun saveProjectToRealtimeDatabase(project: BlockProject, fromFlush: Boolean = false) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        val uid = user.uid
+        if (!_isOnline.value && !checkCurrentlyOnline()) {
+            enqueuePendingSave(uid, project.id)
+            showOfflineBanner(uid)
+            return
+        }
         try {
-            val user = FirebaseAuth.getInstance().currentUser
-            if (user != null) {
-                val dbRef = FirebaseDatabase.getInstance().getReference("users")
-                    .child(user.uid)
-                    .child("projects")
-                    .child(project.id.toString())
-                dbRef.setValue(project)
+            if (!fromFlush) {
+                syncedHideJob?.cancel()
+                _syncBannerState.value = SyncBannerState.SYNCING
+                _syncBannerMessage.value = "Syncing changes to cloud..."
             }
+            val dbRef = FirebaseDatabase.getInstance().getReference("users")
+                .child(uid)
+                .child("projects")
+                .child(project.id.toString())
+            dbRef.setValue(project)
+                .addOnSuccessListener {
+                    clearPendingSave(uid, project.id)
+                    if (getPendingTotalCount(uid) == 0) {
+                        showSyncedBanner("Synced to cloud")
+                    }
+                }
+                .addOnFailureListener {
+                    enqueuePendingSave(uid, project.id)
+                    showOfflineBanner(uid)
+                }
         } catch (e: Exception) {
-            // Safe fallback for offline mode
+            enqueuePendingSave(uid, project.id)
+            showOfflineBanner(uid)
         }
     }
 
-    private fun deleteProjectFromRealtimeDatabase(projectId: Int) {
+    private fun deleteProjectFromRealtimeDatabase(projectId: Int, fromFlush: Boolean = false) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        val uid = user.uid
+        if (!_isOnline.value && !checkCurrentlyOnline()) {
+            enqueuePendingDelete(uid, projectId)
+            showOfflineBanner(uid)
+            return
+        }
         try {
-            val user = FirebaseAuth.getInstance().currentUser
-            if (user != null) {
-                val dbRef = FirebaseDatabase.getInstance().getReference("users")
-                    .child(user.uid)
-                    .child("projects")
-                    .child(projectId.toString())
-                dbRef.removeValue()
+            if (!fromFlush) {
+                syncedHideJob?.cancel()
+                _syncBannerState.value = SyncBannerState.SYNCING
+                _syncBannerMessage.value = "Syncing deletion to cloud..."
             }
+            val dbRef = FirebaseDatabase.getInstance().getReference("users")
+                .child(uid)
+                .child("projects")
+                .child(projectId.toString())
+            dbRef.removeValue()
+                .addOnSuccessListener {
+                    clearPendingDelete(uid, projectId)
+                    if (getPendingTotalCount(uid) == 0) {
+                        showSyncedBanner("Synced to cloud")
+                    }
+                }
+                .addOnFailureListener {
+                    enqueuePendingDelete(uid, projectId)
+                    showOfflineBanner(uid)
+                }
         } catch (e: Exception) {
-            // Safe fallback for offline mode
+            enqueuePendingDelete(uid, projectId)
+            showOfflineBanner(uid)
         }
     }
 
@@ -329,12 +830,24 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         val sandCost: Double = 0.0,
         val laborCost: Double = 0.0,
         val transportationCost: Double = 0.0,
-        val totalBoqCost: Double = 0.0
+        val totalBoqCost: Double = 0.0,
+
+        // Design code standards, optional site add-ons & rule checks
+        val designCodeId: String = "NIS_BS",
+        val designCodeShort: String = "NIS 87 / BS / NBC",
+        val mortarJointMm: Double = 12.5,
+        val layingMortar: LayingMortarMetrics = LayingMortarMetrics(),
+        val plastering: PlasteringMetrics = PlasteringMetrics(),
+        val lintels: LintelMetrics = LintelMetrics(),
+        val ruleCheck: RuleCheckSummary = RuleCheckSummary()
     )
 
-    fun calculateProjectMetrics(proj: BlockProject): ProjectMetrics {
-        // Nigeria standard mortar joints add ~12.5mm / 0.5" thickness to length and height of blocks
-        val mortarJointMm = 12.5
+    fun calculateProjectMetrics(proj: BlockProject): ProjectMetrics =
+        calculateProjectMetrics(proj, EngineeringOptions())
+
+    fun calculateProjectMetrics(proj: BlockProject, opts: EngineeringOptions): ProjectMetrics {
+        val codeSpec = DesignCodeCatalog.byId(opts.designCodeId)
+        val mortarJointMm = codeSpec.mortarJointMm
         val effLenMm = if (proj.blockLengthMm > 0.0) proj.blockLengthMm else 450.0
         val effHtMm = if (proj.blockHeightMm > 0.0) proj.blockHeightMm else 225.0
         val effWidthMm = if (proj.blockWidthMm > 0.0) proj.blockWidthMm else 225.0
@@ -434,6 +947,22 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
         // Grand total is price per individual block * no of blocks (including wastage) + logistics/transport
         val combinedTotal = blocksCost + proj.transportationCostNaira
 
+        val layingMortarMetrics = EngineeringCalculator.computeLayingMortar(
+            netAreaM2 = netWallArea,
+            blockWidthMm = effWidthMm,
+            enabled = opts.includeLayingMortar
+        )
+        val plasteringMetrics = EngineeringCalculator.computePlastering(
+            netAreaM2 = netWallArea,
+            enabled = opts.includePlastering
+        )
+        val lintelMetrics = EngineeringCalculator.computeLintels(
+            proj = proj,
+            code = codeSpec,
+            enabled = opts.includeLintels
+        )
+        val ruleCheckSummary = EngineeringCalculator.runRuleChecks(proj, codeSpec)
+
         return ProjectMetrics(
             storeyCount = effStoreyCount,
             storeyBreakdown = perStorey,
@@ -457,7 +986,14 @@ class BlockViewModel(application: Application) : AndroidViewModel(application) {
             sandCost = sandCost,
             laborCost = laborCostVal,
             transportationCost = proj.transportationCostNaira,
-            totalBoqCost = combinedTotal
+            totalBoqCost = combinedTotal,
+            designCodeId = codeSpec.id,
+            designCodeShort = codeSpec.shortLabel,
+            mortarJointMm = codeSpec.mortarJointMm,
+            layingMortar = layingMortarMetrics,
+            plastering = plasteringMetrics,
+            lintels = lintelMetrics,
+            ruleCheck = ruleCheckSummary
         )
     }
 }

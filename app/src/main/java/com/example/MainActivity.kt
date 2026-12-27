@@ -72,12 +72,14 @@ import com.example.ui.components.SingleBlockVisualizer
 import com.example.ui.components.SubscriptionPaywallDialog
 import com.example.ui.components.SyncStatusPill
 import com.example.ui.components.WallBlockVisualizer
+import com.example.ui.components.WallElevationEditorCard
 import com.example.ui.components.WelcomePlansDialog
 import com.example.utils.CurrencyCatalog
 import com.example.utils.EngineeringOptions
 import com.example.utils.LocalPriceEstimate
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.tween
+import com.example.hybrid.HybridWebAppScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BlockMasterAiScreen
 import com.example.ui.screens.SplashScreen
@@ -145,90 +147,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val viewModel: BlockViewModel = viewModel()
-            val authViewModel: AuthViewModel = viewModel()
             val isDark by viewModel.isDarkMode.collectAsStateWithLifecycle()
-            val currentUser by authViewModel.currentUser.collectAsStateWithLifecycle()
-            var showSplash by rememberSaveable { mutableStateOf(true) }
-
-            LaunchedEffect(Unit) {
-                delay(380L)
-                showSplash = false
-            }
-
-            LaunchedEffect(currentUser) {
-                viewModel.setCurrentUserId(currentUser?.uid)
-                if (currentUser != null) {
-                    viewModel.syncWithRealtimeDatabase()
-                }
-            }
 
             MyApplicationTheme(darkTheme = isDark) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    Crossfade(
-                        targetState = showSplash,
-                        animationSpec = tween(durationMillis = 320),
-                        label = "AppLaunchCrossfade"
-                    ) { isShowingSplash ->
-                        if (isShowingSplash) {
-                            SplashScreen()
-                        } else {
-                            val user = currentUser
-                            if (user == null) {
-                                AuthScreen(authViewModel = authViewModel)
-                            } else {
-                                key(user.uid) {
-                                    val aiViewModel: AiChatViewModel = viewModel(
-                                        key = "ai_${user.uid}",
-                                        factory = viewModelFactory {
-                                            initializer {
-                                                val app = checkNotNull(this[APPLICATION_KEY]) {
-                                                    "APPLICATION_KEY missing from CreationExtras"
-                                                }
-                                                val databaseId = app.getString(R.string.firestore_database_id)
-                                                val db = FirebaseFirestore.getInstance(databaseId)
-                                                AiChatViewModel(
-                                                    repository = AiChatRepository(db),
-                                                    subscriptionRepository = SubscriptionRepository(db),
-                                                    currentUserId = user.uid
-                                                )
-                                            }
-                                        }
-                                    )
-                                    val subscriptionViewModel: SubscriptionViewModel = viewModel(
-                                        key = "sub_${user.uid}",
-                                        factory = viewModelFactory {
-                                            initializer {
-                                                val app = checkNotNull(this[APPLICATION_KEY]) {
-                                                    "APPLICATION_KEY missing from CreationExtras"
-                                                }
-                                                val databaseId = app.getString(R.string.firestore_database_id)
-                                                val db = FirebaseFirestore.getInstance(databaseId)
-                                                SubscriptionViewModel(
-                                                    repository = SubscriptionRepository(db),
-                                                    currentUserId = user.uid
-                                                )
-                                            }
-                                        }
-                                    )
-                                    MainAppLayout(
-                                        viewModel = viewModel,
-                                        authViewModel = authViewModel,
-                                        aiViewModel = aiViewModel,
-                                        subscriptionViewModel = subscriptionViewModel,
-                                        userId = user.uid,
-                                        userEmail = user.email,
-                                        deepLinkPaystackRef = deepLinkPaystackRef.value,
-                                        paystackResumeTick = paystackResumeTick.intValue,
-                                        onConsumeDeepLinkPaystackRef = { deepLinkPaystackRef.value = null }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                HybridWebAppScreen(
+                    deepLinkPaystackRef = deepLinkPaystackRef.value,
+                    paystackResumeTick = paystackResumeTick.intValue,
+                    onConsumeDeepLinkPaystackRef = { deepLinkPaystackRef.value = null },
+                    onExitApp = { finish() }
+                )
             }
         }
     }
@@ -1877,6 +1804,11 @@ fun CalculatorScreen(
             }
         }
 
+        WallElevationEditorCard(
+            project = project,
+            onUpdateProject = onUpdateProject
+        )
+
         // Live premium 3D Wall visualization component displaying openings inside!
         WallBlockVisualizer(
             totalBlocks = calculations.finalBlockCount,
@@ -2800,166 +2732,116 @@ fun ShareScreen(
                 buildEmailSubject(reportEntries)
             }
 
-            // First 3 Primary Channels: WhatsApp, Email, X
+            // 1. Preview Formatted Report (matches Web App / PWA order)
             Text(
-                text = "QUICK SHARE (WHATSAPP • EMAIL • X)",
+                text = "PREVIEW FORMATTED REPORT",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            Row(
+            FilledTonalButton(
+                onClick = { showNeatReportPreview = !showNeatReportPreview },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .heightIn(min = 48.dp)
+                    .padding(bottom = if (showNeatReportPreview) 10.dp else 14.dp)
+                    .testTag("preview_neat_report_button"),
+                shape = RoundedCornerShape(10.dp)
             ) {
-                Button(
-                    onClick = { shareToWhatsAppReport(context, reportText) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("share_whatsapp_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF16A34A),
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
-                ) {
-                    Icon(imageVector = Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("WhatsApp", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                }
-
-                Button(
-                    onClick = { shareToEmailReport(context, emailSubject, reportText) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("share_email_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
-                ) {
-                    Icon(imageVector = Icons.Default.Email, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("Email", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                }
-
-                Button(
-                    onClick = { shareToXReport(context, reportText) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("share_x_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF1E293B),
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
-                ) {
-                    Text("X", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Post", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                }
+                Icon(
+                    imageVector = if (showNeatReportPreview) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (showNeatReportPreview) "Hide Formatted Preview" else "Preview Neat Text Report",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
             }
 
-            // Document Export Section: PDF & Word (.docx)
-            Text(
-                text = "SAVE OR SHARE DOCUMENT (PDF / WORD)",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        if (isExportingPdf) return@Button
-                        isExportingPdf = true
-                        scope.launch {
-                            try {
-                                val res = withContext(Dispatchers.IO) {
-                                    exportReportToPdf(context, reportEntries, currency)
-                                }
-                                lastExportedDoc = res
-                                Toast.makeText(context, res.savedLocationMessage, Toast.LENGTH_LONG).show()
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Could not save PDF: ${e.message}", Toast.LENGTH_SHORT).show()
-                            } finally {
-                                isExportingPdf = false
+            if (showNeatReportPreview) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 14.dp)
+                        .testTag("neat_report_preview_card"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "NEAT TEXT REPORT",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Tap Copy or press and select text below",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(reportText))
+                                    Toast.makeText(context, "Neat report copied to clipboard!", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("copy_neat_report_button"),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = "Copy neat text report",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Copy Report", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
-                    },
-                    enabled = !isExportingPdf,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("save_pdf_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFDC2626),
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) {
-                    if (isExportingPdf) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
-                    } else {
-                        Icon(imageVector = Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(17.dp), tint = Color.White)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save PDF", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        SelectionContainer {
+                            Text(
+                                text = reportText,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
-
-                OutlinedButton(
-                    onClick = {
-                        if (isExportingPdf) return@OutlinedButton
-                        isExportingPdf = true
-                        scope.launch {
-                            try {
-                                val res = withContext(Dispatchers.IO) {
-                                    exportReportToPdf(context, reportEntries, currency)
-                                }
-                                lastExportedDoc = res
-                                shareFileUri(context, res.shareUri, res.mimeType, emailSubject)
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Could not share PDF: ${e.message}", Toast.LENGTH_SHORT).show()
-                            } finally {
-                                isExportingPdf = false
-                            }
-                        }
-                    },
-                    enabled = !isExportingPdf,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("share_pdf_button"),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFFDC2626))
-                ) {
-                    Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFFDC2626))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share PDF", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
             }
+
+            // 2. Save Document (Word / PDF) — exact Web App / PWA layout
+            Text(
+                text = "SAVE DOCUMENT (WORD / PDF)",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
+                    .padding(bottom = if (lastExportedDoc != null) 10.dp else 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
@@ -2997,39 +2879,47 @@ fun ShareScreen(
                     } else {
                         Icon(imageVector = Icons.Default.Description, contentDescription = null, modifier = Modifier.size(17.dp), tint = Color.White)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save Word", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Save Word (.docx)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1)
                     }
                 }
 
-                OutlinedButton(
+                Button(
                     onClick = {
-                        if (isExportingWord) return@OutlinedButton
-                        isExportingWord = true
+                        if (isExportingPdf) return@Button
+                        isExportingPdf = true
                         scope.launch {
                             try {
                                 val res = withContext(Dispatchers.IO) {
-                                    exportReportToWord(context, reportEntries, currency)
+                                    exportReportToPdf(context, reportEntries, currency)
                                 }
                                 lastExportedDoc = res
-                                shareFileUri(context, res.shareUri, res.mimeType, emailSubject)
+                                Toast.makeText(context, res.savedLocationMessage, Toast.LENGTH_LONG).show()
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Could not share Word file: ${e.message}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Could not save PDF: ${e.message}", Toast.LENGTH_SHORT).show()
                             } finally {
-                                isExportingWord = false
+                                isExportingPdf = false
                             }
                         }
                     },
-                    enabled = !isExportingWord,
+                    enabled = !isExportingPdf,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
-                        .testTag("share_word_button"),
+                        .testTag("save_pdf_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFF1D4ED8))
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF1D4ED8))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share Word", color = Color(0xFF1D4ED8), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    if (isExportingPdf) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else {
+                        Icon(imageVector = Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(17.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save PDF (.pdf)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1)
+                    }
                 }
             }
 
@@ -3037,34 +2927,45 @@ fun ShareScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF10B981).copy(alpha = 0.12f)),
+                        .padding(bottom = 14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF10B981).copy(alpha = 0.10f)),
                     border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = exported.savedLocationMessage,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = exported.savedLocationMessage,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF10B981)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { shareFileUri(context, exported.shareUri, exported.mimeType, emailSubject) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("open_share_exported_doc_button"),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Text("Open / Share", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            }
+                            OutlinedButton(
                                 onClick = { openFileUri(context, exported.shareUri, exported.mimeType) },
                                 modifier = Modifier
+                                    .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .testTag("open_exported_doc_button")
+                                    .testTag("open_exported_doc_button"),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                             ) {
-                                Text("Open", fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                                Text("Open File", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                             }
                             TextButton(
                                 onClick = { shareToEmailReport(context, emailSubject, reportText, exported.shareUri, exported.mimeType) },
@@ -3072,10 +2973,80 @@ fun ShareScreen(
                                     .heightIn(min = 48.dp)
                                     .testTag("email_exported_doc_button")
                             ) {
-                                Text("Email File", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text("Email", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
+                }
+            }
+
+            // 3. Share to Email, WhatsApp & More (exact Web App / PWA order & labels)
+            Text(
+                text = "SHARE TO EMAIL, WHATSAPP & MORE",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { shareToEmailReport(context, emailSubject, reportText) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_email_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Email, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Email", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                }
+
+                Button(
+                    onClick = { shareToWhatsAppReport(context, reportText) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_whatsapp_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF16A34A),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("WhatsApp", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                }
+
+                Button(
+                    onClick = { shareToXReport(context, reportText) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("share_x_button"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF1E293B),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
+                ) {
+                    Text("X", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Post", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                 }
             }
 
@@ -3104,7 +3075,7 @@ fun ShareScreen(
                     onClick = { shareTextReport(context, reportText) },
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
-                        .weight(1.4f)
+                        .weight(1f)
                         .heightIn(min = 48.dp)
                         .testTag("share_summary_report"),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
@@ -3112,93 +3083,6 @@ fun ShareScreen(
                     Icon(imageVector = Icons.Default.Share, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("More Channels", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            }
-
-            FilledTonalButton(
-                onClick = { showNeatReportPreview = !showNeatReportPreview },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("preview_neat_report_button"),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Icon(
-                    imageVector = if (showNeatReportPreview) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    contentDescription = null,
-                    modifier = Modifier.size(17.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (showNeatReportPreview) "Hide Formatted Preview" else "Preview Neat Text Report",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
-                )
-            }
-
-            if (showNeatReportPreview) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("neat_report_preview_card"),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "NEAT TEXT REPORT",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "Long-press text to select or tap Copy",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Button(
-                                onClick = {
-                                    clipboardManager.setText(AnnotatedString(reportText))
-                                    Toast.makeText(context, "Neat report copied to clipboard!", Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("copy_neat_report_button"),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ContentCopy,
-                                    contentDescription = "Copy neat text report",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Copy Report", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                        }
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-                        SelectionContainer {
-                            Text(
-                                text = reportText,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.5.sp,
-                                lineHeight = 16.5.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -3680,30 +3564,31 @@ fun PremiumSettingsDialog(
                         Text("Instagram", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
 
-                    // X Twitter Share App
+                    // X Share App
                     Button(
                         onClick = { shareToXReport(context, appShareText) },
-                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                     ) {
-                        Text("X (Twitter)", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("X", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
-                // Generic General Share System Button
+                // Generic General Share System Button (matches Web App / PWA label)
                 OutlinedButton(
                     onClick = { shareTextReport(context, appShareText) },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .padding(vertical = 6.dp),
                     shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Icon(imageVector = Icons.Default.Share, contentDescription = "Share", modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("MORE SHARING OPTIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("More Share Options / Copy Link", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))

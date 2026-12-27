@@ -4,9 +4,11 @@ import android.graphics.Paint
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -18,18 +20,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.entity.BlockProject
 import com.example.data.local.entity.ParsedWall
 import com.example.data.local.entity.WallLayoutSegment
+import com.example.data.local.entity.WallOpening
+import com.example.data.local.entity.resolveWallOpenings
 import com.example.ui.theme.PremiumDeepBlack
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -51,6 +58,18 @@ fun SingleBlockVisualizer(
     widthInches: Double,
     modifier: Modifier = Modifier
 ) {
+    var yawDeg by remember { mutableFloatStateOf(34f) }
+    var pitchDeg by remember { mutableFloatStateOf(26f) }
+    var zoom by remember { mutableFloatStateOf(1.0f) }
+    var autoSpin by remember { mutableStateOf(true) }
+
+    LaunchedEffect(autoSpin) {
+        while (autoSpin) {
+            delay(16L)
+            yawDeg = (yawDeg + 0.45f) % 360f
+        }
+    }
+
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
@@ -64,156 +83,251 @@ fun SingleBlockVisualizer(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "3D Interactive Hollow Block Model",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "${lengthMm.toInt()}×${widthMm.toInt()}×${heightMm.toInt()} mm",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp)
-            ) {
-                val canvasWidth = size.width
-                val canvasHeight = size.height
-                val centerX = canvasWidth / 2f
-                val centerY = canvasHeight / 2f + 25f
-
-                val baseScale = 0.38f
-                val l = (lengthMm * baseScale).toFloat()
-                val w = (widthMm * baseScale * 1.6f).toFloat()
-                val h = (heightMm * baseScale).toFloat()
-
-                val cos30 = cos(Math.toRadians(30.0)).toFloat()
-                val sin30 = sin(Math.toRadians(30.0)).toFloat()
-
-                val p0 = Offset(centerX, centerY)
-                val p1 = Offset(centerX + (l * cos30), centerY - (l * sin30))
-                val p2 = Offset(centerX - (w * cos30), centerY - (w * sin30))
-                val p3 = Offset(centerX, centerY - h)
-                val p4 = Offset(p1.x, p1.y - h)
-                val p5 = Offset(p2.x, p2.y - h)
-                val p6 = Offset(centerX + (l * cos30) - (w * cos30), centerY - (l * sin30) - (w * sin30))
-                val p7 = Offset(p6.x, p6.y - h)
-
-                val leftFaceColor = Color(0xFF2E384E)
-                val rightFaceColor = Color(0xFF1B2230)
-                val topFaceColor = Color(0xFF475569)
-                val wireframePrimary = Color(0xFF3B82F6)
-                val wireframeSecondary = Color(0xFF94A3B8)
-                val shadowColor = Color(0x33000000)
-
-                val floorShadow = Path().apply {
-                    moveTo(p0.x, p0.y + 10f)
-                    lineTo(p1.x + 10f, p1.y + 10f)
-                    lineTo(p6.x, p6.y + 10f)
-                    lineTo(p2.x - 10f, p2.y + 10f)
-                    close()
-                }
-                drawPath(floorShadow, color = shadowColor)
-
-                val leftFace = Path().apply {
-                    moveTo(p0.x, p0.y)
-                    lineTo(p2.x, p2.y)
-                    lineTo(p5.x, p5.y)
-                    lineTo(p3.x, p3.y)
-                    close()
-                }
-                drawPath(leftFace, color = leftFaceColor)
-
-                val rightFace = Path().apply {
-                    moveTo(p0.x, p0.y)
-                    lineTo(p1.x, p1.y)
-                    lineTo(p4.x, p4.y)
-                    lineTo(p3.x, p3.y)
-                    close()
-                }
-                drawPath(rightFace, color = rightFaceColor)
-
-                val topFace = Path().apply {
-                    moveTo(p3.x, p3.y)
-                    lineTo(p4.x, p4.y)
-                    lineTo(p7.x, p7.y)
-                    lineTo(p5.x, p5.y)
-                    close()
-                }
-                drawPath(topFace, color = topFaceColor)
-
-                val getPoint = { u: Float, v: Float ->
-                    Offset(
-                        p3.x + u * (p5.x - p3.x) + v * (p4.x - p3.x),
-                        p3.y + u * (p5.y - p3.y) + v * (p4.y - p3.y)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "3D Interactive Hollow Block Model",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${lengthMm.toInt()}×${widthMm.toInt()}×${heightMm.toInt()} mm",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
-
-                val c1TL = getPoint(0.24f, 0.15f)
-                val c1TR = getPoint(0.24f, 0.44f)
-                val c1BR = getPoint(0.76f, 0.44f)
-                val c1BL = getPoint(0.76f, 0.15f)
-
-                val hollowCore1 = Path().apply {
-                    moveTo(c1TL.x, c1TL.y)
-                    lineTo(c1TR.x, c1TR.y)
-                    lineTo(c1BR.x, c1BR.y)
-                    lineTo(c1BL.x, c1BL.y)
-                    close()
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("single_block_spin_toggle")
+                            .clickable { autoSpin = !autoSpin },
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (autoSpin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (autoSpin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                        )
+                    ) {
+                        Text(
+                            text = if (autoSpin) "Spin" else "Paused",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (autoSpin) Color.White else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("single_block_reset_button")
+                            .clickable {
+                                yawDeg = 34f
+                                pitchDeg = 26f
+                                zoom = 1.0f
+                                autoSpin = true
+                            },
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    ) {
+                        Text(
+                            text = "Reset",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                 }
-                drawPath(hollowCore1, color = PremiumDeepBlack)
+            }
+            Spacer(modifier = Modifier.height(10.dp))
 
-                val c2TL = getPoint(0.24f, 0.56f)
-                val c2TR = getPoint(0.24f, 0.85f)
-                val c2BR = getPoint(0.76f, 0.85f)
-                val c2BL = getPoint(0.76f, 0.56f)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF38BDF8).copy(alpha = 0.14f),
+                                Color(0xFF0F172A).copy(alpha = 0.08f)
+                            )
+                        )
+                    )
+                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                    .testTag("single_block_3d_viewport")
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, gestureZoom, _ ->
+                            if (abs(pan.x) > 0.5f || abs(pan.y) > 0.5f || abs(gestureZoom - 1f) > 0.005f) {
+                                autoSpin = false
+                            }
+                            yawDeg = (yawDeg + pan.x * 0.45f) % 360f
+                            pitchDeg = (pitchDeg + pan.y * 0.35f).coerceIn(-75f, 88f)
+                            zoom = (zoom * gestureZoom).coerceIn(0.55f, 2.2f)
+                        }
+                    }
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val lM = max(0.15f, (lengthMm / 1000.0).toFloat())
+                    val wM = max(0.08f, (widthMm / 1000.0).toFloat())
+                    val hM = max(0.10f, (heightMm / 1000.0).toFloat())
+                    val hx = lM / 2f
+                    val hy = wM / 2f
+                    val hz = hM / 2f
 
-                val hollowCore2 = Path().apply {
-                    moveTo(c2TL.x, c2TL.y)
-                    lineTo(c2TR.x, c2TR.y)
-                    lineTo(c2BR.x, c2BR.y)
-                    lineTo(c2BL.x, c2BL.y)
-                    close()
+                    val yr = Math.toRadians(yawDeg.toDouble())
+                    val pr = Math.toRadians(pitchDeg.toDouble())
+                    val cosY = cos(yr).toFloat()
+                    val sinY = sin(yr).toFloat()
+                    val cosP = cos(pr).toFloat()
+                    val sinP = sin(pr).toFloat()
+
+                    val maxDim = max(lM, max(wM, hM))
+                    val scale = (min(size.width, size.height) * 0.58f / maxDim) * zoom
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f + 2f
+
+                    data class ProjectedPt(val x: Float, val y: Float, val d: Float)
+
+                    fun pt3(x: Float, y: Float, z: Float): ProjectedPt {
+                        val xr = x * cosY - y * sinY
+                        val yr2 = x * sinY + y * cosY
+                        val zr = yr2 * sinP + z * cosP
+                        val depth = yr2 * cosP - z * sinP
+                        return ProjectedPt(cx + xr * scale, cy - zr * scale, depth)
+                    }
+
+                    fun drawPoly(
+                        pts: List<ProjectedPt>,
+                        fill: Color?,
+                        stroke: Color? = null,
+                        strokeWidth: Float = 1.6f
+                    ) {
+                        val path = Path().apply {
+                            moveTo(pts[0].x, pts[0].y)
+                            for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
+                            close()
+                        }
+                        if (fill != null) drawPath(path, color = fill)
+                        if (stroke != null) drawPath(path, color = stroke, style = Stroke(width = strokeWidth))
+                    }
+
+                    // Floor shadow disc directly beneath block
+                    val shadowPts = List(20) { i ->
+                        val a = (i / 20f) * (Math.PI * 2.0)
+                        pt3(
+                            (cos(a) * hx * 1.15f).toFloat(),
+                            (sin(a) * hy * 1.25f).toFloat(),
+                            -hz - 0.035f
+                        )
+                    }
+                    drawPoly(shadowPts, fill = Color(0xFF0F172A).copy(alpha = 0.28f))
+
+                    // 8 corners of the outer hollow sandcrete block
+                    val c = listOf(
+                        pt3(-hx, -hy, -hz), pt3(hx, -hy, -hz), pt3(hx, hy, -hz), pt3(-hx, hy, -hz),
+                        pt3(-hx, -hy, hz), pt3(hx, -hy, hz), pt3(hx, hy, hz), pt3(-hx, hy, hz)
+                    )
+
+                    // 2 realistic hollow core shafts visible from top & bottom
+                    val shellY = (0.038f / wM).coerceIn(0.18f, 0.28f)
+                    val yIn1 = -hy + hy * 2f * shellY
+                    val yIn2 = hy - hy * 2f * shellY
+                    val coreRanges = listOf(
+                        (-hx + lM * 0.13f) to (-hx + lM * 0.44f),
+                        (hx - lM * 0.44f) to (hx - lM * 0.13f)
+                    )
+
+                    fun drawTopOrBottomCores(zSign: Float) {
+                        val zOuter = zSign * hz
+                        val zInner = zSign * (-hz * 0.72f)
+                        coreRanges.forEach { (x1, x2) ->
+                            val rim = listOf(
+                                pt3(x1, yIn1, zOuter),
+                                pt3(x2, yIn1, zOuter),
+                                pt3(x2, yIn2, zOuter),
+                                pt3(x1, yIn2, zOuter)
+                            )
+                            val inPts = listOf(
+                                pt3(x1, yIn1, zInner),
+                                pt3(x2, yIn1, zInner),
+                                pt3(x2, yIn2, zInner),
+                                pt3(x1, yIn2, zInner)
+                            )
+                            drawPoly(rim, fill = Color(0xFF070B14), stroke = Color(0xFF64748B), strokeWidth = 1.2f)
+                            val clipP = Path().apply {
+                                moveTo(rim[0].x, rim[0].y)
+                                for (i in 1..3) lineTo(rim[i].x, rim[i].y)
+                                close()
+                            }
+                            clipPath(clipP) {
+                                drawPoly(listOf(rim[0], rim[1], inPts[1], inPts[0]), Color(0xFF1E293B), Color(0xFF64748B).copy(alpha = 0.28f), 0.7f)
+                                drawPoly(listOf(rim[1], rim[2], inPts[2], inPts[1]), Color(0xFF0F172A), Color(0xFF64748B).copy(alpha = 0.28f), 0.7f)
+                                drawPoly(listOf(rim[2], rim[3], inPts[3], inPts[2]), Color(0xFF162032), Color(0xFF64748B).copy(alpha = 0.28f), 0.7f)
+                                drawPoly(listOf(rim[3], rim[0], inPts[0], inPts[3]), Color(0xFF243247), Color(0xFF64748B).copy(alpha = 0.28f), 0.7f)
+                                drawPoly(inPts, Color(0xFF03060C))
+                            }
+                            drawPoly(rim, fill = null, stroke = Color(0xFF94A3B8), strokeWidth = 1.3f)
+                        }
+                    }
+
+                    data class BlockFace(
+                        val id: String,
+                        val pts: List<ProjectedPt>,
+                        val fill: Color,
+                        val stroke: Color,
+                        val lw: Float,
+                        val depth: Float
+                    )
+
+                    val faces = listOf(
+                        BlockFace("front", listOf(c[0], c[1], c[5], c[4]), Color(0xFF283549), Color(0xFF38BDF8), 2.1f, (c[0].d + c[1].d + c[5].d + c[4].d) / 4f),
+                        BlockFace("back", listOf(c[2], c[3], c[7], c[6]), Color(0xFF1E293B), Color(0xFF60A5FA), 1.8f, (c[2].d + c[3].d + c[7].d + c[6].d) / 4f),
+                        BlockFace("right", listOf(c[1], c[2], c[6], c[5]), Color(0xFF1A2436), Color(0xFF38BDF8), 2.0f, (c[1].d + c[2].d + c[6].d + c[5].d) / 4f),
+                        BlockFace("left", listOf(c[3], c[0], c[4], c[7]), Color(0xFF334155), Color(0xFF38BDF8), 2.0f, (c[3].d + c[0].d + c[4].d + c[7].d) / 4f),
+                        BlockFace("top", listOf(c[4], c[5], c[6], c[7]), Color(0xFF64748B), Color(0xFFCBD5E1), 2.0f, (c[4].d + c[5].d + c[6].d + c[7].d) / 4f),
+                        BlockFace("bot", listOf(c[3], c[2], c[1], c[0]), Color(0xFF0F172A), Color(0xFF475569), 1.6f, (c[3].d + c[2].d + c[1].d + c[0].d) / 4f)
+                    ).sortedByDescending { it.depth }
+
+                    faces.forEach { f ->
+                        drawPoly(f.pts, fill = f.fill, stroke = f.stroke, strokeWidth = f.lw)
+                        when (f.id) {
+                            "top" -> drawTopOrBottomCores(1f)
+                            "bot" -> drawTopOrBottomCores(-1f)
+                            else -> {
+                                val midA = Offset((f.pts[0].x + f.pts[3].x) / 2f, (f.pts[0].y + f.pts[3].y) / 2f)
+                                val midB = Offset((f.pts[1].x + f.pts[2].x) / 2f, (f.pts[1].y + f.pts[2].y) / 2f)
+                                drawLine(
+                                    color = Color(0xFFE2E8F0).copy(alpha = 0.16f),
+                                    start = midA,
+                                    end = midB,
+                                    strokeWidth = 1.2f
+                                )
+                            }
+                        }
+                    }
                 }
-                drawPath(hollowCore2, color = PremiumDeepBlack)
 
-                val shadowDepth = 18f
-                val hollowCoreShadow1 = Path().apply {
-                    moveTo(c1TL.x, c1TL.y)
-                    lineTo(c1TR.x, c1TR.y)
-                    lineTo(c1TR.x, c1TR.y + shadowDepth)
-                    lineTo(c1TL.x, c1TL.y + shadowDepth)
-                    close()
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFF0F172A).copy(alpha = 0.72f)
+                ) {
+                    Text(
+                        text = "Drag to rotate • Pinch to zoom",
+                        fontSize = 10.sp,
+                        color = Color(0xFFE2E8F0),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
                 }
-                drawPath(hollowCoreShadow1, color = Color(0xFF0F172A))
-
-                val hollowCoreShadow2 = Path().apply {
-                    moveTo(c2TL.x, c2TL.y)
-                    lineTo(c2TR.x, c2TR.y)
-                    lineTo(c2TR.x, c2TR.y + shadowDepth)
-                    lineTo(c2TL.x, c2TL.y + shadowDepth)
-                    close()
-                }
-                drawPath(hollowCoreShadow2, color = Color(0xFF0F172A))
-
-                drawPath(leftFace, color = wireframePrimary, style = Stroke(width = 3f))
-                drawPath(rightFace, color = wireframePrimary, style = Stroke(width = 3f))
-                drawPath(topFace, color = wireframeSecondary, style = Stroke(width = 2f))
-
-                drawLine(color = Color.White, start = p3, end = p0, strokeWidth = 2.5f)
-                drawLine(color = Color.White, start = p3, end = p5, strokeWidth = 1.5f)
-                drawLine(color = Color.White, start = p3, end = p4, strokeWidth = 1.5f)
-
-                val annotColor = Color(0xFF3B82F6)
-                drawLine(color = annotColor, start = Offset(p0.x + 8f, p0.y + 8f), end = Offset(p1.x + 8f, p1.y + 8f), strokeWidth = 1.5f)
-                drawLine(color = annotColor, start = Offset(p2.x - 8f, p2.y + 8f), end = Offset(p0.x - 8f, p0.y + 8f), strokeWidth = 1.5f)
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -222,7 +336,7 @@ fun SingleBlockVisualizer(
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
                 DimensionBadge(label = "Length", value = "${lengthMm.toInt()}mm")
-                DimensionBadge(label = "Thickness", value = "${widthMm.toInt()}mm (${widthInches.toInt()}\")")
+                DimensionBadge(label = "Thickness", value = "${widthMm.toInt()}mm (${String.format(java.util.Locale.US, "%.1f", widthInches)}\")")
                 DimensionBadge(label = "Height", value = "${heightMm.toInt()}mm")
             }
         }
@@ -250,7 +364,8 @@ private data class WallConfig(
     val doorWidthM: Float = 0.9f,
     val doorHeightM: Float = 2.1f,
     val windowWidthM: Float = 1.2f,
-    val windowHeightM: Float = 1.2f
+    val windowHeightM: Float = 1.2f,
+    val openings: List<WallOpening> = emptyList()
 )
 
 private fun resolveOpeningPositions(
@@ -659,7 +774,8 @@ fun WallBlockVisualizer(
                                                 doorWidthM = dw,
                                                 doorHeightM = dh,
                                                 windowWidthM = ww,
-                                                windowHeightM = wh
+                                                windowHeightM = wh,
+                                                openings = resolveWallOpenings(wall, seg)
                                             )
                                         )
                                     } else {
@@ -684,7 +800,8 @@ fun WallBlockVisualizer(
                                                 doorWidthM = dw,
                                                 doorHeightM = dh,
                                                 windowWidthM = ww,
-                                                windowHeightM = wh
+                                                windowHeightM = wh,
+                                                openings = resolveWallOpenings(wall, seg)
                                             )
                                         )
                                     }
@@ -714,7 +831,8 @@ fun WallBlockVisualizer(
                                         doorWidthM = (if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9).toFloat(),
                                         doorHeightM = (if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1).toFloat(),
                                         windowWidthM = (if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2).toFloat(),
-                                        windowHeightM = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat()
+                                        windowHeightM = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat(),
+                                        openings = resolveWallOpenings(wall, planLayouts.getOrNull(globalIdx))
                                     )
                                 )
                             } else {
@@ -725,28 +843,30 @@ fun WallBlockVisualizer(
 
                                 floorIndices.forEachIndexed { localIdx, globalIdx ->
                                     val wall = walls[globalIdx]
+                                    val seg = planLayouts.getOrNull(globalIdx)
                                     val lengthVal = wall.length.toFloat().coerceAtLeast(0.3f)
                                     val heightVal = wall.height.toFloat().coerceAtLeast(0.5f)
                                     val hX = lengthVal / 2f
                                     val dc = wall.doorCount
                                     val wc = wall.windowCount
-                                    val dTs = resolveOpeningPositions(dc, emptyList(), 0.2f, 0.8f)
-                                    val wTs = resolveOpeningPositions(wc, emptyList(), 0.2f, 0.8f)
+                                    val dTs = resolveOpeningPositions(dc, seg?.doorPositions.orEmpty(), 0.2f, 0.8f)
+                                    val wTs = resolveOpeningPositions(wc, seg?.windowPositions.orEmpty(), 0.2f, 0.8f)
                                     val dw = (if (wall.doorWidthM > 0.0) wall.doorWidthM else 0.9).toFloat()
                                     val dh = (if (wall.doorHeightM > 0.0) wall.doorHeightM else 2.1).toFloat()
                                     val ww = (if (wall.windowWidthM > 0.0) wall.windowWidthM else 1.2).toFloat()
                                     val wh = (if (wall.windowHeightM > 0.0) wall.windowHeightM else 1.2).toFloat()
+                                    val ops = resolveWallOpenings(wall, seg)
 
                                     when (localIdx) {
-                                        0 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", -hX, -fBoundY, hX, -fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
-                                        1 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", hX, fBoundY, -hX, fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
-                                        2 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", -fBoundX, fBoundY, -fBoundX, -fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
-                                        3 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", fBoundX, -fBoundY, fBoundX, fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                        0 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", -hX, -fBoundY, hX, -fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh, ops))
+                                        1 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", hX, fBoundY, -hX, fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh, ops))
+                                        2 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", -fBoundX, fBoundY, -fBoundX, -fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh, ops))
+                                        3 -> uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", fBoundX, -fBoundY, fBoundX, fBoundY, heightVal, lengthVal, true, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh, ops))
                                         else -> {
                                             val extraCount = (floorIndices.size - 4).coerceAtLeast(1)
                                             val frac = (localIdx - 3).toFloat() / (extraCount + 1).toFloat()
                                             val partitionY = -fBoundY + frac * (2f * fBoundY)
-                                            uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", -hX, partitionY, hX, partitionY, heightVal, lengthVal, false, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh))
+                                            uncenteredWalls.add(WallConfig(globalIdx, "W${globalIdx + 1}", -hX, partitionY, hX, partitionY, heightVal, lengthVal, false, floorIdx, fBaseZ, dc, wc, dTs, wTs, dw, dh, ww, wh, ops))
                                         }
                                     }
                                 }
@@ -789,7 +909,8 @@ fun WallBlockVisualizer(
                                     doorWidthM = dw,
                                     doorHeightM = dh,
                                     windowWidthM = ww,
-                                    windowHeightM = wh
+                                    windowHeightM = wh,
+                                    openings = resolveWallOpenings(focusedWall, seg)
                                 )
                             )
                         }
@@ -1035,14 +1156,25 @@ fun WallBlockVisualizer(
                                             (c + 0.5f) / cols
                                         }
 
-                                        val inDoor = wc.doorTs.any { dt ->
-                                            tNorm in (dt - halfDoorT)..(dt + halfDoorT) && localZ <= doorH
+                                        val sM = tNorm * wc.length
+                                        val isInside = if (wc.openings.isNotEmpty()) {
+                                            wc.openings.any { op ->
+                                                sM >= op.offsetM.toFloat() &&
+                                                    sM <= (op.offsetM + op.widthM).toFloat() &&
+                                                    localZ >= op.sillM.toFloat() &&
+                                                    localZ <= (op.sillM + op.heightM).toFloat()
+                                            }
+                                        } else {
+                                            val inDoor = wc.doorTs.any { dt ->
+                                                tNorm in (dt - halfDoorT)..(dt + halfDoorT) && localZ <= doorH
+                                            }
+                                            val inWindow = wc.windowTs.any { wt ->
+                                                tNorm in (wt - halfWinT)..(wt + halfWinT) &&
+                                                    localZ >= sillHeight && localZ <= sillHeight + windowH
+                                            }
+                                            inDoor || inWindow
                                         }
-                                        val inWindow = wc.windowTs.any { wt ->
-                                            tNorm in (wt - halfWinT)..(wt + halfWinT) &&
-                                                localZ >= sillHeight && localZ <= sillHeight + windowH
-                                        }
-                                        if (inDoor || inWindow) continue
+                                        if (isInside) continue
 
                                         val bx = wc.x1 + tNorm * (wc.x2 - wc.x1)
                                         val by = wc.y1 + tNorm * (wc.y2 - wc.y1)
@@ -1136,42 +1268,67 @@ fun WallBlockVisualizer(
                                 }
                             }
 
-                            // Render ALL door frames along this wall
-                            wc.doorTs.forEach { dt ->
-                                draw3DOpeningFrame(
-                                    startX = wc.x1 + dt * (wc.x2 - wc.x1),
-                                    startY = wc.y1 + dt * (wc.y2 - wc.y1),
-                                    baseZ = wc.baseZ,
-                                    height = min(doorH, wc.height - 0.1f).coerceAtLeast(0.4f),
-                                    width = min(doorW, wc.length * 0.8f),
-                                    theta = wallAngle,
-                                    isDoor = true,
-                                    yaw = yawAngle,
-                                    pitch = pitchAngle,
-                                    scale = scale,
-                                    cx = centerX,
-                                    cy = centerY,
-                                    drawScope = this
-                                )
-                            }
+                            // Render ALL door & window frames at exact offsetM / sillM coordinates
+                            if (wc.openings.isNotEmpty()) {
+                                wc.openings.forEach { op ->
+                                    val isDoor = op.type.lowercase() == "door"
+                                    val oS1 = op.offsetM.toFloat().coerceIn(0f, wc.length)
+                                    val oW = op.widthM.toFloat().coerceIn(0.25f, (wc.length - oS1).coerceAtLeast(0.25f))
+                                    val centerT = ((oS1 + oW / 2f) / wc.length).coerceIn(0f, 1f)
+                                    val zBot = wc.baseZ + op.sillM.toFloat().coerceIn(0f, (wc.height - 0.2f).coerceAtLeast(0f))
+                                    val oH = op.heightM.toFloat().coerceIn(0.25f, (wc.height - op.sillM.toFloat()).coerceAtLeast(0.25f))
+                                    draw3DOpeningFrame(
+                                        startX = wc.x1 + centerT * (wc.x2 - wc.x1),
+                                        startY = wc.y1 + centerT * (wc.y2 - wc.y1),
+                                        baseZ = zBot,
+                                        height = oH,
+                                        width = oW,
+                                        theta = wallAngle,
+                                        isDoor = isDoor,
+                                        yaw = yawAngle,
+                                        pitch = pitchAngle,
+                                        scale = scale,
+                                        cx = centerX,
+                                        cy = centerY,
+                                        drawScope = this
+                                    )
+                                }
+                            } else {
+                                wc.doorTs.forEach { dt ->
+                                    draw3DOpeningFrame(
+                                        startX = wc.x1 + dt * (wc.x2 - wc.x1),
+                                        startY = wc.y1 + dt * (wc.y2 - wc.y1),
+                                        baseZ = wc.baseZ,
+                                        height = min(doorH, wc.height - 0.1f).coerceAtLeast(0.4f),
+                                        width = min(doorW, wc.length * 0.8f),
+                                        theta = wallAngle,
+                                        isDoor = true,
+                                        yaw = yawAngle,
+                                        pitch = pitchAngle,
+                                        scale = scale,
+                                        cx = centerX,
+                                        cy = centerY,
+                                        drawScope = this
+                                    )
+                                }
 
-                            // Render ALL window frames along this wall
-                            wc.windowTs.forEach { wt ->
-                                draw3DOpeningFrame(
-                                    startX = wc.x1 + wt * (wc.x2 - wc.x1),
-                                    startY = wc.y1 + wt * (wc.y2 - wc.y1),
-                                    baseZ = wc.baseZ + sillHeight.coerceAtMost((wc.height - 0.5f).coerceAtLeast(0.1f)),
-                                    height = min(windowH, (wc.height - sillHeight).coerceAtLeast(0.3f)),
-                                    width = min(windowW, wc.length * 0.75f),
-                                    theta = wallAngle,
-                                    isDoor = false,
-                                    yaw = yawAngle,
-                                    pitch = pitchAngle,
-                                    scale = scale,
-                                    cx = centerX,
-                                    cy = centerY,
-                                    drawScope = this
-                                )
+                                wc.windowTs.forEach { wt ->
+                                    draw3DOpeningFrame(
+                                        startX = wc.x1 + wt * (wc.x2 - wc.x1),
+                                        startY = wc.y1 + wt * (wc.y2 - wc.y1),
+                                        baseZ = wc.baseZ + sillHeight.coerceAtMost((wc.height - 0.5f).coerceAtLeast(0.1f)),
+                                        height = min(windowH, (wc.height - sillHeight).coerceAtLeast(0.3f)),
+                                        width = min(windowW, wc.length * 0.75f),
+                                        theta = wallAngle,
+                                        isDoor = false,
+                                        yaw = yawAngle,
+                                        pitch = pitchAngle,
+                                        scale = scale,
+                                        cx = centerX,
+                                        cy = centerY,
+                                        drawScope = this
+                                    )
+                                }
                             }
 
                             // Wall annotation label (concise on crowded / multi-storey plans)
@@ -1340,27 +1497,44 @@ private fun DrawScope.drawArchitecturalWallPanel3D(
     // Collect opening bays along normalized t in [0..1]
     data class Bay(val tStart: Float, val tEnd: Float, val zBottom: Float, val zTop: Float)
     val bays = mutableListOf<Bay>()
-    wc.doorTs.forEach { dt ->
-        bays.add(
-            Bay(
-                tStart = (dt - halfDoorT).coerceIn(0.02f, 0.98f),
-                tEnd = (dt + halfDoorT).coerceIn(0.02f, 0.98f),
-                zBottom = 0f,
-                zTop = min(doorH, wc.height - 0.1f).coerceAtLeast(0.4f)
+    if (wc.openings.isNotEmpty()) {
+        wc.openings.forEach { op ->
+            val oS1 = op.offsetM.toFloat().coerceIn(0f, wc.length)
+            val oS2 = (op.offsetM + op.widthM).toFloat().coerceIn(oS1 + 0.05f, wc.length)
+            val zBot = op.sillM.toFloat().coerceIn(0f, (wc.height - 0.1f).coerceAtLeast(0f))
+            val zTop = (op.sillM + op.heightM).toFloat().coerceIn(zBot + 0.1f, wc.height)
+            bays.add(
+                Bay(
+                    tStart = (oS1 / wc.length).coerceIn(0f, 0.98f),
+                    tEnd = (oS2 / wc.length).coerceIn(0.02f, 1f),
+                    zBottom = zBot,
+                    zTop = zTop
+                )
             )
-        )
-    }
-    wc.windowTs.forEach { wt ->
-        val zBot = sillHeight.coerceAtMost((wc.height - 0.5f).coerceAtLeast(0.1f))
-        val zTop = min(zBot + windowH, wc.height - 0.1f).coerceAtLeast(zBot + 0.3f)
-        bays.add(
-            Bay(
-                tStart = (wt - halfWinT).coerceIn(0.02f, 0.98f),
-                tEnd = (wt + halfWinT).coerceIn(0.02f, 0.98f),
-                zBottom = zBot,
-                zTop = zTop
+        }
+    } else {
+        wc.doorTs.forEach { dt ->
+            bays.add(
+                Bay(
+                    tStart = (dt - halfDoorT).coerceIn(0.02f, 0.98f),
+                    tEnd = (dt + halfDoorT).coerceIn(0.02f, 0.98f),
+                    zBottom = 0f,
+                    zTop = min(doorH, wc.height - 0.1f).coerceAtLeast(0.4f)
+                )
             )
-        )
+        }
+        wc.windowTs.forEach { wt ->
+            val zBot = sillHeight.coerceAtMost((wc.height - 0.5f).coerceAtLeast(0.1f))
+            val zTop = min(zBot + windowH, wc.height - 0.1f).coerceAtLeast(zBot + 0.3f)
+            bays.add(
+                Bay(
+                    tStart = (wt - halfWinT).coerceIn(0.02f, 0.98f),
+                    tEnd = (wt + halfWinT).coerceIn(0.02f, 0.98f),
+                    zBottom = zBot,
+                    zTop = zTop
+                )
+            )
+        }
     }
 
     val sortedBays = bays.sortedBy { it.tStart }

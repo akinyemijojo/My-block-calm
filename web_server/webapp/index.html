@@ -1977,6 +1977,7 @@
       GoogleAuthProvider,
       signInWithPopup,
       signInWithRedirect,
+      signInWithCredential,
       getRedirectResult,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
@@ -2237,6 +2238,7 @@
 
     /* PWA & Home Screen Installer */
     function isStandaloneMode() {
+      if (window.BlockMasterNative) return true;
       return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
     }
 
@@ -2286,7 +2288,7 @@
       window.addEventListener("offline", syncOnlineBanner);
       syncOnlineBanner();
 
-      if ("serviceWorker" in navigator) {
+      if ("serviceWorker" in navigator && !window.BlockMasterNative) {
         let refreshing = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (refreshing) return;
@@ -2698,6 +2700,12 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
     }
 
     function copyText(text, toastMsg = "Copied to clipboard!") {
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.copyText === "function") {
+        try {
+          window.BlockMasterNative.copyText(String(text || ""), String(toastMsg || "Copied to clipboard!"));
+          return;
+        } catch (_) {}
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(() => showToast(toastMsg)).catch(() => fallbackCopy(text, toastMsg));
       } else {
@@ -2720,6 +2728,9 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
       document.body.classList.toggle("light", !state.isDark);
       document.getElementById("metaThemeColor").setAttribute("content", state.isDark ? "#090A0F" : "#F8FAFC");
       localStorage.setItem("bm_dark", state.isDark ? "1" : "0");
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.setSystemBarsDark === "function") {
+        try { window.BlockMasterNative.setSystemBarsDark(Boolean(state.isDark)); } catch (_) {}
+      }
     }
 
     function hasFullAccess() {
@@ -4092,6 +4103,15 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
     }
 
     window.handleGoogleSignIn = async function () {
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.requestGoogleSignIn === "function") {
+        try {
+          window.BlockMasterNative.requestGoogleSignIn();
+          return;
+        } catch (err) {
+          showAuthError(friendlyAuthError(err));
+          return;
+        }
+      }
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       try {
@@ -4197,6 +4217,34 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
           state.projects = cached.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         }
       } catch (_) {}
+
+      // One-time non-destructive Room DB migration when upgrading from older native Android versions
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.getMigratedRoomProjectsJson === "function") {
+        try {
+          const migratedRaw = window.BlockMasterNative.getMigratedRoomProjectsJson(uid);
+          if (migratedRaw && migratedRaw.trim() && migratedRaw.trim() !== "[]") {
+            const migrated = JSON.parse(migratedRaw);
+            if (Array.isArray(migrated) && migrated.length) {
+              const byId = new Map();
+              (state.projects || []).forEach((p) => { if (p && p.id != null) byId.set(String(p.id), p); });
+              migrated.forEach((p) => {
+                if (!p || p.id == null) return;
+                const k = String(p.id);
+                if (!byId.has(k)) {
+                  byId.set(k, p);
+                  if (typeof queuePendingSave === "function") queuePendingSave(p.id);
+                }
+              });
+              state.projects = Array.from(byId.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+              localStorage.setItem(`bm_projects_${uid}`, JSON.stringify(state.projects));
+              showToast(`Imported ${migrated.length} saved project${migrated.length === 1 ? "" : "s"} from your device!`);
+            }
+            if (typeof window.BlockMasterNative.markRoomMigrationDone === "function") {
+              window.BlockMasterNative.markRoomMigrationDone(uid);
+            }
+          }
+        } catch (_) {}
+      }
 
       // RTDB Projects sync (matches BlockViewModel.kt users/{uid}/projects)
       const projRef = rtdbRef(rtdb, `users/${uid}/projects`);
@@ -7595,6 +7643,12 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
       if (!entries.length) return;
       const text = buildNeatShareableReport(entries);
       const subject = entries.length === 1 ? `Block Master Masonry Report — ${entries[0].project.name}` : `Block Master Combined Masonry Report (${entries.length} Projects)`;
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.shareText === "function") {
+        try {
+          window.BlockMasterNative.shareText(text, subject, String(channel || "more"));
+          return;
+        } catch (_) {}
+      }
       if (channel === "whatsapp") {
         window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
       } else if (channel === "email") {
@@ -7925,6 +7979,13 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
     window.shareLastExportedDoc = async function () {
       if (!lastExportedPwaDoc) return;
       const { filename, mime, blob } = lastExportedPwaDoc;
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.saveBase64File === "function") {
+        try {
+          const b64 = await blobToBase64(blob);
+          window.BlockMasterNative.saveBase64File(filename, mime, b64, true);
+          return;
+        } catch (_) {}
+      }
       try {
         const file = new File([blob], filename, { type: mime });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -7943,7 +8004,22 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
       return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
     }
 
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not encode file."));
+        reader.readAsDataURL(blob);
+      });
+    }
+
     function triggerBlobDownload(blob, filename) {
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.saveBase64File === "function") {
+        blobToBase64(blob).then((b64) => {
+          window.BlockMasterNative.saveBase64File(filename, blob.type || "application/octet-stream", b64, false);
+        }).catch(() => {});
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url; a.download = filename; a.rel = "noopener";
@@ -9276,6 +9352,31 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
             onChunk(delta, full);
           }
         : undefined;
+
+      // Native Android Firebase AI Logic + App Check bridge (no API key in client)
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.callGeminiAi === "function") {
+        try {
+          const nativeText = await callNativeGeminiBridge({
+            systemText,
+            contents: historyContents,
+            responseMimeType,
+            maxOutputTokens: resolvedMaxTokens,
+            isVoiceTurn: Boolean(isVoiceTurn),
+            useStream: Boolean(trackedOnChunk),
+            thinkingLevel: effThinkingLevel || "",
+            timeoutMs: firstByteTimeoutMs,
+            onChunk: trackedOnChunk
+          });
+          if (nativeText && nativeText.trim()) {
+            state.lastAiModelUsed = isVoiceTurn ? "gemini-3.5-flash-lite (native)" : "gemini-4-hydrogen (native)";
+            return nativeText.trim();
+          }
+        } catch (nativeErr) {
+          if (sawPartialText) return sawPartialText;
+          // If native bridge fails due to quota/network, surface cleanly if offline or fall through to proxy
+          if (!navigator.onLine) throw nativeErr;
+        }
+      }
 
       const makeSignal = () => {
         const ctrl = new AbortController();
@@ -11046,6 +11147,17 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
         openPaywallModal("Hands-Free Live Voice AI Chat is a Block Master Pro feature.");
         return;
       }
+      if (
+        window.BlockMasterNative &&
+        typeof window.BlockMasterNative.openNativeVoiceChat === "function" &&
+        typeof window.BlockMasterNative.hasNativeFirebaseUser === "function" &&
+        window.BlockMasterNative.hasNativeFirebaseUser()
+      ) {
+        try {
+          window.BlockMasterNative.openNativeVoiceChat();
+          return;
+        } catch (_) {}
+      }
       if (state.liveSwReg && typeof state.liveSwReg.update === "function") {
         try { state.liveSwReg.update(); } catch (_) {}
       }
@@ -12098,7 +12210,7 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
         <details class="card" style="margin-bottom:8px;">
           <summary style="font-size:12px;font-weight:800;cursor:pointer;">ABOUT THIS APP</summary>
           <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.55;">
-            Block Master calculates hollow blocks, cement/sand mortar mixes, multi-storey 2D/3D plans, and Naira or USD BOQs &mdash; complete with AI plan scan, Wall Elevation Editor, PDF/Word exports, and cloud sync across Android, iPhone, and Desktop. Version: ${APP_VERSION}.
+            Block Master calculates hollow blocks, cement/sand mortar mixes, multi-storey 2D/3D plans, and Naira or USD BOQs &mdash; complete with AI plan scan, Wall Elevation Editor, PDF/Word exports, and cloud sync across Android, iPhone, and Desktop. Version: ${APP_VERSION}${window.BlockMasterNative?.getAppVersion ? ` &bull; Android ${escapeHtml(window.BlockMasterNative.getAppVersion())}` : ""}.
           </p>
         </details>
 
@@ -12120,8 +12232,16 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
     };
 
     window.shareAppInvite = function (channel) {
-      const appUrl = window.location.href.split("?")[0];
+      const appUrl = window.BlockMasterNative
+        ? "https://my-block-calm.vercel.app/webapp/"
+        : window.location.href.split("?")[0];
       const msg = `Check out Block Master by AJO — 3D Sandcrete Block Calculator, Naira BOQ & BlockMaster AI: ${appUrl}`;
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.shareText === "function") {
+        try {
+          window.BlockMasterNative.shareText(msg, "Block Master by AJO", String(channel || "more"));
+          return;
+        } catch (_) {}
+      }
       if (channel === "whatsapp") {
         window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
       } else if (channel === "x") {
@@ -12151,6 +12271,9 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
     window.signOutApp = async function () {
       closeAppModal();
       clearSubscriptions();
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.onWebSignOut === "function") {
+        try { window.BlockMasterNative.onWebSignOut(); } catch (_) {}
+      }
       await signOut(auth);
     };
 
@@ -12744,6 +12867,98 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
         renderAuthScreen();
       }
     });
+
+    /* Native Android Hybrid Bridge Callbacks (no-op on Web/PWA) */
+    const __bmNativeAiPending = new Map();
+    let __bmNativeAiSeq = 0;
+
+    function callNativeGeminiBridge(payload) {
+      return new Promise((resolve, reject) => {
+        const reqId = `bm_ai_${++__bmNativeAiSeq}_${Date.now()}`;
+        const onChunk = typeof payload.onChunk === "function" ? payload.onChunk : null;
+        const safePayload = { ...payload };
+        delete safePayload.onChunk;
+        __bmNativeAiPending.set(reqId, { resolve, reject, onChunk });
+        try {
+          window.BlockMasterNative.callGeminiAi(reqId, JSON.stringify(safePayload));
+        } catch (err) {
+          __bmNativeAiPending.delete(reqId);
+          reject(err);
+        }
+      });
+    }
+
+    window.__bmOnNativeAiChunk = function (reqId, delta, full) {
+      const entry = __bmNativeAiPending.get(reqId);
+      if (entry && entry.onChunk) {
+        try { entry.onChunk(delta, full); } catch (_) {}
+      }
+    };
+
+    window.__bmOnNativeAiDone = function (reqId, full, errorMsg) {
+      const entry = __bmNativeAiPending.get(reqId);
+      if (!entry) return;
+      __bmNativeAiPending.delete(reqId);
+      if (errorMsg) entry.reject(new Error(errorMsg));
+      else entry.resolve(full || "");
+    };
+
+    window.__bmOnNativeGoogleAuth = async function (idToken) {
+      if (!idToken) return;
+      try {
+        const cred = GoogleAuthProvider.credential(idToken);
+        await signInWithCredential(auth, cred);
+      } catch (err) {
+        showAuthError(friendlyAuthError(err));
+      }
+    };
+
+    window.__bmOnNativeGoogleAuthError = function (msg) {
+      if (msg) showAuthError(msg);
+    };
+
+    window.__bmOnNativePaystackReturn = async function (ref) {
+      if (!ref || !/^[a-zA-Z0-9._-]{6,100}$/.test(ref)) return;
+      state.pendingPaystackRef = ref;
+      localStorage.setItem("bm_pending_paystack_ref", ref);
+      if (state.user && typeof verifyPwaPaystackUsd === "function") {
+        await verifyPwaPaystackUsd(ref, true);
+      }
+    };
+
+    window.__bmOnNativeResume = function () {
+      if (state.user && typeof claimPendingPwaPaystackCredits === "function") {
+        claimPendingPwaPaystackCredits(state.user).catch(() => {});
+      }
+    };
+
+    window.__bmHandleAndroidBack = function () {
+      const liveOv = document.getElementById("liveVoiceOverlay");
+      if (liveOv && liveOv.classList.contains("open")) {
+        if (typeof closeLiveVoiceOverlay === "function") closeLiveVoiceOverlay();
+        return true;
+      }
+      const aiDrawer = document.getElementById("aiDrawer");
+      if (aiDrawer && aiDrawer.classList.contains("open")) {
+        toggleAiDrawer(false);
+        return true;
+      }
+      const aiOv = document.getElementById("aiOverlay");
+      if (aiOv && aiOv.classList.contains("open")) {
+        closeAiOverlay();
+        return true;
+      }
+      const appModal = document.getElementById("appModal");
+      if (appModal && appModal.classList.contains("open")) {
+        closeAppModal();
+        return true;
+      }
+      if (state.user && Number(state.activeTab) !== 0) {
+        switchTab(0);
+        return true;
+      }
+      return false;
+    };
   </script>
 </body>
 </html>

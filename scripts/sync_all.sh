@@ -47,13 +47,16 @@ if [[ "$MODE" == "sync" ]]; then
     fi
   done
 
-  echo "Syncing Web App <-> PWA (web_server/webapp -> webapp)..."
+  echo "Syncing Web App <-> PWA <-> Android assets (web_server/webapp -> webapp & app/src/main/assets/webapp)..."
   for f in "${WEBAPP_FILES[@]}"; do
     src="web_server/webapp/$f"
     dst="webapp/$f"
+    android_dst="app/src/main/assets/webapp/$f"
     if [[ -f "$src" ]]; then
       mkdir -p "$(dirname "$dst")"
       cp -f "$src" "$dst"
+      mkdir -p "$(dirname "$android_dst")"
+      cp -f "$src" "$android_dst"
     fi
   done
 
@@ -100,6 +103,7 @@ done
 
 for f in "${WEBAPP_FILES[@]}"; do
   check_pair "web_server/webapp/$f" "webapp/$f" "webapp:$f"
+  check_pair "web_server/webapp/$f" "app/src/main/assets/webapp/$f" "android_asset:$f"
 done
 
 if [[ -f "$APK_SOURCE" ]]; then
@@ -114,6 +118,10 @@ fi
 if [[ "$FAIL" -ne 0 ]]; then
   echo "MIRROR CHECK FAILED: One or more files are out of sync."
   exit 1
+fi
+
+if [[ -f "scripts/check_parity.sh" ]]; then
+  bash scripts/check_parity.sh
 fi
 
 echo "ALL MIRRORS IN SYNC: Web App, PWA, Landing/Marketing Pages, and APK Downloads match identically."

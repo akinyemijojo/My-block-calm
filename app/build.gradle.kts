@@ -15,8 +15,8 @@ android {
     applicationId = "blockcalculator.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 4
-    versionName = "1.3"
+    versionCode = 6
+    versionName = "2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -128,6 +128,15 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
+}
+
+val syncWebAppAssets = tasks.register<Sync>("syncWebAppAssets") {
+  from(rootProject.layout.projectDirectory.dir("web_server/webapp"))
+  into(layout.projectDirectory.dir("src/main/assets/webapp"))
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach {
+  dependsOn(syncWebAppAssets)
 }
 
 val syncDebugApkMirrors = tasks.register("syncDebugApkMirrors") {

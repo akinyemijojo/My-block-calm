@@ -1,4 +1,4 @@
-const CACHE_NAME = "block-master-pwa-v31";
+const CACHE_NAME = "block-master-pwa-v32";
 const FONT_CACHE_NAME = "block-master-fonts-v1";
 const SHELL_ASSETS = [
   "./",

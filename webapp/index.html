@@ -4454,14 +4454,10 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
         const apiBase = await resolvePwaPaystackApiBase();
         if (!apiBase) return;
         const idToken = await user.getIdToken();
-        const resp = await fetch(`${apiBase}/api/paystack?action=claim`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${idToken}`
-          },
-          body: JSON.stringify({})
-        });
+        const resp = await postJsonCompat(`${apiBase}/api/paystack?action=claim`, {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`
+        }, {});
         if (!resp.ok) return;
         const data = await resp.json().catch(() => ({}));
         if (data && data.claimedCount > 0) {
@@ -12507,14 +12503,10 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
         const apiBase = await resolvePwaPaystackApiBase();
         if (!apiBase) throw new Error("Paystack web backend URL is not configured yet.");
         const idToken = await state.user.getIdToken();
-        const resp = await fetch(`${apiBase}/api/paystack?action=initialize`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${idToken}`
-          },
-          body: JSON.stringify({ planId: plan.id, currency: curr, source: "pwa" })
-        });
+        const resp = await postJsonCompat(`${apiBase}/api/paystack?action=initialize`, {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`
+        }, { planId: plan.id, currency: curr, source: window.BlockMasterNative ? "android" : "pwa" });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || !data.authorizationUrl) {
           throw new Error(data.message || data.error || `Could not start Paystack ${curr === "NGN" ? "Naira" : "USD"} checkout.`);
@@ -12568,14 +12560,10 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
         const apiBase = await resolvePwaPaystackApiBase();
         if (!apiBase) throw new Error("Paystack backend URL is missing.");
         const idToken = await state.user.getIdToken();
-        const resp = await fetch(`${apiBase}/api/paystack?action=verify`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${idToken}`
-          },
-          body: JSON.stringify({ reference: ref })
-        });
+        const resp = await postJsonCompat(`${apiBase}/api/paystack?action=verify`, {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`
+        }, { reference: ref });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || !data.verified) {
           throw new Error(data.message || data.error || "Payment not yet completed.");
@@ -12930,6 +12918,45 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
       if (state.user && typeof claimPendingPwaPaystackCredits === "function") {
         claimPendingPwaPaystackCredits(state.user).catch(() => {});
       }
+    };
+
+    /* Native Android HTTP POST bridge (bypasses WebView CORS cleanly) */
+    const __bmNativeHttpPending = new Map();
+    let __bmNativeHttpSeq = 0;
+
+    function postJsonCompat(url, headers, bodyObj) {
+      const bodyStr = JSON.stringify(bodyObj || {});
+      if (window.BlockMasterNative && typeof window.BlockMasterNative.httpPostJson === "function") {
+        return new Promise((resolve, reject) => {
+          const reqId = `bm_http_${++__bmNativeHttpSeq}_${Date.now()}`;
+          __bmNativeHttpPending.set(reqId, { resolve, reject });
+          try {
+            window.BlockMasterNative.httpPostJson(reqId, String(url), JSON.stringify(headers || {}), bodyStr);
+          } catch (err) {
+            __bmNativeHttpPending.delete(reqId);
+            reject(err);
+          }
+        });
+      }
+      return fetch(url, { method: "POST", headers, body: bodyStr });
+    }
+
+    window.__bmOnNativeHttpDone = function (reqId, status, body, errorMsg) {
+      const entry = __bmNativeHttpPending.get(reqId);
+      if (!entry) return;
+      __bmNativeHttpPending.delete(reqId);
+      if (errorMsg) {
+        entry.reject(new Error(errorMsg));
+        return;
+      }
+      const code = Number(status) || 0;
+      const text = String(body || "");
+      entry.resolve({
+        ok: code >= 200 && code < 300,
+        status: code,
+        json: async () => JSON.parse(text),
+        text: async () => text
+      });
     };
 
     window.__bmHandleAndroidBack = function () {

@@ -15,8 +15,8 @@ android {
     applicationId = "blockcalculator.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 6
-    versionName = "2.0"
+    versionCode = 7
+    versionName = "2.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -41,10 +41,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
 
 private const val BRIDGE_TAG = "BlockMasterWebBridge"
 private const val MIGRATION_PREFS = "bm_hybrid_room_migration"
@@ -61,6 +66,11 @@ class BlockMasterWebBridge(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .build()
 
     @JavascriptInterface
     fun isNativeAndroid(): Boolean = true
@@ -387,6 +397,51 @@ class BlockMasterWebBridge(
                 dispatchAiDone(safeReqId, "", err.message ?: "BlockMaster AI request failed.")
             }
         }
+    }
+
+    @JavascriptInterface
+    fun httpPostJson(reqId: String, url: String, headersJson: String, bodyJson: String) {
+        val safeReqId = reqId.trim()
+        if (safeReqId.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                val parsed = Uri.parse(url.trim())
+                val scheme = parsed.scheme?.lowercase().orEmpty()
+                val host = parsed.host?.lowercase().orEmpty()
+                val allowedHost = host == "my-block-calm.vercel.app" || host.endsWith(".vercel.app")
+                if (scheme != "https" || !allowedHost) {
+                    dispatchHttpDone(safeReqId, 0, "", "Blocked disallowed backend URL.")
+                    return@launch
+                }
+                val reqBuilder = Request.Builder()
+                    .url(url.trim())
+                    .post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                if (headersJson.isNotBlank()) {
+                    val hdrs = JSONObject(headersJson)
+                    val keys = hdrs.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = hdrs.optString(k, "")
+                        if (k.isNotBlank() && v.isNotBlank()) {
+                            reqBuilder.header(k, v)
+                        }
+                    }
+                }
+                httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                    val text = resp.body?.string().orEmpty()
+                    dispatchHttpDone(safeReqId, resp.code, text, "")
+                }
+            } catch (err: Exception) {
+                Log.w(BRIDGE_TAG, "httpPostJson failed for $url", err)
+                dispatchHttpDone(safeReqId, 0, "", err.message ?: "Network request failed.")
+            }
+        }
+    }
+
+    private fun dispatchHttpDone(reqId: String, status: Int, body: String, errorMsg: String) {
+        val js = "window.__bmOnNativeHttpDone && window.__bmOnNativeHttpDone(" +
+            "${JSONObject.quote(reqId)}, $status, ${JSONObject.quote(body)}, ${JSONObject.quote(errorMsg)});"
+        mainHandler.post { evaluateJs(js) }
     }
 
     private fun dispatchAiChunk(reqId: String, delta: String, full: String) {

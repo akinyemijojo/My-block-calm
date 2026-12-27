@@ -63,6 +63,21 @@ function buildPayloadWithThinking(body, model, isVoiceTurn = false) {
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  const reqOrigin = String(req.headers.origin || "").trim();
+  if (reqOrigin) {
+    try {
+      const parsed = new URL(reqOrigin);
+      if (
+        parsed.protocol === "https:" &&
+        (parsed.hostname.endsWith(".vercel.app") || parsed.hostname === "appassets.androidplatform.net")
+      ) {
+        res.setHeader("Access-Control-Allow-Origin", reqOrigin);
+        res.setHeader("Vary", "Origin");
+        res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      }
+    } catch (_) {}
+  }
   if (req.method === "OPTIONS") {
     res.status(204).end();
     return;

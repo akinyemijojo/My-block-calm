@@ -62,7 +62,11 @@ function getAllowedOrigin(req) {
     const parsed = new URL(origin);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
     if (host && parsed.host === host) return origin;
-    if (parsed.hostname.endsWith(".vercel.app") || parsed.hostname.endsWith(".github.io")) return origin;
+    if (
+      parsed.hostname.endsWith(".vercel.app") ||
+      parsed.hostname.endsWith(".github.io") ||
+      parsed.hostname === "appassets.androidplatform.net"
+    ) return origin;
   } catch (_) {
     return "";
   }

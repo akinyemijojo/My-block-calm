@@ -198,60 +198,90 @@
     .splash-ajo-from { font-size: 12px; color: rgba(255,255,255,0.55); font-weight: 500; }
     .splash-ajo-brand { font-size: 18px; color: #3B82F6; font-weight: 900; letter-spacing: 3px; margin-top: 2px; }
 
-    /* Auth Screen */
+    /* Auth Screen (Matches native AuthScreen.kt visual layout) */
     #authView {
       flex: 1;
       overflow-y: auto;
-      padding: calc(20px + var(--safe-top)) 20px calc(28px + var(--safe-bottom));
+      padding: calc(28px + var(--safe-top)) 24px calc(32px + var(--safe-bottom));
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       background: linear-gradient(180deg, var(--bg), var(--surface));
     }
-    .auth-card {
+    .auth-shell {
       width: 100%;
       max-width: 420px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 24px 20px;
-      box-shadow: 0 18px 48px rgba(0,0,0,0.3);
-    }
-    .auth-logo-row {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 18px;
+      gap: 20px;
     }
-    .auth-logo-row img { width: 46px; height: 46px; border-radius: 12px; }
-    .auth-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      background: var(--surface-var);
-      padding: 4px;
-      border-radius: 12px;
+    .auth-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+    .auth-hero-badge {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .auth-hero-title {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--primary);
+      line-height: 1.15;
+    }
+    .auth-hero-sub {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .auth-card {
+      width: 100%;
+      background: rgba(27, 34, 48, 0.55);
+      border: 1px solid rgba(59, 130, 246, 0.18);
+      border-radius: 20px;
+      padding: 20px;
+    }
+    body.light .auth-card {
+      background: rgba(255, 255, 255, 0.92);
+      border-color: rgba(37, 99, 235, 0.2);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+    .auth-card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
       margin-bottom: 16px;
     }
-    .auth-tab {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-weight: 700;
-      font-size: 13px;
-      padding: 10px;
-      border-radius: 9px;
-      cursor: pointer;
-    }
-    .auth-tab.active { background: var(--primary); color: #fff; }
     .auth-input-wrap { position: relative; display: flex; align-items: center; }
-    .auth-input-wrap .input { padding-right: 46px; }
+    .auth-input-icon {
+      position: absolute;
+      left: 13px;
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .auth-input-wrap .input { padding-left: 42px; padding-right: 46px; }
+    .auth-input-wrap .input.no-eye { padding-right: 14px; }
     .auth-eye-btn {
       position: absolute;
       right: 2px;
-      width: 42px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       border: none;
       background: transparent;
       color: var(--text-muted);
@@ -259,6 +289,61 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      cursor: pointer;
+    }
+    .auth-switch-row {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 4px;
+      font-size: 14px;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+    .auth-switch-btn {
+      background: none;
+      border: none;
+      padding: 6px 4px;
+      min-height: 40px;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .auth-divider {
+      width: 60%;
+      height: 1px;
+      background: var(--border);
+    }
+    .auth-google-btn {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    body.light .auth-google-btn {
+      background: #FFFFFF;
+      border-color: rgba(15, 23, 42, 0.16);
+    }
+    .auth-forgot-link {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: underline;
+      padding: 4px 0;
       cursor: pointer;
     }
 
@@ -4001,76 +4086,99 @@ Respond with ONLY valid JSON matching this exact structure (no markdown, no expl
       }
 
       const isLogin = state.authMode === "login";
+      const isNativeShell = Boolean(window.BlockMasterNative);
       el.innerHTML = `
-        <div class="auth-card">
-          <div class="auth-logo-row">
-            <img src="./icon-192.png" alt="Block Master" />
+        <div class="auth-shell">
+          <div class="auth-hero">
+            <div class="auth-hero-badge" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M13.783 15.172l2.121-2.121 5.996 5.996-2.121 2.121zM17.5 10c1.93 0 3.5-1.57 3.5-3.5 0-.58-.16-1.12-.41-1.6l-2.7 2.7-1.49-1.49 2.7-2.7C18.62 3.16 18.08 3 17.5 3 15.57 3 14 4.57 14 6.5c0 .41.08.8.21 1.16l-1.85 1.85-1.78-1.78.71-.71-1.41-1.41L12 3.49a3 3 0 0 0-4.24 0L4.22 7.03l1.41 1.41H2.81l-.71.71 3.54 3.54.71-.71V9.15l1.41 1.41.71-.71 1.78 1.78-7.41 7.41 2.12 2.12L16.34 9.79c.36.13.75.21 1.16.21z"/>
+              </svg>
+            </div>
             <div>
-              <div style="font-size:18px;font-weight:900;letter-spacing:0.04em;">BLOCK MASTER</div>
-              <div style="font-size:11.5px;color:var(--text-muted);">3D Masonry BOQ &amp; AI Assistant &bull; from AJO</div>
+              <div class="auth-hero-title">BLOCK MASTER</div>
+              <div class="auth-hero-sub">${isLogin ? "Access engineering calculations" : "Register a central cloud workspace"}</div>
             </div>
           </div>
 
-          <div class="auth-tabs">
-            <button type="button" class="auth-tab ${isLogin ? "active" : ""}" onclick="switchAuthMode('login')">Log In</button>
-            <button type="button" class="auth-tab ${!isLogin ? "active" : ""}" onclick="switchAuthMode('signup')">Sign Up</button>
-          </div>
-
-          <button type="button" id="googleSignInBtn" class="btn btn-google" onclick="handleGoogleSignIn()" style="margin-bottom:14px;">
-            <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.47H12v4.68h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.58-5.13 3.58-8.77z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.85-2.98c-1.07.72-2.44 1.15-4.1 1.15-3.15 0-5.82-2.13-6.77-4.99H1.25v3.08C3.23 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.23 14.28A7.2 7.2 0 0 1 4.85 12c0-.79.14-1.56.38-2.28V6.64H1.25A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.25 5.36l3.98-3.08z"/><path fill="#EA4335" d="M12 4.73c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.3 0 3.23 2.7 1.25 6.64l3.98 3.08c.95-2.86 3.62-4.99 6.77-4.99z"/></svg>
-            Continue with Google
-          </button>
-
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-            <span style="flex:1;height:1px;background:var(--border);"></span>
-            <span style="font-size:11px;color:var(--text-dim);font-weight:700;">OR EMAIL</span>
-            <span style="flex:1;height:1px;background:var(--border);"></span>
-          </div>
-
-          <form onsubmit="handleEmailAuthSubmit(event)">
-            ${!isLogin ? `
+          <div class="auth-card">
+            <div class="auth-card-title">${isLogin ? "Account Log In" : "Create Workspace Account"}</div>
+            <form onsubmit="handleEmailAuthSubmit(event)">
+              ${!isLogin ? `
+                <div class="field">
+                  <label for="authName">Full Name</label>
+                  <div class="auth-input-wrap">
+                    <span class="auth-input-icon" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </span>
+                    <input id="authName" class="input no-eye" type="text" placeholder="Name" required minlength="2" />
+                  </div>
+                </div>
+              ` : ""}
               <div class="field">
-                <label for="authName">Full Name</label>
-                <input id="authName" class="input" type="text" placeholder="e.g. Engr. Joseph Akinyemi" required minlength="2" />
-              </div>
-            ` : ""}
-            <div class="field">
-              <label for="authEmail">Email Address</label>
-              <input id="authEmail" class="input" type="email" placeholder="example@domain.com" required />
-            </div>
-            <div class="field">
-              <label for="authPass">Password</label>
-              <div class="auth-input-wrap">
-                <input id="authPass" class="input" type="password" placeholder="Minimum 6 characters" required minlength="6" />
-                <button type="button" class="auth-eye-btn" aria-label="Toggle password visibility" onclick="togglePwaPassword('authPass', this)">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                </button>
-              </div>
-            </div>
-            ${!isLogin ? `
-              <div class="field">
-                <label for="authPass2">Confirm Password</label>
+                <label for="authEmail">Email Address</label>
                 <div class="auth-input-wrap">
-                  <input id="authPass2" class="input" type="password" placeholder="Re-enter password" required minlength="6" />
-                  <button type="button" class="auth-eye-btn" aria-label="Toggle confirm password visibility" onclick="togglePwaPassword('authPass2', this)">
+                  <span class="auth-input-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>
+                  </span>
+                  <input id="authEmail" class="input no-eye" type="email" placeholder="architect@example.com" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="authPass">Master Password</label>
+                <div class="auth-input-wrap">
+                  <span class="auth-input-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+                  </span>
+                  <input id="authPass" class="input" type="password" placeholder="••••••••" required minlength="6" />
+                  <button type="button" class="auth-eye-btn" aria-label="Toggle password visibility" onclick="togglePwaPassword('authPass', this)">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                   </button>
                 </div>
               </div>
-            ` : `
-              <div style="text-align:right;margin-bottom:12px;">
-                <button type="button" onclick="openForgotPasswordModal()" style="background:none;border:none;color:var(--primary);font-size:12px;font-weight:700;cursor:pointer;">Forgot Password?</button>
-              </div>
-            `}
-            <div id="authErrorBox" style="display:none;margin-bottom:10px;padding:10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.4);color:#FCA5A5;font-size:12px;line-height:1.45;"></div>
-            <button type="submit" id="authSubmitBtn" class="btn btn-primary" style="width:100%;">
-              ${isLogin ? "Log In to Block Master" : "Create Account"}
-            </button>
-          </form>
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);">
-            <a href="/" style="color:var(--primary);font-weight:600;text-decoration:none;">&larr; Home</a>
-            <a href="/login" style="color:var(--text-muted);font-weight:600;text-decoration:none;">Desktop Login View</a>
+              ${!isLogin ? `
+                <div class="field">
+                  <label for="authPass2">Confirm Password</label>
+                  <div class="auth-input-wrap">
+                    <span class="auth-input-icon" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    </span>
+                    <input id="authPass2" class="input" type="password" placeholder="••••••••" required minlength="6" />
+                    <button type="button" class="auth-eye-btn" aria-label="Toggle confirm password visibility" onclick="togglePwaPassword('authPass2', this)">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                  </div>
+                </div>
+              ` : `
+                <div style="text-align:right;margin:-4px 0 12px;">
+                  <button type="button" class="auth-forgot-link" onclick="openForgotPasswordModal()">Forgot Master Password?</button>
+                </div>
+              `}
+              <div id="authErrorBox" style="display:none;margin-bottom:10px;padding:10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.4);color:#FCA5A5;font-size:12px;line-height:1.45;"></div>
+              <button type="submit" id="authSubmitBtn" class="btn btn-primary" style="width:100%;min-height:50px;border-radius:12px;font-size:15px;font-weight:700;">
+                ${isLogin ? "Log In" : "Sign Up & Create Account"}
+              </button>
+            </form>
           </div>
+
+          <div class="auth-switch-row">
+            <span>${isLogin ? "Don't have a workspace yet?" : "Already have a cloud workspace?"}</span>
+            <button type="button" class="auth-switch-btn" onclick="switchAuthMode('${isLogin ? "signup" : "login"}')">${isLogin ? "Sign Up" : "Log In"}</button>
+          </div>
+
+          <div class="auth-divider"></div>
+
+          <button type="button" id="googleSignInBtn" class="auth-google-btn" onclick="handleGoogleSignIn()">
+            <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.47H12v4.68h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.58-5.13 3.58-8.77z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.85-2.98c-1.07.72-2.44 1.15-4.1 1.15-3.15 0-5.82-2.13-6.77-4.99H1.25v3.08C3.23 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.23 14.28A7.2 7.2 0 0 1 4.85 12c0-.79.14-1.56.38-2.28V6.64H1.25A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.25 5.36l3.98-3.08z"/><path fill="#EA4335" d="M12 4.73c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.3 0 3.23 2.7 1.25 6.64l3.98 3.08c.95-2.86 3.62-4.99 6.77-4.99z"/></svg>
+            Continue with Google
+          </button>
+
+          ${!isNativeShell ? `
+            <div style="width:100%;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);margin-top:4px;">
+              <a href="/" style="color:var(--primary);font-weight:600;text-decoration:none;">&larr; Home</a>
+              <a href="/login" style="color:var(--text-muted);font-weight:600;text-decoration:none;">Desktop Login View</a>
+            </div>
+          ` : ""}
         </div>
       `;
     }

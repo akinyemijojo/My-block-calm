@@ -4,17 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Block Master Pricing — Free &amp; Pro Plans | by AJO</title>
-  <meta name="description" content="Compare Block Master Free and Pro subscriptions in Naira (instant Paystack or OPay transfer fallback) or US Dollars ($ USD via Paystack). Weekly, Monthly, and Yearly plans." />
+  <meta name="description" content="Compare Block Master Free and Pro plans in Naira or US Dollars. One account unlocks Android APK, iPhone Web App, and Desktop with Paystack instant checkout and OPay transfer backup." />
   <link rel="canonical" href="https://my-block-calm.vercel.app/pricing" />
   <meta property="og:title" content="Block Master Pricing — Free &amp; Pro Plans" />
-  <meta property="og:description" content="Start free forever or upgrade to Block Master Pro instantly via Paystack (Naira &amp; USD), with OPay transfer backup if needed." />
+  <meta property="og:description" content="Start free forever across 6 global design codes. Upgrade to Pro anytime via Paystack (Naira &amp; USD) or OPay backup." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://my-block-calm.vercel.app/pricing" />
   <meta property="og:site_name" content="Block Master by AJO" />
   <meta property="og:image" content="https://my-block-calm.vercel.app/og-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Block Master Pricing — Free &amp; Pro Plans" />
-  <meta name="twitter:description" content="Free forever core calculator. Pro from ₦500/week ($1.00 USD) via Paystack with OPay backup." />
+  <meta name="twitter:description" content="Free forever core calculator. Pro from ₦500/week ($1.00 USD) on Android, iPhone &amp; Desktop." />
   <meta name="twitter:image" content="https://my-block-calm.vercel.app/og-preview.png" />
   <meta name="theme-color" content="#06080D" />
   <link rel="icon" type="image/png" sizes="192x192" href="/webapp/icon-192.png" />
@@ -52,12 +52,12 @@
       --border-light: #E2E8F0;
       --radius-md: 16px;
       --radius-lg: 22px;
-      --radius-xl: 28px;
+      --radius-xl: 26px;
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; overflow-x: clip; -webkit-text-size-adjust: 100%; }
+    html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; -webkit-text-size-adjust: 100%; }
 
     body {
       background: var(--black-void);
@@ -65,12 +65,20 @@
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       line-height: 1.6;
       overflow-x: clip;
+      max-width: 100%;
+      width: 100%;
       -webkit-font-smoothing: antialiased;
+    }
+
+    main, section, header, footer {
+      max-width: 100%;
+      overflow-x: clip;
     }
 
     h1, h2, h3, h4 {
       font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
       letter-spacing: -0.025em;
+      overflow-wrap: break-word;
     }
 
     a { color: inherit; text-decoration: none; }
@@ -82,22 +90,28 @@
 
     .container {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1080px;
       margin: 0 auto;
-      padding-left: max(16px, env(safe-area-inset-left, 0px));
-      padding-right: max(16px, env(safe-area-inset-right, 0px));
+      padding-left: max(18px, env(safe-area-inset-left, 0px));
+      padding-right: max(18px, env(safe-area-inset-right, 0px));
     }
 
-    /* Sticky Navbar */
+    /* Sticky Navbar (matched to landing page) */
     .navbar {
       position: sticky;
       top: 0;
       z-index: 80;
-      background: rgba(6, 8, 13, 0.88);
+      background: rgba(6, 8, 13, 0.86);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--border-dark);
       padding-top: env(safe-area-inset-top, 0px);
+      transition: background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .navbar.scrolled {
+      background: rgba(6, 8, 13, 0.96);
+      border-bottom-color: rgba(96, 165, 250, 0.28);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
     }
 
     .nav-inner {
@@ -105,7 +119,7 @@
       align-items: center;
       justify-content: space-between;
       height: 70px;
-      gap: 14px;
+      gap: 12px;
     }
 
     .brand {
@@ -140,7 +154,18 @@
     }
     .nav-links a { padding: 7px 12px; border-radius: 9px; transition: color 0.16s ease, background 0.16s ease; }
     .nav-links a:hover { color: var(--white); background: rgba(148, 163, 184, 0.12); }
-    .nav-links a.active { color: var(--blue-400); background: rgba(37, 99, 235, 0.14); }
+    .nav-links a.active { color: #FFFFFF; background: rgba(37, 99, 235, 0.22); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-nav-open {
+      padding: 9px 16px;
+      font-size: 13px;
+    }
 
     .mobile-menu-btn {
       display: inline-flex;
@@ -173,7 +198,7 @@
     .mobile-drawer.open { display: flex; }
     .mobile-drawer a,
     .mobile-drawer button.drawer-btn {
-      padding: 11px 14px;
+      padding: 12px 14px;
       border-radius: 10px;
       color: var(--grey-200);
       font-weight: 600;
@@ -191,16 +216,19 @@
     .mobile-drawer a:hover,
     .mobile-drawer button.drawer-btn:hover { background: var(--grey-900); border-color: rgba(96, 165, 250, 0.4); color: var(--white); }
 
-    @media (min-width: 760px) {
+    @media (min-width: 780px) {
       .nav-links { display: flex; }
       .mobile-drawer {
-        max-width: 360px;
+        max-width: 340px;
         margin-left: auto;
-        margin-right: max(16px, calc((100% - 1120px) / 2 + 16px));
+        margin-right: max(18px, calc((100% - 1080px) / 2 + 18px));
         border-radius: 0 0 18px 18px;
         border-left: 1px solid rgba(96, 165, 250, 0.2);
         border-right: 1px solid rgba(96, 165, 250, 0.2);
       }
+    }
+    @media (max-width: 560px) {
+      .nav-actions .btn-nav-open { display: none; }
     }
 
     /* Buttons */
@@ -211,13 +239,16 @@
       gap: 8px;
       font-weight: 700;
       font-size: 14px;
+      min-height: 44px;
       padding: 12px 20px;
       border-radius: 999px;
       border: 1px solid transparent;
       cursor: pointer;
+      text-align: center;
       white-space: nowrap;
       transition: transform 0.2s var(--ease-out), box-shadow 0.2s ease, background 0.2s ease;
     }
+    .btn:active { transform: scale(0.97); }
     .btn-blue {
       background: linear-gradient(135deg, var(--blue-600), var(--blue-500));
       color: var(--white);
@@ -227,17 +258,11 @@
     .btn-white {
       background: var(--white);
       color: var(--black-void);
-      border-color: var(--grey-200);
+      border-color: var(--grey-300);
     }
     .btn-white:hover { background: var(--grey-100); transform: translateY(-2px); }
-    .btn-outline-dark {
-      background: rgba(24, 32, 47, 0.72);
-      color: var(--grey-100);
-      border-color: var(--border-dark);
-    }
-    .btn-outline-dark:hover { border-color: var(--blue-500); background: var(--grey-900); transform: translateY(-2px); }
 
-    /* Pricing Hero + Cards */
+    /* Hero + Pricing Cards (Dark Band) */
     .pricing-hero {
       background:
         radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.26) 0%, rgba(37, 99, 235, 0) 52%),
@@ -245,14 +270,15 @@
         linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
         linear-gradient(180deg, #06080D 0%, #0C1322 58%, #070B13 100%);
       background-size: 100% 100%, 44px 44px, 44px 44px, 100% 100%;
-      padding: 58px 0 80px;
+      color: var(--white);
+      padding: 52px 0 72px;
       border-bottom: 1px solid rgba(148, 163, 184, 0.14);
     }
 
     .pricing-head {
       text-align: center;
-      max-width: 720px;
-      margin: 0 auto 30px;
+      max-width: 680px;
+      margin: 0 auto 28px;
     }
 
     .section-kicker {
@@ -260,7 +286,7 @@
       font-size: 11.5px;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.09em;
       color: var(--blue-400);
       background: rgba(37, 99, 235, 0.16);
       border: 1px solid rgba(96, 165, 250, 0.36);
@@ -270,7 +296,7 @@
     }
 
     .pricing-head h1 {
-      font-size: clamp(30px, 4.5vw, 48px);
+      font-size: clamp(28px, 4.4vw, 46px);
       line-height: 1.1;
       margin-bottom: 14px;
       color: var(--white);
@@ -278,19 +304,23 @@
     .pricing-head p {
       font-size: clamp(15px, 1.8vw, 17px);
       color: var(--grey-300);
+      line-height: 1.6;
     }
+    .pricing-head strong { color: var(--white); }
 
     /* Currency Switcher */
     .currency-switch-wrap {
       display: flex;
       justify-content: center;
-      margin-bottom: 34px;
+      margin-bottom: 30px;
     }
     .currency-switch {
       display: inline-grid;
       grid-template-columns: 1fr 1fr;
       gap: 6px;
-      background: rgba(17, 23, 35, 0.92);
+      width: 100%;
+      max-width: 390px;
+      background: rgba(17, 23, 35, 0.94);
       border: 1px solid rgba(96, 165, 250, 0.28);
       padding: 5px;
       border-radius: 999px;
@@ -300,9 +330,10 @@
       background: transparent;
       color: var(--grey-300);
       border: none;
-      padding: 10px 20px;
+      min-height: 40px;
+      padding: 9px 14px;
       border-radius: 999px;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 700;
       cursor: pointer;
       transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
@@ -315,21 +346,22 @@
 
     .pricing-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 24px;
-      max-width: 960px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 22px;
+      max-width: 940px;
       margin: 0 auto;
     }
     @media (min-width: 760px) {
-      .pricing-grid { grid-template-columns: repeat(2, 1fr); }
+      .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     .price-card {
+      min-width: 0;
       background: var(--white);
-      color: var(--black-void);
+      color: #0F172A;
       border: 1.5px solid var(--grey-200);
       border-radius: var(--radius-xl);
-      padding: 32px 26px;
+      padding: 30px 26px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -361,35 +393,55 @@
     }
     .price-card.featured .price-pill {
       background: rgba(59, 130, 246, 0.18);
-      color: var(--blue-400);
+      color: #93C5FD;
       border: 1px solid rgba(96, 165, 250, 0.42);
     }
 
     .billing-cycle-switch {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
       background: rgba(6, 8, 13, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      border: 1px solid rgba(148, 163, 184, 0.22);
       padding: 5px;
       border-radius: 12px;
-      margin: 14px 0 8px;
+      margin: 14px 0 10px;
     }
     .cycle-btn {
       background: transparent;
-      color: var(--grey-400);
+      color: var(--grey-300);
       border: none;
-      padding: 9px 8px;
+      min-height: 40px;
+      padding: 8px 6px;
       border-radius: 9px;
       font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      line-height: 1.15;
       transition: all 0.2s ease;
     }
     .cycle-btn.active {
       background: var(--blue-600);
       color: var(--white);
       box-shadow: 0 4px 14px var(--blue-glow);
+    }
+
+    .best-value-tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #A7F3D0;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
     }
 
     .price-amount {
@@ -399,8 +451,8 @@
       line-height: 1.1;
       margin: 10px 0 6px;
     }
-    .price-period { font-size: 14px; font-weight: 500; color: var(--grey-500); }
-    .price-card.featured .price-period { color: var(--grey-400); }
+    .price-period { font-size: 14px; font-weight: 500; color: var(--grey-600); }
+    .price-card.featured .price-period { color: var(--grey-300); }
 
     .price-list {
       list-style: none;
@@ -409,46 +461,132 @@
       gap: 11px;
       margin-top: 18px;
       font-size: 14px;
+      color: #1E293B;
     }
-    .price-list li { display: flex; align-items: flex-start; gap: 9px; }
+    .price-card.featured .price-list { color: #F1F5F9; }
+    .price-list li { display: flex; align-items: flex-start; gap: 9px; line-height: 1.45; }
     .check-dot { color: var(--blue-600); font-weight: 800; flex-shrink: 0; }
     .price-card.featured .check-dot { color: var(--blue-400); }
+
+    .free-reassure {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--grey-600);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .trust-reassure {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 22px;
+      max-width: 820px;
+      margin: 26px auto 0;
+      font-size: 13px;
+      color: var(--grey-300);
+    }
+    .trust-reassure span { display: inline-flex; align-items: center; gap: 6px; }
+    .trust-reassure strong { color: var(--blue-400); }
 
     .transfer-note {
       text-align: center;
       font-size: 13.5px;
       color: var(--grey-300);
-      margin: 28px auto 0;
-      max-width: 740px;
+      margin: 18px auto 0;
+      max-width: 680px;
     }
     .transfer-note strong { color: var(--white); }
 
-    /* Payment Info & FAQ Band */
+    /* Light Band — Explicit dark ink for crisp contrast */
     .info-band {
       background: var(--white);
-      color: var(--black-void);
-      padding: 68px 0;
+      color: #0F172A;
+      padding: 64px 0;
     }
+    .info-band .section-kicker {
+      color: #1D4ED8;
+      background: #EFF6FF;
+      border-color: #BFDBFE;
+    }
+    .info-band h2 {
+      color: #0F172A;
+      font-size: clamp(24px, 3vw, 32px);
+      margin-top: 4px;
+    }
+    .compare-hint {
+      display: none;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748B;
+      margin: 0 auto 8px;
+    }
+
+    .compare-wrap {
+      max-width: 940px;
+      margin: 0 auto 44px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      background: var(--white);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+    }
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 460px;
+      font-size: 14px;
+      color: #0F172A;
+    }
+    .compare-table th, .compare-table td {
+      padding: 13px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--grey-100);
+      color: #1E293B;
+    }
+    .compare-table tr:last-child td { border-bottom: none; }
+    .compare-table thead th {
+      background: var(--grey-50);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0F172A;
+      border-bottom: 1px solid var(--grey-200);
+    }
+    .compare-table th.col-center, .compare-table td.col-center {
+      text-align: center;
+      width: 125px;
+      white-space: nowrap;
+    }
+    .compare-table th.col-pro { color: #1D4ED8; background: #EFF6FF; }
+    .compare-table td.col-pro { background: rgba(239, 246, 255, 0.55); font-weight: 700; color: #0F172A; }
+    .cmp-yes { color: #15803D; font-weight: 800; }
+    .cmp-no { color: #94A3B8; font-weight: 700; }
+
     .info-grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 20px;
-      max-width: 960px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+      max-width: 940px;
       margin: 0 auto 44px;
     }
     @media (min-width: 760px) {
-      .info-grid { grid-template-columns: repeat(2, 1fr); }
+      .info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .info-card {
+      min-width: 0;
       background: var(--grey-50);
       border: 1px solid var(--grey-200);
       border-radius: var(--radius-lg);
       padding: 24px 22px;
+      color: #0F172A;
     }
-    .info-card h3 { font-size: 18px; margin-bottom: 8px; }
-    .info-card p { font-size: 14px; color: var(--grey-600); }
+    .info-card h3 { font-size: 17.5px; margin-bottom: 8px; color: #0F172A; }
+    .info-card p { font-size: 14px; color: #334155; line-height: 1.6; }
 
-    .faq-list { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .faq-list { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
     .faq-item {
       border: 1px solid var(--grey-200);
       border-radius: 14px;
@@ -463,43 +601,87 @@
       padding: 16px 18px;
       font-size: 15px;
       font-weight: 700;
-      color: var(--black-void);
+      color: #0F172A;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       cursor: pointer;
     }
-    .faq-chevron { transition: transform 0.2s ease; flex-shrink: 0; }
-    .faq-item.open .faq-chevron { transform: rotate(180deg); }
+    .faq-chevron { transition: transform 0.2s ease; flex-shrink: 0; color: #475569; }
+    .faq-item.open .faq-chevron { transform: rotate(180deg); color: #2563EB; }
     .faq-body-wrap { display: none; }
     .faq-item.open .faq-body-wrap { display: block; }
-    .faq-body { padding: 0 18px 16px; font-size: 14px; color: var(--grey-600); line-height: 1.65; }
+    .faq-body { padding: 0 18px 16px; font-size: 14px; color: #334155; line-height: 1.65; }
 
-    /* Footer */
-    .footer {
+    /* Clean 3-column Footer (matched to landing page) */
+    .site-footer {
       background: var(--black-void);
       color: var(--grey-400);
-      padding: 36px 0 calc(28px + env(safe-area-inset-bottom, 0px));
+      padding: 52px 0 calc(28px + env(safe-area-inset-bottom, 0px));
       border-top: 1px solid var(--border-dark);
-      font-size: 13px;
+      font-size: 13.5px;
     }
-    .footer-inner {
+    .footer-brand-block {
+      max-width: 380px;
+      margin-bottom: 30px;
+    }
+    .footer-brand-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .footer-brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--blue-600), var(--blue-500));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .footer-brand-name { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 17px; color: var(--white); }
+    .footer-desc { color: var(--grey-400); font-size: 13.5px; line-height: 1.55; margin-bottom: 10px; }
+    .footer-disclaimer-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--grey-500); }
+    .footer-disclaimer-line button { background: none; border: none; color: var(--blue-400); font-weight: 600; font-size: 12px; cursor: pointer; text-decoration: underline; }
+
+    .footer-cols-simple {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border-dark);
+    }
+    @media (max-width: 560px) {
+      .footer-cols-simple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .footer-col h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--white); margin-bottom: 12px; }
+    .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 9px; }
+    .footer-col a, .footer-col button {
+      background: none;
+      border: none;
+      color: var(--grey-400);
+      font-size: 13.5px;
+      cursor: pointer;
+      padding: 0;
+      text-align: left;
+      transition: color 0.16s ease;
+    }
+    .footer-col a:hover, .footer-col button:hover { color: var(--white); }
+
+    .footer-bottom {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
+      padding-top: 20px;
+      font-size: 12.5px;
+      color: var(--grey-500);
     }
-    .footer-legal { display: flex; flex-wrap: wrap; gap: 16px; }
-    .footer-legal button {
-      background: none;
-      border: none;
-      color: var(--grey-300);
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .footer-legal button:hover { color: var(--white); }
+    .footer-bottom a { color: var(--grey-300); }
+    .footer-bottom a:hover { color: var(--white); }
 
     /* Modals */
     .modal-backdrop {
@@ -516,10 +698,10 @@
     .modal-backdrop.open { display: flex; }
     .modal-box {
       background: var(--white);
-      color: var(--black-void);
+      color: #0F172A;
       width: 100%;
       max-width: 540px;
-      max-height: 90vh;
+      max-height: 90dvh;
       overflow-y: auto;
       border-radius: 22px;
       padding: 24px 22px;
@@ -533,18 +715,18 @@
       margin-bottom: 14px;
     }
     .modal-close {
-      width: 36px;
-      height: 36px;
+      width: 38px;
+      height: 38px;
       border-radius: 10px;
       border: 1px solid var(--grey-200);
       background: var(--grey-100);
-      color: var(--black-void);
+      color: #0F172A;
       font-size: 20px;
       font-weight: 700;
       cursor: pointer;
       flex-shrink: 0;
     }
-    .modal-content p, .modal-content li { font-size: 14px; color: var(--grey-700); line-height: 1.6; margin-bottom: 10px; }
+    .modal-content p, .modal-content li { font-size: 14px; color: #334155; line-height: 1.6; margin-bottom: 10px; }
     .install-steps {
       background: var(--grey-50);
       border: 1px solid var(--border-light);
@@ -559,7 +741,7 @@
       border-radius: 14px;
       padding: 14px 16px;
       margin: 12px 0;
-      color: var(--grey-800);
+      color: #1E293B;
       font-size: 13.5px;
     }
 
@@ -594,18 +776,10 @@
       transition: width 0.08s linear;
     }
 
-    .navbar.scrolled {
-      background: rgba(6, 8, 13, 0.96);
-      border-bottom-color: rgba(96, 165, 250, 0.28);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
-    }
-
-    .btn:active { transform: scale(0.97); }
-
     [data-reveal] {
       opacity: 0;
-      transform: translateY(16px);
-      transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
+      transform: translateY(14px);
+      transition: opacity 0.4s var(--ease-out), transform 0.4s var(--ease-out);
     }
     [data-reveal].revealed { opacity: 1; transform: translateY(0); }
 
@@ -615,124 +789,31 @@
     }
     .price-swap.swapping { opacity: 0; transform: translateY(5px); }
 
-    .best-value-tag {
-      display: inline-block;
-      margin-left: 6px;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.2);
-      border: 1px solid rgba(52, 211, 153, 0.45);
-      color: #6EE7B7;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      vertical-align: middle;
-    }
-
-    .trust-reassure {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px 22px;
-      max-width: 820px;
-      margin: 22px auto 0;
-      font-size: 13px;
-      color: var(--grey-300);
-    }
-    .trust-reassure span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .trust-reassure strong { color: var(--blue-400); }
-
-    /* Comparison Table */
-    .compare-wrap {
-      max-width: 960px;
-      margin: 0 auto 48px;
-      overflow-x: auto;
-      border: 1px solid var(--border-light);
-      border-radius: var(--radius-lg);
-      background: var(--white);
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
-    }
-    .compare-table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 480px;
-      font-size: 14px;
-    }
-    .compare-table th, .compare-table td {
-      padding: 13px 16px;
-      text-align: left;
-      border-bottom: 1px solid var(--grey-100);
-    }
-    .compare-table tr:last-child td { border-bottom: none; }
-    .compare-table thead th {
-      background: var(--grey-50);
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--black-void);
-      border-bottom: 1px solid var(--grey-200);
-    }
-    .compare-table th.col-center, .compare-table td.col-center {
-      text-align: center;
-      width: 130px;
-    }
-    .compare-table th.col-pro { color: var(--blue-700); background: var(--blue-50); }
-    .compare-table td.col-pro { background: rgba(239, 246, 255, 0.45); font-weight: 600; color: var(--black-void); }
-    .cmp-yes { color: #16A34A; font-weight: 800; }
-    .cmp-no { color: var(--grey-400); font-weight: 700; }
-
-    /* Footer Social Bar */
-    .footer-social-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding-bottom: 20px;
-      margin-bottom: 18px;
-      border-bottom: 1px solid var(--border-dark);
-    }
-    .footer-social-title { font-size: 13px; font-weight: 700; color: var(--grey-300); }
-    .footer-social-icons { display: flex; flex-wrap: wrap; gap: 10px; }
-    .social-icon-link {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: var(--black-panel);
-      border: 1px solid var(--border-dark);
-      color: var(--grey-300);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
-    }
-    .social-icon-link:hover {
-      background: var(--blue-600);
-      border-color: var(--blue-500);
-      color: var(--white);
-      transform: translateY(-2px);
-    }
-
     @media (prefers-reduced-motion: reduce) {
       [data-reveal] { opacity: 1; transform: none; transition: none; }
       * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
 
-    @media (max-width: 480px) {
-      .currency-btn { padding: 9px 14px; font-size: 12.5px; }
-      .price-card { padding: 24px 18px; }
+    @media (max-width: 560px) {
+      .pricing-hero { padding: 38px 0 54px; }
+      .info-band { padding: 48px 0; }
+      .compare-hint { display: block; }
+      .currency-btn { padding: 9px 10px; font-size: 12.5px; }
+      .price-card { padding: 24px 18px; border-radius: 22px; }
       .price-amount { font-size: 34px; }
-      .btn { white-space: normal; text-align: center; }
+      .btn { white-space: normal; line-height: 1.25; }
+    }
+    @media (max-width: 360px) {
+      .nav-inner { height: 62px; }
+      .brand-name { font-size: 14px; }
+      .cycle-btn { font-size: 11.5px; padding: 7px 4px; }
+      .currency-btn { font-size: 12px; }
     }
   </style>
 </head>
 <body>
   <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+
   <header class="navbar" id="siteNavbar">
     <div class="container nav-inner">
       <a href="/" class="brand">
@@ -744,7 +825,7 @@
         </span>
         <span>
           <span class="brand-name">BLOCK MASTER</span>
-          <span class="brand-sub">Pricing &amp; Plans</span>
+          <span class="brand-sub">from AJO</span>
         </span>
       </a>
 
@@ -754,32 +835,34 @@
         <a href="/pricing" class="active">Pricing</a>
         <a href="/newsletter">Updates</a>
         <a href="/#faq">FAQ</a>
-        <a href="/#contact">Contact</a>
       </nav>
 
-      <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-expanded="false" aria-label="Open menu">
-        <svg class="icon-hamburger" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-          <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
-        </svg>
-        <svg class="icon-close" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
-          <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-        </svg>
-      </button>
+      <div class="nav-actions">
+        <button type="button" class="btn btn-blue btn-nav-open js-open-app" onclick="handleGetApp(event)">Open App</button>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-expanded="false" aria-label="Open menu">
+          <svg class="icon-hamburger" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+          <svg class="icon-close" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="mobile-drawer" id="mobileDrawer" aria-label="Site menu">
-      <a href="/login" onclick="closeMobileMenu()" style="border-color:rgba(96,165,250,0.5);background:rgba(37,99,235,0.14);color:#fff;">
-        <span>Log In / Create Account</span>
-        <span aria-hidden="true">&rarr;</span>
-      </a>
-      <button type="button" class="drawer-btn" onclick="closeMobileMenu(); handleGetApp(event);" style="background:var(--blue-600);color:#fff;border-color:var(--blue-500);font-weight:700;">
-        <span>Open App</span>
+      <button type="button" class="drawer-btn js-open-app" onclick="closeMobileMenu(); handleGetApp(event);" style="background:var(--blue-600);color:#fff;border-color:var(--blue-500);font-weight:700;">
+        <span>Open App Free</span>
         <span aria-hidden="true">&rarr;</span>
       </button>
+      <a href="/login" onclick="closeMobileMenu()" style="border-color:rgba(96,165,250,0.45);background:rgba(37,99,235,0.14);color:#fff;">
+        <span>Log In / Sign Up</span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
       <a href="/" onclick="closeMobileMenu()">Home</a>
       <a href="/#features" onclick="closeMobileMenu()">Features</a>
       <a href="/pricing" onclick="closeMobileMenu()" style="border-color:rgba(96,165,250,0.45);color:#fff;">Pricing</a>
-      <a href="/newsletter" onclick="closeMobileMenu()">Newsletter &amp; Release Updates</a>
+      <a href="/newsletter" onclick="closeMobileMenu()">Updates &amp; Newsletter</a>
       <a href="/#faq" onclick="closeMobileMenu()">FAQ</a>
       <a href="/#contact" onclick="closeMobileMenu()">Contact Support</a>
     </div>
@@ -789,15 +872,15 @@
     <section class="pricing-hero">
       <div class="container">
         <div class="pricing-head">
-          <span class="section-kicker">Block Master Pricing</span>
-          <h1>Simple Pricing. Built for Every Site.</h1>
-          <p>Start free forever on Android, iPhone, or Desktop. Upgrade anytime with instant <strong>Paystack checkout in Naira (&#8358;) or US Dollars ($ USD)</strong> &mdash; with <strong>OPay bank transfer</strong> ready as a backup.</p>
+          <span class="section-kicker">Plans &amp; Pricing &bull; v2.2</span>
+          <h1>Simple Plans. Built for Every Site.</h1>
+          <p>Start free forever on <strong>Android, iPhone, or Desktop</strong>. One account unlocks Pro everywhere via instant <strong>Paystack (&#8358; or $ USD)</strong> &mdash; with <strong>OPay transfer</strong> ready as backup.</p>
         </div>
 
         <div class="currency-switch-wrap">
           <div class="currency-switch" role="group" aria-label="Select currency">
-            <button type="button" class="currency-btn active" id="currBtnNgn" onclick="setPricingCurrency('ngn')">&#8358; Naira (Paystack)</button>
-            <button type="button" class="currency-btn" id="currBtnUsd" onclick="setPricingCurrency('usd')">$ Dollars (Paystack)</button>
+            <button type="button" class="currency-btn active" id="currBtnNgn" onclick="setPricingCurrency('ngn')">&#8358; Naira</button>
+            <button type="button" class="currency-btn" id="currBtnUsd" onclick="setPricingCurrency('usd')">$ US Dollars</button>
           </div>
         </div>
 
@@ -805,48 +888,51 @@
           <!-- Free Plan -->
           <div class="price-card">
             <div>
-              <span class="price-pill">Free Tier</span>
-              <h2 style="font-size:24px;">Site Essential</h2>
-              <div class="price-amount"><span id="freePriceDisplay">&#8358;0</span> <span class="price-period">/ forever</span></div>
-              <p style="font-size:14px;color:var(--grey-600);">Great for quick block &amp; mix estimates, BOQ exports, and trying BlockMaster AI.</p>
+              <span class="price-pill">Free Forever</span>
+              <h2 style="font-size:24px;color:#0F172A;">Site Essential</h2>
+              <div class="price-amount" style="color:#0F172A;"><span id="freePriceDisplay">&#8358;0</span> <span class="price-period">/ forever</span></div>
+              <p style="font-size:14px;color:#475569;">Everything needed for fast block counts, cement mixes, and clean BOQ reports.</p>
               <ul class="price-list">
-                <li><span class="check-dot">&#10003;</span>9&quot;, 6&quot; &amp; 4&quot; calculator + NIS 87 cement/sand mix</li>
-                <li><span class="check-dot">&#10003;</span>Multi-storey &#8358; BOQ, PDF &amp; Word exports</li>
+                <li><span class="check-dot">&#10003;</span>9&quot;, 6&quot; &amp; 4&quot; calculator across <strong>6 global design codes</strong></li>
+                <li><span class="check-dot">&#10003;</span>Multi-currency BOQ, PDF &amp; Word exports (&#8358;, $, &euro;, &pound;)</li>
                 <li><span class="check-dot">&#10003;</span>Up to <strong>3 BlockMaster AI chats per day</strong></li>
-                <li><span class="check-dot">&#10003;</span>Save up to <strong>2 projects</strong> (Android + Web)</li>
-                <li><span style="color:var(--grey-400);font-weight:800;">&times;</span><span style="color:var(--grey-500);">AI Plan/CAD to 2D/3D Sync &amp; Live Voice (Pro)</span></li>
+                <li><span class="check-dot">&#10003;</span>Save up to <strong>2 projects</strong> (synced on Android &amp; Web)</li>
+                <li><span style="color:#94A3B8;font-weight:800;">&times;</span><span style="color:#64748B;">AI Plan Scan to 2D/3D &amp; Live Voice (Pro)</span></li>
               </ul>
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;">
               <button type="button" class="btn btn-white" style="width:100%;" onclick="handleGetApp(event)">Open App Free</button>
-              <a href="/#features" class="btn" style="width:100%;background:var(--grey-100);color:var(--grey-800);border:1px solid var(--grey-200);font-size:13px;padding:10px 14px;">Explore All Features</a>
+              <div class="free-reassure">No card required &bull; Works offline &amp; online</div>
             </div>
           </div>
 
           <!-- Pro Plan -->
           <div class="price-card featured">
             <div>
-              <span class="price-pill" id="proMethodPill">Paystack (&#8358; Naira) &bull; Auto Activation</span>
-              <h2 style="font-size:24px;color:var(--white);">Block Master Pro</h2>
+              <span class="price-pill" id="proMethodPill">Paystack (&#8358; Naira) &bull; Instant Unlock</span>
+              <h2 style="font-size:24px;color:#FFFFFF;">Block Master Pro</h2>
 
               <div class="billing-cycle-switch" role="group" aria-label="Select Pro billing cycle">
                 <button type="button" class="cycle-btn" data-plan="weekly" onclick="selectBillingPlan('weekly', this)">Weekly</button>
                 <button type="button" class="cycle-btn active" data-plan="monthly" onclick="selectBillingPlan('monthly', this)">Monthly</button>
-                <button type="button" class="cycle-btn" data-plan="yearly" onclick="selectBillingPlan('yearly', this)">Yearly <span class="best-value-tag">Save 17%</span></button>
+                <button type="button" class="cycle-btn" data-plan="yearly" onclick="selectBillingPlan('yearly', this)">
+                  <span>Yearly</span>
+                  <span class="best-value-tag">Save 17%</span>
+                </button>
               </div>
 
-              <div class="price-amount" style="color:var(--white);">
+              <div class="price-amount" style="color:#FFFFFF;">
                 <span id="proPriceDisplay" class="price-swap">&#8358;1,500</span>
                 <span class="price-period" id="proPeriodDisplay">/ month (30 days) &bull; $2.00 USD</span>
               </div>
-              <p style="font-size:14px;color:var(--grey-300);" id="proTagline">Popular plan for active site engineers &amp; contractors.</p>
+              <p style="font-size:14px;color:#CBD5E1;" id="proTagline">Popular plan for active site engineers &amp; contractors.</p>
 
-              <ul class="price-list" style="color:var(--grey-100);">
+              <ul class="price-list">
                 <li><span class="check-dot">&#10003;</span><strong>Unlimited</strong> BlockMaster AI chats every day</li>
-                <li><span class="check-dot">&#10003;</span><strong>AI Plan/PDF/CAD &rarr; 2D Plan &amp; 3D Model Sync</strong></li>
+                <li><span class="check-dot">&#10003;</span><strong>AI Plan / PDF / CAD &rarr; 2D Plan &amp; 3D Model</strong></li>
                 <li><span class="check-dot">&#10003;</span><strong>Multi-storey, L-shape &amp; Elevation Editor</strong></li>
-                <li><span class="check-dot">&#10003;</span><strong>Hands-Free Live Voice AI Chat</strong> (Male &amp; Female)</li>
-                <li><span class="check-dot">&#10003;</span><strong>Unlimited saved projects</strong> &amp; Android/Web cloud sync</li>
+                <li><span class="check-dot">&#10003;</span><strong>Hands-Free Live Voice AI</strong> (Male &amp; Female)</li>
+                <li><span class="check-dot">&#10003;</span><strong>Unlimited saved projects</strong> on Android &amp; Web</li>
               </ul>
             </div>
             <button type="button" id="subscribeProBtn" class="btn btn-blue" style="width:100%;" onclick="openSubscriptionModal()">
@@ -856,38 +942,39 @@
         </div>
 
         <div class="trust-reassure">
-          <span><strong>&#10003;</strong> Instant Paystack Naira &amp; USD activation</span>
-          <span><strong>&#10003;</strong> OPay bank transfer backup</span>
-          <span><strong>&#10003;</strong> Android + Web included</span>
-          <span><strong>&#10003;</strong> Cancel anytime, no hidden fees</span>
+          <span><strong>&#10003;</strong> Instant Paystack unlock (&#8358; &amp; USD)</span>
+          <span><strong>&#10003;</strong> Works inside Android APK &amp; Web</span>
+          <span><strong>&#10003;</strong> OPay transfer backup</span>
+          <span><strong>&#10003;</strong> Cancel anytime</span>
         </div>
 
         <p class="transfer-note">
-          Pay first via <strong>Paystack</strong> in <strong>Naira (&#8358;)</strong> (card, transfer, USSD &amp; bank) or <strong>$ USD</strong> worldwide for automatic activation. Having trouble paying in Naira on Paystack? Switch to our <strong>OPay bank transfer fallback</strong> inside checkout.
+          Pay via <strong>Paystack</strong> in Naira (card, transfer, USSD) or US Dollars worldwide for instant auto-unlock. Prefer direct bank transfer? Use the built-in <strong>OPay backup</strong> inside checkout.
         </p>
       </div>
     </section>
 
     <section class="info-band">
       <div class="container">
-        <div style="text-align:center;max-width:640px;margin:0 auto 24px;" data-reveal="true">
+        <div style="text-align:center;max-width:620px;margin:0 auto 22px;" data-reveal="true">
           <span class="section-kicker">Compare Plans</span>
-          <h2 style="font-size:clamp(22px,3vw,30px);margin-top:6px;">Free vs Pro at a Glance</h2>
+          <h2>Free vs Pro at a Glance</h2>
         </div>
 
+        <div class="compare-hint" aria-hidden="true">Swipe table left or right &harr;</div>
         <div class="compare-wrap" data-reveal="true">
           <table class="compare-table" aria-label="Compare Free and Pro features">
             <thead>
               <tr>
                 <th>Feature</th>
-                <th class="col-center">Free Tier</th>
-                <th class="col-center col-pro">Pro Plan</th>
+                <th class="col-center">Free</th>
+                <th class="col-center col-pro">Pro</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>9&quot;, 6&quot; &amp; 4&quot; Blocks + NIS 87 Cement &amp; Sand Mix</td><td class="col-center"><span class="cmp-yes">&#10003;</span></td><td class="col-center col-pro"><span class="cmp-yes">&#10003;</span></td></tr>
-              <tr><td>Multi-Storey &amp; Non-Rect Shape Calculations</td><td class="col-center"><span class="cmp-yes">&#10003;</span></td><td class="col-center col-pro"><span class="cmp-yes">&#10003;</span></td></tr>
-              <tr><td>&#8358; BOQ, PDF &amp; Word Report Exports</td><td class="col-center"><span class="cmp-yes">&#10003;</span></td><td class="col-center col-pro"><span class="cmp-yes">&#10003;</span></td></tr>
+              <tr><td>9&quot;, 6&quot; &amp; 4&quot; Blocks &amp; 6 Global Design Codes</td><td class="col-center"><span class="cmp-yes">&#10003;</span></td><td class="col-center col-pro"><span class="cmp-yes">&#10003;</span></td></tr>
+              <tr><td>Multi-Storey &amp; Custom Shape Calculations</td><td class="col-center"><span class="cmp-yes">&#10003;</span></td><td class="col-center col-pro"><span class="cmp-yes">&#10003;</span></td></tr>
+              <tr><td>Multi-Currency BOQ, PDF &amp; Word Exports</td><td class="col-center"><span class="cmp-yes">&#10003;</span></td><td class="col-center col-pro"><span class="cmp-yes">&#10003;</span></td></tr>
               <tr><td>BlockMaster AI Chats per Day</td><td class="col-center">3 / day</td><td class="col-center col-pro">Unlimited</td></tr>
               <tr><td>Saved Cloud Projects (Android + Web)</td><td class="col-center">Up to 2</td><td class="col-center col-pro">Unlimited</td></tr>
               <tr><td>AI Plan / PDF / CAD &rarr; 2D &amp; 3D Sync</td><td class="col-center"><span class="cmp-no">&mdash;</span></td><td class="col-center col-pro"><span class="cmp-yes">&#10003;</span></td></tr>
@@ -899,43 +986,57 @@
 
         <div class="info-grid" data-reveal="true">
           <div class="info-card">
-            <h3>Paying in Naira (Paystack First + OPay Backup)</h3>
-            <p>Pay Weekly (&#8358;500), Monthly (&#8358;1,500), or Yearly (&#8358;15,000) directly with <strong>Paystack</strong> (card, bank transfer, or USSD) for instant auto-unlock. If Paystack ever gives you an issue, switch to the built-in <strong>OPay bank transfer fallback</strong> inside checkout or under <strong>Settings &rarr; Upgrade to Block Master Pro</strong>.</p>
+            <h3>Paying in Naira (Paystack + OPay Backup)</h3>
+            <p>Choose Weekly (&#8358;500), Monthly (&#8358;1,500), or Yearly (&#8358;15,000) and pay via <strong>Paystack</strong> on this page or directly inside the updated <strong>Android APK (v2.2)</strong>. If Paystack has trouble, switch to the built-in <strong>OPay transfer backup</strong>.</p>
           </div>
           <div class="info-card">
-            <h3>Paying in US Dollars ($ USD via Paystack)</h3>
-            <p>Use any international Visa, Mastercard, American Express, or Apple Pay wallet right from this page. Enter your Block Master sign-in email, complete checkout on Paystack, and Pro unlocks automatically across Android and Web.</p>
+            <h3>Paying in US Dollars ($ USD)</h3>
+            <p>Use Visa, Mastercard, American Express, or Apple Pay from anywhere in the world. Enter the email linked to your Block Master account, complete Paystack checkout, and Pro activates automatically across all your devices.</p>
           </div>
+        </div>
+
+        <div style="text-align:center;max-width:620px;margin:0 auto 20px;">
+          <h2 style="font-size:clamp(22px,2.8vw,28px);">Quick Payment Questions</h2>
         </div>
 
         <div class="faq-list">
           <div class="faq-item open">
             <button type="button" class="faq-trigger" aria-expanded="true" onclick="toggleFaq(this)">
-              Do I need Pro on both Android and Web?
-              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
+              Do I need Pro separately on Android and iPhone / Web?
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="faq-body-wrap">
-              <div class="faq-body">No! One Pro subscription is linked to your Google / Block Master account and unlocks Pro features across Android, iPhone, iPad, Mac, and Windows Web App automatically.</div>
+              <div class="faq-body">No. One Pro subscription stays tied to your Block Master / Google account and unlocks Pro automatically on the Android APK, iPhone Web App, iPad, Mac, and Windows.</div>
             </div>
           </div>
 
           <div class="faq-item">
             <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
-              Can I try the app for free before upgrading?
-              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
+              How do I install Block Master on iPhone?
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="faq-body-wrap">
-              <div class="faq-body">Yes. Free users get full 9&quot;/6&quot;/4&quot; block calculations, NIS 87 cement &amp; sand mix, multi-storey BOQ exports (PDF &amp; Word), 3 AI chats/day, and up to 2 saved projects forever.</div>
+              <div class="faq-body">Android phones use the APK download. On iPhone &amp; iPad, tap <strong>Open App</strong> to launch the Web App in Safari, then tap <strong>Share (&uarr;) &rarr; Add to Home Screen</strong>. It runs full-screen with the same features and cloud sync.</div>
             </div>
           </div>
 
           <div class="faq-item">
             <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
-              Need help with a payment reference?
-              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
+              Can I try the calculator before paying?
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="faq-body-wrap">
-              <div class="faq-body">Contact support anytime at <a href="mailto:blockmaster3dbyajo@gmail.com" style="color:#2563EB;font-weight:700;">blockmaster3dbyajo@gmail.com</a> or via <a href="https://wa.me/2349018028139?text=Hello%20AJO%2C%20I%20need%20help%20with%20my%20Block%20Master%20Pro%20payment." target="_blank" rel="noopener noreferrer" style="color:#2563EB;font-weight:700;">WhatsApp Support</a>.</div>
+              <div class="faq-body">Yes. Free users get 9&quot;/6&quot;/4&quot; block calculations across all 6 global design codes, multi-currency BOQ exports (PDF &amp; Word), 3 AI chats/day, and up to 2 saved projects forever.</div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
+              Need help confirming a payment?
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-body-wrap">
+              <div class="faq-body">Reach us anytime at <a href="mailto:blockmaster3dbyajo@gmail.com" style="color:#1D4ED8;font-weight:700;">blockmaster3dbyajo@gmail.com</a> or on <a href="https://wa.me/2349018028139?text=Hello%20AJO%2C%20I%20need%20help%20with%20my%20Block%20Master%20Pro%20payment." target="_blank" rel="noopener noreferrer" style="color:#1D4ED8;font-weight:700;">WhatsApp Support</a>.</div>
             </div>
           </div>
         </div>
@@ -943,29 +1044,60 @@
     </section>
   </main>
 
-  <footer class="footer">
+  <footer id="contact" class="site-footer">
     <div class="container">
-      <div class="footer-social-bar">
-        <span class="footer-social-title">Connect with Block Master by AJO</span>
-        <div class="footer-social-icons" role="group" aria-label="Support links">
-          <a class="social-icon-link" href="https://wa.me/2349018028139" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Support" title="WhatsApp">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-          </a>
-          <a class="social-icon-link" href="mailto:blockmaster3dbyajo@gmail.com" aria-label="Email Support" title="Email">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>
-          </a>
-          <a class="social-icon-link" href="/newsletter" aria-label="Newsletter &amp; Release Updates" title="Newsletter">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          </a>
+      <div class="footer-brand-block">
+        <a href="/" class="footer-brand-row">
+          <span class="footer-brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1">
+              <path d="M12 2L20 6.5V17.5L12 22L4 17.5V6.5L12 2Z" />
+              <path d="M12 22V12M20 6.5L12 12L4 6.5" />
+            </svg>
+          </span>
+          <span class="footer-brand-name">Block Master</span>
+        </a>
+        <p class="footer-desc">
+          Accurate block counts, cement &amp; sand mixes, 2D/3D plans, and clear BOQs on any device.
+        </p>
+        <div class="footer-disclaimer-line">
+          <span>Estimates only &mdash; confirm before purchase.</span>
+          <button type="button" onclick="openLegalModal('disclaimer')">Disclaimer</button>
         </div>
       </div>
-      <div class="footer-inner">
-        <div>&copy; <span id="yearNow">2026</span> <strong>AJO Studio</strong> &bull; Block Master. <a href="/" style="color:var(--blue-400);">Back to Home</a></div>
-        <div class="footer-legal">
-          <a href="/privacy" style="color:inherit;font-size:inherit;font-weight:600;">Privacy Policy</a>
-          <a href="/terms" style="color:inherit;font-size:inherit;font-weight:600;">Terms</a>
-          <button type="button" onclick="openLegalModal('disclaimer')">Engineering Disclaimer</button>
+
+      <nav class="footer-cols-simple" aria-label="Footer navigation">
+        <div class="footer-col">
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">Home</a></li>
+            <li><a href="/#features">Features</a></li>
+            <li><a href="/pricing">Pricing</a></li>
+            <li><a href="/newsletter">Updates</a></li>
+          </ul>
         </div>
+
+        <div class="footer-col">
+          <h3>Support</h3>
+          <ul>
+            <li><a href="https://wa.me/2349018028139?text=Hello%20AJO%2C%20I%20would%20like%20help%20with%20Block%20Master%20Pro." target="_blank" rel="noopener noreferrer">WhatsApp Support</a></li>
+            <li><a href="mailto:blockmaster3dbyajo@gmail.com?subject=Block%20Master%20Support">Email Support</a></li>
+            <li><a href="/login">Log In</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/privacy">Privacy Policy</a></li>
+            <li><a href="/terms">Terms of Service</a></li>
+            <li><button type="button" onclick="openLegalModal('disclaimer')">Disclaimer</button></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="footer-bottom">
+        <div>&copy; <span id="yearNow">2026</span> Block Master by AJO. All rights reserved.</div>
+        <a href="mailto:blockmaster3dbyajo@gmail.com?subject=Block%20Master%20Support">blockmaster3dbyajo@gmail.com</a>
       </div>
     </div>
   </footer>
@@ -1008,7 +1140,7 @@
     const PRO_PLANS = {
       weekly: { id: "weekly", label: "Weekly Pro", priceText: "₦500", usdText: "$1.00", period: "/ week (7 days)", tagline: "Great for quick 7-day site takeoff sprints." },
       monthly: { id: "monthly", label: "Monthly Pro", priceText: "₦1,500", usdText: "$2.00", period: "/ month (30 days)", tagline: "Popular plan for active site engineers & contractors." },
-      yearly: { id: "yearly", label: "Yearly Pro", priceText: "₦15,000", usdText: "$15.00", period: "/ year (365 days)", tagline: "Save more — uninterrupted Pro access all year." }
+      yearly: { id: "yearly", label: "Yearly Pro", priceText: "₦15,000", usdText: "$15.00", period: "/ year (365 days)", tagline: "Save 17% — uninterrupted Pro access all year." }
     };
 
     let selectedBillingPlan = "monthly";
@@ -1095,14 +1227,16 @@
       const msgEl = document.getElementById("apkModalStatusMsg");
       const stepsEl = document.getElementById("apkModalSteps");
       const actionsEl = document.getElementById("apkModalActions");
-      titleEl.textContent = device === "ios" ? "Open Block Master on iPhone & iPad" : "Open Block Master on Your Device";
-      msgEl.innerHTML = "Android users: tap <strong>Download Android APK</strong>. Using an <strong>iPhone, iPad, Mac, or Windows PC</strong>? Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> to add the app icon to your Home Screen and run full-screen with all features &amp; cloud sync.";
       if (device === "ios") {
-        stepsEl.innerHTML = `<ol><li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below to launch Block Master in Safari.</li><li>Tap Safari&apos;s <strong>Share (&uarr;)</strong> icon, then choose <strong>Add to Home Screen</strong>.</li></ol>`;
-        actionsEl.innerHTML = `<a href="/webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App (iPhone &amp; Other Devices)</a><button type="button" onclick="closeApkModal()" class="btn btn-white" style="flex:0.45;">Close</button>`;
+        titleEl.textContent = "Install on iPhone & iPad";
+        msgEl.innerHTML = "Android APK files don&apos;t open on iPhone. Use the <strong>Web App</strong> instead &mdash; same features, full screen, and cloud sync.";
+        stepsEl.innerHTML = `<ol><li>Tap <strong>Open Web App</strong> below to launch in Safari.</li><li>Tap Safari&apos;s <strong>Share (&uarr;)</strong> icon, then choose <strong>Add to Home Screen</strong>.</li></ol>`;
+        actionsEl.innerHTML = `<a href="/webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App</a><button type="button" onclick="closeApkModal()" class="btn btn-white" style="flex:0.45;">Close</button>`;
       } else {
-        stepsEl.innerHTML = `<ol><li>Tap <strong>Open Web App (iPhone &amp; Other Devices)</strong> below to launch Block Master right in your browser.</li><li>Click your browser&apos;s <strong>Install / Add to Home Screen</strong> button for full-screen access.</li></ol>`;
-        actionsEl.innerHTML = `<a href="/webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App (iPhone &amp; Other Devices)</a><button type="button" onclick="handleApkDownload(event)" class="btn btn-white" style="flex:0.65;">Download Android APK</button>`;
+        titleEl.textContent = "Open Block Master";
+        msgEl.innerHTML = "Launch the full <strong>Web App</strong> right in your browser, or download the <strong>Android APK (v2.2)</strong> to install on an Android phone.";
+        stepsEl.innerHTML = `<ol><li>Tap <strong>Open Web App</strong> to use Block Master immediately on Mac, Windows, or Linux.</li><li>Click your browser&apos;s <strong>Install / Add to Home Screen</strong> icon for full-screen access.</li></ol>`;
+        actionsEl.innerHTML = `<a href="/webapp/?install=1" class="btn btn-blue" style="flex:1;">Open Web App</a><button type="button" onclick="handleApkDownload(event)" class="btn btn-white" style="flex:0.65;">Download Android APK</button>`;
       }
       document.getElementById("apkInstallModal").classList.add("open");
     }
@@ -1114,8 +1248,11 @@
       const stepsEl = document.getElementById("apkModalSteps");
       const actionsEl = document.getElementById("apkModalActions");
       const device = detectDeviceType();
+      if (device === "ios") {
+        return handleGetApp(event);
+      }
       titleEl.textContent = "Downloading BlockMaster.apk...";
-      msgEl.innerHTML = "Your download of <strong>BlockMaster.apk</strong> is starting.";
+      msgEl.innerHTML = "Your download of <strong>BlockMaster.apk (v2.2)</strong> is starting.";
       stepsEl.innerHTML = device === "android"
         ? `<ol><li>Tap <strong>BlockMaster.apk</strong> in your Downloads notification bar.</li><li>Allow <strong>Install from this source</strong> if prompted once.</li><li>Tap <strong>Install</strong> and sign in to get started.</li></ol>`
         : `<ol><li>Send <code>BlockMaster.apk</code> to your Android phone via WhatsApp, Email, or USB.</li><li>Open it on Android and tap <strong>Install</strong>.</li></ol>`;
@@ -1138,8 +1275,8 @@
         document.getElementById("currBtnUsd").classList.toggle("active", isUsd);
         document.getElementById("freePriceDisplay").textContent = isUsd ? "$0" : "₦0";
         document.getElementById("proMethodPill").textContent = isUsd
-          ? "Paystack ($ USD) • Auto Activation"
-          : "Paystack (₦ Naira) • Auto Activation";
+          ? "Paystack ($ USD) • Instant Unlock"
+          : "Paystack (₦ Naira) • Instant Unlock";
         priceEl.textContent = isUsd ? plan.usdText : plan.priceText;
         document.getElementById("proPeriodDisplay").textContent = isUsd
           ? `${plan.period} • ${plan.priceText} Naira`
@@ -1276,17 +1413,17 @@
       const plan = PRO_PLANS[selectedBillingPlan] || PRO_PLANS.monthly;
       const subject = encodeURIComponent(`Pro Subscription Proof — Block Master ${plan.label} (${plan.priceText})`);
       const body = encodeURIComponent(`Hello AJO,\n\nI just sent ${plan.priceText} for Block Master ${plan.label}.\nMy Google sign-in email is: \nBank / Wallet I sent from: \nSender Account Name: \nTransaction Reference / Session ID: `);
-      document.getElementById("legalModalTitle").textContent = `Subscribe to Pro — ${plan.label} (${plan.priceText} / ${plan.usdText} USD)`;
+      document.getElementById("legalModalTitle").textContent = `Subscribe — ${plan.label} (${plan.priceText} / ${plan.usdText})`;
 
       const isNgn = selectedModalMethod === "ngn";
       const isUsd = selectedModalMethod === "usd";
       const switcherHtml = `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
           <button type="button" onclick="setSubscriptionModalMethod('ngn')" class="btn ${isNgn || selectedModalMethod === "opay" ? "btn-blue" : "btn-white"}" style="padding:10px;font-size:13px;">
-            Pay in Naira (${plan.priceText})
+            Naira (${plan.priceText})
           </button>
           <button type="button" onclick="setSubscriptionModalMethod('usd')" class="btn ${isUsd ? "btn-blue" : "btn-white"}" style="padding:10px;font-size:13px;">
-            Pay in Dollars (${plan.usdText} USD)
+            Dollars (${plan.usdText} USD)
           </button>
         </div>
       `;
@@ -1297,8 +1434,8 @@
           ? "Instant Naira Payment via Paystack (Recommended):"
           : "International Payment in US Dollars ($ USD via Paystack):";
         const methodsDesc = isNgn
-          ? "Card, Bank Transfer, USSD, or Bank Account. Activates Pro automatically in seconds once paid."
-          : "Visa, Mastercard, American Express &amp; Apple Pay worldwide. Activates automatically in seconds once paid.";
+          ? "Card, Bank Transfer, USSD, or Bank Account. Unlocks Pro automatically in seconds."
+          : "Visa, Mastercard, American Express &amp; Apple Pay worldwide. Unlocks Pro automatically.";
         const ctaLabel = isNgn
           ? `Pay ${plan.priceText} Now (Paystack)`
           : `Pay ${plan.usdText} USD Now (Paystack)`;
@@ -1319,7 +1456,7 @@
           </div>
           <div style="margin-top:12px;">
             <label for="landingPaystackEmail" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#0F172A;">Your Block Master Sign-In Email (where Pro unlocks)</label>
-            <input id="landingPaystackEmail" type="email" placeholder="e.g. yourname@gmail.com" style="width:100%;padding:12px;border-radius:10px;border:1px solid #CBD5E1;font-size:14px;margin-bottom:10px;" />
+            <input id="landingPaystackEmail" type="email" placeholder="e.g. yourname@gmail.com" style="width:100%;padding:12px;border-radius:10px;border:1px solid #CBD5E1;font-size:15px;margin-bottom:10px;" />
             <button type="button" id="landingPaystackBtn" class="btn btn-blue" style="width:100%;" onclick="startLandingPaystack('${currArg}')">${ctaLabel}</button>
           </div>
           <div id="landingVerifyWrap" style="margin-top:12px;padding:10px;border-radius:10px;border:1px solid #CBD5E1;background:#F8FAFC;${lastLandingPaystackRef ? "" : "display:none;"}">
@@ -1337,12 +1474,12 @@
           ${switcherHtml}
           <p><strong>Backup Option — OPay Naira Bank Transfer:</strong></p>
           <div class="transfer-box">
-            <div><strong>Encrypted Receiving Account:</strong> To protect privacy and prevent tampering, receiving bank details are <strong>AES-256 encrypted</strong> and revealed only after you sign in with Google inside the Android app or Web App under <strong>Settings &rarr; Upgrade to Block Master Pro</strong>.</div>
-            <div style="margin-top:6px;"><strong>Supported Senders:</strong> Transfer ${plan.priceText} easily from any Nigerian bank or mobile wallet app once signed in.</div>
+            <div><strong>Encrypted Receiving Account:</strong> To protect privacy and prevent tampering, receiving bank details are <strong>AES-256 encrypted</strong> and revealed only after you sign in inside the Android app or Web App under <strong>Settings &rarr; Upgrade to Block Master Pro</strong>.</div>
+            <div style="margin-top:6px;"><strong>Supported Senders:</strong> Transfer ${plan.priceText} from any Nigerian bank or mobile wallet app once signed in.</div>
           </div>
-          <p><strong>Verify &amp; Unlock Pro:</strong> Submit your Bank Used, Sender Name, and Transfer Reference / Session ID inside the app (or tap below). Verified subscribers unlock <strong>Pro features only</strong> (never admin access).</p>
+          <p><strong>Verify &amp; Unlock Pro:</strong> Submit your Bank Used, Sender Name, and Transfer Reference / Session ID inside the app (or tap below). Verified subscribers unlock <strong>Pro features only</strong>.</p>
           <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
-            <a href="mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}" class="btn btn-blue" style="flex:1;">Email Proof (${SUPPORT_EMAIL})</a>
+            <a href="mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}" class="btn btn-blue" style="flex:1;">Email Proof</a>
             <a href="https://wa.me/${SUPPORT_WHATSAPP_INTL}?text=${body}" target="_blank" rel="noopener noreferrer" class="btn btn-white" style="flex:1;">Send on WhatsApp</a>
           </div>
           <div style="margin-top:12px;text-align:center;">
@@ -1358,7 +1495,7 @@
     const LEGAL_DOCS = {
       privacy: {
         title: "Privacy Policy — Block Master (AJO)",
-        html: `<p><strong>1. Account &amp; Updates Data:</strong> We only store your sign-in info, saved projects, transfer verification submissions, and newsletter/update details you submit.</p><p><strong>2. Drawings &amp; AI Chats:</strong> Architectural photos and voice prompts are processed solely to return block calculations and 3D layouts.</p><p><strong>3. Contact:</strong> Email <a href="mailto:${SUPPORT_EMAIL}" style="color:#2563EB;font-weight:700;">${SUPPORT_EMAIL}</a> for support or deletion requests.</p>`
+        html: `<p><strong>1. Account &amp; Updates Data:</strong> We only store your sign-in info, saved projects, transfer verification submissions, and newsletter/update details you submit.</p><p><strong>2. Drawings &amp; AI Chats:</strong> Architectural photos and voice prompts are processed solely to return block calculations and 3D layouts.</p><p><strong>3. Contact:</strong> Email <a href="mailto:${SUPPORT_EMAIL}" style="color:#1D4ED8;font-weight:700;">${SUPPORT_EMAIL}</a> for support or deletion requests.</p>`
       },
       terms: {
         title: "Terms of Service — Block Master (AJO)",
@@ -1386,6 +1523,7 @@
       document.querySelectorAll(".cycle-btn").forEach((b) => b.classList.toggle("active", b.dataset.plan === planParam));
     }
     updatePricingUI(false);
+
     (function initReveal() {
       const els = document.querySelectorAll("[data-reveal]");
       if ("IntersectionObserver" in window) {
@@ -1393,7 +1531,7 @@
           entries.forEach((e) => {
             if (e.isIntersecting) { e.target.classList.add("revealed"); obs.unobserve(e.target); }
           });
-        }, { threshold: 0.12 });
+        }, { threshold: 0.1 });
         els.forEach((el) => obs.observe(el));
       } else {
         els.forEach((el) => el.classList.add("revealed"));

@@ -85,8 +85,8 @@
       padding: 0;
     }
 
-    html { scroll-behavior: smooth; overflow-x: clip; -webkit-text-size-adjust: 100%; }
-    section[id] { scroll-margin-top: 84px; }
+    html { scroll-behavior: smooth; overflow-x: clip; max-width: 100%; -webkit-text-size-adjust: 100%; }
+    section[id] { scroll-margin-top: 76px; }
 
     body {
       background-color: var(--black-void);
@@ -94,13 +94,21 @@
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       line-height: 1.6;
       overflow-x: clip;
+      max-width: 100%;
+      width: 100%;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeSpeed;
+    }
+
+    main, section, header, footer {
+      max-width: 100%;
+      overflow-x: clip;
     }
 
     h1, h2, h3, h4, .brand-font {
       font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
       letter-spacing: -0.025em;
+      overflow-wrap: break-word;
     }
 
     a { color: inherit; text-decoration: none; }
@@ -112,10 +120,10 @@
 
     .container {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1080px;
       margin: 0 auto;
-      padding-left: max(16px, env(safe-area-inset-left, 0px));
-      padding-right: max(16px, env(safe-area-inset-right, 0px));
+      padding-left: max(18px, env(safe-area-inset-left, 0px));
+      padding-right: max(18px, env(safe-area-inset-right, 0px));
     }
 
     [data-reveal] {
@@ -2130,51 +2138,68 @@
     .toast-pill.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     @media (max-width: 759px) {
-      section[id] { scroll-margin-top: 68px; }
-      .nav-inner { height: 60px; gap: 8px; }
+      section[id] { scroll-margin-top: 66px; }
+      .nav-inner { height: 62px; gap: 8px; }
       .brand { gap: 9px; min-width: 0; }
       .brand-mark { width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0; }
       .brand-name { font-size: 14px; }
       .brand-sub { font-size: 10px; }
       .nav-actions { gap: 6px; flex-shrink: 0; }
-      .nav-actions .btn { padding: 8px 11px; font-size: 12.5px; border-radius: 10px; }
-      .mobile-menu-btn { width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0; }
-      .hero { padding: 34px 0 46px; }
+      .nav-actions .btn-nav-open { display: none; }
+      .mobile-menu-btn { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
+      .hero { padding: 32px 0 44px; }
       .hero-grid { gap: 26px; }
-      .eyebrow { font-size: 11px; padding: 5px 11px; margin-bottom: 14px; max-width: 100%; }
-      .hero h1 { font-size: clamp(25px, 6.8vw, 34px); line-height: 1.12; margin-bottom: 14px; }
-      .hero-sub { font-size: 14px; margin-bottom: 20px; }
-      .white-band, .steps-band, .sample-band, .faq-band, .accountability-band { padding: 48px 0; }
-      .newsletter-cta-band { padding: 44px 0; }
-      .accountability-card { padding: 30px 18px; border-radius: 22px; }
-      .sample-card { padding: 20px 16px; border-radius: 18px; }
-      .section-head h2 { font-size: clamp(22px, 6vw, 28px); }
-      .feature-card, .step-card { padding: 20px 16px; border-radius: 18px; }
-      .demo-shell { padding: 14px; border-radius: 22px; }
-      .demo-card { padding: 12px; min-height: 0; }
-      .cad-viewport { height: 270px; }
-      .site-footer { padding: 48px 0 calc(28px + env(safe-area-inset-bottom, 0px)); }
+      .hero h1 { font-size: clamp(26px, 6.8vw, 34px); line-height: 1.15; margin-bottom: 14px; }
+      .hero-sub { font-size: 14.5px; margin-bottom: 20px; }
+      .white-band, .steps-band, .faq-band, .problem-band, .value-band, .codes-simple-band { padding: 48px 0; }
+      .sample-mini-card { padding: 18px 14px; border-radius: 18px; }
+      .section-head { margin-bottom: 26px; }
+      .section-head h2 { font-size: clamp(22px, 5.8vw, 28px); }
+      .demo-shell { padding: 12px; border-radius: 20px; }
+      .demo-screen { padding: 12px; min-height: 0; }
+      .cad-viewport { height: 260px; }
+      .site-footer { padding: 44px 0 calc(28px + env(safe-area-inset-bottom, 0px)); }
       .modal-backdrop { padding: 12px; }
       .modal-box { padding: 18px 16px; border-radius: 18px; }
       input, select, textarea { font-size: 16px; }
     }
 
-    @media (max-width: 480px) {
-      .hero-cta-row { flex-direction: row; flex-wrap: nowrap; gap: 10px; }
-      .hero-cta-row .btn { width: auto; flex: 0 1 auto; white-space: nowrap; text-align: center; padding: 12px 16px; font-size: 14px; line-height: 1.2; gap: 7px; }
+    @media (max-width: 560px) {
+      .hero-cta-row {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        width: 100%;
+        gap: 10px;
+      }
+      .hero-cta-row .btn {
+        width: 100%;
+        max-width: 340px;
+        white-space: normal;
+        text-align: center;
+        padding: 13px 18px;
+        font-size: 14.5px;
+        line-height: 1.25;
+      }
+      .demo-top { flex-direction: column; align-items: flex-start; gap: 8px; }
+      .demo-tabs { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+      .demo-tab { width: 100%; text-align: center; padding: 7px 6px; font-size: 11px; }
       .demo-shell .btn { white-space: normal; word-break: break-word; }
-      .cad-viewport { height: 240px; }
-      .wall-grid { gap: 3px; }
-      .metric-value { font-size: 14px; }
+      .cad-viewport { height: 235px; }
+      .metric-row { grid-template-columns: 1fr; }
+      .metric-value { font-size: 14.5px; }
+      .problem-grid, .clean-feat-grid, .steps-grid, .value-grid { grid-template-columns: 1fr; }
+      .mini-slider-box { flex-direction: column; align-items: stretch; gap: 6px; }
+      .sample-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sample-mini-foot { flex-direction: column; align-items: stretch; text-align: center; }
+      .sample-mini-foot .btn { width: 100%; }
+      .footer-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
     }
 
     @media (max-width: 360px) {
+      .container { padding-left: 14px; padding-right: 14px; }
       .brand-name { font-size: 13px; letter-spacing: 0.02em; }
-      .nav-actions .btn { padding: 7px 9px; font-size: 11.5px; }
       .hero h1 { font-size: 24px; }
-      .hero-cta-row { gap: 8px; }
-      .hero-cta-row .btn { padding: 11px 13px; font-size: 13px; gap: 6px; }
-      .hero-cta-row .btn-icon-chip { width: 21px; height: 21px; }
+      .sample-mini-grid { grid-template-columns: 1fr; }
     }
 
     @media (min-width: 760px) {
@@ -2283,169 +2308,201 @@
       .sample-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .sample-mini-foot { justify-content: center; text-align: center; }
     }
-    /* Streamlined Conversion & Friendly UX Styles */
+    /* Streamlined High-Contrast Conversion & Friendly UX Styles */
+    .btn { white-space: normal; text-align: center; line-height: 1.25; }
+    .hero-cta-row { flex-wrap: wrap; }
+    .btn-nav-open {
+      padding: 9px 16px;
+      font-size: 13px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
     .hero-eyebrow {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      justify-content: center;
+      gap: 6px;
+      max-width: 100%;
+      text-align: center;
       padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(59, 130, 246, 0.14);
-      border: 1px solid rgba(96, 165, 250, 0.35);
-      color: #BFDBFE;
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.42);
+      color: #DBEAFE;
       font-size: 12.5px;
       font-weight: 700;
-      letter-spacing: 0.01em;
+      line-height: 1.35;
       margin-bottom: 16px;
     }
     .hero-headline-clean {
-      font-size: clamp(28px, 4.4vw, 48px);
-      line-height: 1.14;
+      font-size: clamp(27px, 4.3vw, 46px);
+      line-height: 1.15;
       font-weight: 800;
       letter-spacing: -0.02em;
-      color: #F8FAFC;
-      max-width: 820px;
+      color: #FFFFFF;
+      max-width: 780px;
       margin: 0 auto 14px;
     }
-    .hero-headline-clean .accent-blue { color: #60A5FA; }
+    .hero-headline-clean .accent-blue {
+      color: #60A5FA;
+      -webkit-text-fill-color: #60A5FA;
+      background: none;
+    }
     .hero-risk-line {
-      margin-top: 12px;
+      margin-top: 10px;
       font-size: 13px;
-      color: #CBD5E1;
+      color: #E2E8F0;
       font-weight: 500;
     }
-    .hero-risk-line strong { color: #F8FAFC; font-weight: 700; }
+    .hero-risk-line strong { color: #FFFFFF; font-weight: 700; }
+
+    /* Light Band High-Contrast Guarantees */
+    .problem-band,
+    .white-band,
+    .steps-band,
+    .codes-simple-band,
+    .value-band,
+    .faq-band {
+      color: #0F172A;
+    }
+    .problem-band .section-head h2,
+    .white-band .section-head h2,
+    .steps-band .section-head h2,
+    .codes-simple-band .section-head h2,
+    .value-band .section-head h2,
+    .faq-band .section-head h2 {
+      color: #0F172A;
+    }
+    .problem-band .section-head p,
+    .white-band .section-head p,
+    .steps-band .section-head p,
+    .codes-simple-band .section-head p,
+    .value-band .section-head p,
+    .faq-band .section-head p {
+      color: #475569;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .problem-band .section-kicker,
+    .white-band .section-kicker,
+    .steps-band .section-kicker,
+    .codes-simple-band .section-kicker,
+    .value-band .section-kicker,
+    .faq-band .section-kicker {
+      color: #1D4ED8;
+    }
 
     .problem-band {
-      background: #F8FAFC;
-      padding: 64px 0;
+      background: #F1F5F9;
+      padding: 60px 0;
       border-bottom: 1px solid #E2E8F0;
     }
     .problem-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
-      margin-top: 28px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      max-width: 880px;
+      margin: 0 auto;
     }
     .problem-item {
       background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      border-left: 3px solid #EF4444;
+      border: 1px solid #CBD5E1;
+      border-left: 4px solid #DC2626;
       border-radius: 14px;
-      padding: 18px 18px 16px;
+      padding: 18px;
+      min-width: 0;
     }
     .problem-item h3 {
       font-size: 15.5px;
       font-weight: 800;
       color: #0F172A;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
     .problem-item p {
       font-size: 13.5px;
       line-height: 1.55;
-      color: #475569;
+      color: #334155;
       margin: 0;
     }
     .problem-note {
       text-align: center;
       font-size: 12.5px;
-      color: #64748B;
-      margin-top: 18px;
+      color: #475569;
+      margin: 18px auto 0;
+      max-width: 680px;
     }
 
     .clean-feat-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 18px;
-      margin-top: 28px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 920px) {
+      .clean-feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .clean-feat-card {
-      background: #FFFFFF;
+      background: #F8FAFC;
       border: 1px solid #E2E8F0;
-      border-radius: 18px;
-      padding: 22px;
+      border-radius: 16px;
+      padding: 20px;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      min-width: 0;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     }
     .clean-feat-card:hover {
       transform: translateY(-2px);
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+      border-color: #93C5FD;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
     }
     .clean-feat-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .clean-feat-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: #EFF6FF;
-      color: #2563EB;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: #DBEAFE;
+      color: #1D4ED8;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
     }
     .clean-feat-card h3 {
-      font-size: 17px;
+      font-size: 16.5px;
       font-weight: 800;
       color: #0F172A;
-      margin: 2px 0 0;
+      margin: 0;
     }
     .clean-feat-card p {
-      font-size: 14px;
+      font-size: 13.8px;
       line-height: 1.55;
-      color: #475569;
+      color: #334155;
       margin: 0;
     }
     .clean-feat-bullet {
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 12.8px;
+      font-weight: 700;
       color: #1E40AF;
-      background: #F1F5F9;
-      border-radius: 10px;
-      padding: 9px 11px;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 9px;
+      padding: 8px 10px;
       margin-top: auto;
+      line-height: 1.4;
     }
 
-    .proof-band {
-      background: #FFFFFF;
-      padding: 64px 0;
-      border-top: 1px solid #E2E8F0;
-      border-bottom: 1px solid #E2E8F0;
-    }
-    .proof-stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 14px;
-      margin-bottom: 24px;
-    }
-    .proof-stat {
-      text-align: center;
-      background: #F8FAFC;
-      border: 1px solid #E2E8F0;
-      border-radius: 14px;
-      padding: 18px 14px;
-    }
-    .proof-stat strong {
-      display: block;
-      font-size: 24px;
-      font-weight: 800;
-      color: #0F172A;
-      margin-bottom: 2px;
-    }
-    .proof-stat span {
-      font-size: 13px;
-      color: #475569;
-      font-weight: 600;
-    }
     .builder-note {
-      max-width: 720px;
-      margin: 0 auto;
+      max-width: 760px;
+      margin: 22px auto 0;
       background: #EFF6FF;
       border: 1px solid #BFDBFE;
       border-radius: 16px;
@@ -2463,35 +2520,36 @@
     .builder-note p {
       font-size: 14.5px;
       line-height: 1.65;
-      color: #1E293B;
+      color: #0F172A;
       margin: 0;
       font-weight: 500;
     }
 
     .value-band {
-      background: #F8FAFC;
-      padding: 64px 0;
+      background: #F1F5F9;
+      padding: 60px 0;
       border-bottom: 1px solid #E2E8F0;
     }
     .value-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 18px;
-      max-width: 820px;
-      margin: 28px auto 0;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      max-width: 780px;
+      margin: 0 auto;
     }
     .value-card {
       background: #FFFFFF;
-      border: 1px solid #E2E8F0;
+      border: 1px solid #CBD5E1;
       border-radius: 18px;
-      padding: 24px;
+      padding: 24px 22px;
       display: flex;
       flex-direction: column;
       gap: 12px;
+      min-width: 0;
     }
     .value-card.is-pro {
-      border-color: #2563EB;
-      box-shadow: 0 10px 28px rgba(37, 99, 235, 0.09);
+      border: 2px solid #2563EB;
+      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.10);
     }
     .value-card h3 {
       font-size: 18px;
@@ -2502,12 +2560,12 @@
     .value-price {
       font-size: 22px;
       font-weight: 800;
-      color: #2563EB;
+      color: #1D4ED8;
     }
     .value-price small {
       font-size: 13px;
       font-weight: 600;
-      color: #64748B;
+      color: #475569;
     }
     .value-list {
       list-style: none;
@@ -2516,16 +2574,16 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      font-size: 13.5px;
-      color: #334155;
+      font-size: 13.8px;
+      color: #1E293B;
     }
     .value-list li::before {
       content: "✓ ";
-      color: #10B981;
+      color: #059669;
       font-weight: 800;
     }
     .value-cta-row {
-      margin-top: 22px;
+      margin-top: 24px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -2534,13 +2592,13 @@
     }
 
     .ps-band {
-      background: #0F172A;
-      color: #E2E8F0;
-      padding: 48px 0;
-      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      background: #0B1120;
+      color: #F8FAFC;
+      padding: 46px 0;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
     }
     .ps-inner {
-      max-width: 720px;
+      max-width: 680px;
       margin: 0 auto;
       text-align: center;
       display: flex;
@@ -2549,7 +2607,7 @@
       gap: 14px;
     }
     .ps-inner p {
-      font-size: 15.5px;
+      font-size: 15px;
       line-height: 1.65;
       color: #E2E8F0;
       margin: 0;
@@ -2559,15 +2617,21 @@
       flex-wrap: wrap;
       justify-content: center;
       align-items: center;
-      gap: 14px;
-      margin-top: 4px;
+      gap: 10px 14px;
       font-size: 13px;
-      color: #94A3B8;
+      color: #CBD5E1;
     }
     .ps-links a {
       color: #93C5FD;
       text-decoration: underline;
       font-weight: 600;
+    }
+    .footer-cols-simple {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      max-width: 620px;
+    }
+    @media (max-width: 560px) {
+      .footer-cols-simple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -2591,13 +2655,13 @@
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#features">Features</a>
         <a href="#how-it-works">How It Works</a>
-        <a href="#integrity">Codes</a>
+        <a href="#integrity">Sample BOQ</a>
         <a href="./pricing">Pricing</a>
         <a href="#faq">FAQ</a>
-        <a href="#contact">Contact</a>
       </nav>
 
       <div class="nav-actions">
+        <button type="button" class="btn btn-blue btn-nav-open js-open-app" onclick="handleGetApp(event)">Open App</button>
         <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-expanded="false" aria-label="Open menu">
           <svg class="icon-hamburger" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
             <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
@@ -2610,37 +2674,35 @@
     </div>
 
     <div class="mobile-drawer" id="mobileDrawer" aria-label="Site menu">
-      <a href="./login" onclick="closeMobileMenu()" style="border-color:rgba(96,165,250,0.5);background:rgba(37,99,235,0.14);color:#fff;">
-        <span>Log In / Create Account</span>
-        <span aria-hidden="true">&rarr;</span>
-      </a>
       <button type="button" class="drawer-btn js-open-app" onclick="closeMobileMenu(); handleGetApp(event);" style="background:var(--blue-600);color:#fff;border-color:var(--blue-500);font-weight:700;">
-        <span>Open App</span>
+        <span>Open App Free</span>
         <span aria-hidden="true">&rarr;</span>
       </button>
+      <a href="./login" onclick="closeMobileMenu()" style="border-color:rgba(96,165,250,0.45);background:rgba(37,99,235,0.14);color:#fff;">
+        <span>Log In / Sign Up</span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
       <a href="#features" onclick="closeMobileMenu()">Features</a>
       <a href="#how-it-works" onclick="closeMobileMenu()">How It Works</a>
-      <a href="#integrity" onclick="closeMobileMenu()">Design Codes</a>
-      <a href="#sample-output" onclick="closeMobileMenu()">Sample BOQ</a>
+      <a href="#integrity" onclick="closeMobileMenu()">Sample BOQ</a>
       <a href="./pricing" onclick="closeMobileMenu()">Pricing</a>
-      <a href="./newsletter" onclick="closeMobileMenu()">Newsletter &amp; Release Updates</a>
       <a href="#faq" onclick="closeMobileMenu()">FAQ</a>
       <a href="#contact" onclick="closeMobileMenu()">Contact Support</a>
     </div>
   </header>
 
   <main id="top">
-    <!-- Clean, Outcome-Focused Hero -->
+    <!-- 1. Clean Hero -->
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="hero-eyebrow">For Builders, Quantity Surveyors, Contractors &amp; Homeowners</div>
           <h1 class="hero-headline-clean">
-            Estimate Your Exact Blocks, Cement &amp; &#8358; Cost in 30 Seconds &mdash;
-            <span class="accent-blue">Without Over-Ordering or Getting Overcharged.</span>
+            Estimate Exact Blocks, Cement &amp; &#8358; Cost in 30 Seconds &mdash;
+            <span class="accent-blue">Without Over-Ordering.</span>
           </h1>
           <p class="hero-sub">
-            Get clear block counts, mortar mixes, 2D/3D wall plans, and ready-to-share BOQs in <strong>&#8358; Naira, $ USD, &euro; EUR, &pound; GBP &amp; more</strong>.
+            Clear block counts, mortar mixes, 2D/3D plans, and shareable BOQs in <strong>&#8358; Naira, $ USD, &euro; EUR, &pound; GBP &amp; more</strong>.
           </p>
           <div class="hero-cta-row">
             <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
@@ -2650,26 +2712,26 @@
                   <polyline points="7 7 17 7 17 17" />
                 </svg>
               </span>
-              Calculate Your First Project Free
+              Calculate First Project Free
             </button>
             <a href="#how-it-works" class="btn btn-outline-dark">
               See How It Works
             </a>
           </div>
           <div class="hero-risk-line">
-            <strong>Free Forever Plan</strong> &bull; No Card Required &bull; Works on Android, iPhone &amp; Web
+            <strong>Free Forever Plan</strong> &bull; No Card Required &bull; Android, iPhone &amp; Web
           </div>
         </div>
 
-        <!-- BIG Centered Interactive Live App Preview -->
+        <!-- Interactive Live App Preview -->
         <div class="demo-shell">
           <div class="demo-top">
-            <span class="demo-badge">Live App Preview</span>
+            <span class="demo-badge">Try Live Preview</span>
             <div class="demo-tabs" role="tablist" aria-label="App preview tabs">
               <button class="demo-tab active" type="button" onclick="setDemoStep(0, this)">1. 2D / 3D View</button>
               <button class="demo-tab" type="button" onclick="setDemoStep(1, this)">2. Mix &amp; &#8358; BOQ</button>
-              <button class="demo-tab" type="button" onclick="setDemoStep(2, this)">3. AI Plan &amp; Voice</button>
-              <button class="demo-tab" type="button" onclick="setDemoStep(3, this)">4. Live Voice</button>
+              <button class="demo-tab" type="button" onclick="setDemoStep(2, this)">3. Plan Scan</button>
+              <button class="demo-tab" type="button" onclick="setDemoStep(3, this)">4. Voice AI</button>
             </div>
           </div>
           <div id="demo-screen" class="demo-screen"></div>
@@ -2677,44 +2739,44 @@
       </div>
     </section>
 
-    <!-- Honest Problem Agitation Before Features -->
+    <!-- 2. Clear Problem Section -->
     <section id="why-it-matters" class="problem-band">
       <div class="container">
         <div class="section-head" data-reveal="true">
           <div class="section-kicker">The Cost of Guesswork</div>
           <h2>Why Most Builds Waste &#8358;200k&ndash;&#8358;800k Before Roofing</h2>
-          <p>Small counting mistakes add up fast once you buy blocks, cement, sharp sand, and transport.</p>
+          <p>Small counting mistakes add up fast when buying blocks, cement, sharp sand, and transport.</p>
         </div>
 
         <div class="problem-grid" data-reveal="true">
           <div class="problem-item">
-            <h3>Rough Manual Counts</h3>
-            <p>Quick head-math ignores actual wall lengths, block sizes, and mortar joints — leaving you short or buying hundreds extra.</p>
+            <h3>Rough Manual Math</h3>
+            <p>Head-math skips real wall sizes and joints, leaving you short or buying hundreds of extra blocks.</p>
           </div>
           <div class="problem-item">
-            <h3>Skipped Door &amp; Window Cuts</h3>
-            <p>Forgetting to deduct doors and windows inflates your block total and drives up delivery costs unnecessarily.</p>
+            <h3>Missed Door &amp; Window Cuts</h3>
+            <p>Forgetting to deduct openings inflates block totals and delivery trips unnecessarily.</p>
           </div>
           <div class="problem-item">
             <h3>Hidden Site Wastage</h3>
-            <p>Without a clear 5&ndash;10% breakage buffer and mix ratio, money leaks into emergency re-orders and extra trips.</p>
+            <p>No clear breakage buffer or mix ratio means money leaks into emergency re-orders.</p>
           </div>
           <div class="problem-item">
-            <h3>Unverified Contractor Quotes</h3>
-            <p>When you cannot verify the numbers yourself, it is hard to spot padded block quantities before you pay.</p>
+            <h3>Unverified Quotes</h3>
+            <p>Without your own numbers, it is hard to spot padded quantities before you pay.</p>
           </div>
         </div>
-        <p class="problem-note">Illustrative range on a typical residential build based on avoidable over-ordering, breakage, and unverified estimates.</p>
+        <p class="problem-note">Illustrative range for a typical residential build from avoidable over-ordering, breakage, and unverified estimates.</p>
       </div>
     </section>
 
-    <!-- Clean Outcome-Driven Features Grid (Zero Hidden Slides) -->
+    <!-- 3. Key Features (Clean 6-Card Grid) -->
     <section id="features" class="white-band">
       <div class="container">
         <div class="section-head" data-reveal="true">
-          <div class="section-kicker">What You Get</div>
+          <div class="section-kicker">Key Features</div>
           <h2>Everything Needed on Site &mdash; Nothing Extra</h2>
-          <p>Simple, clear results instead of confusing spreadsheets or guesswork.</p>
+          <p>Simple, fast tools built to give you clear answers right away.</p>
         </div>
 
         <div class="clean-feat-grid" data-reveal="true">
@@ -2723,11 +2785,11 @@
               <span class="clean-feat-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 20 6.5v11L12 22 4 17.5v-11z"/><path d="M12 22V12"/><path d="m20 6.5-8 5.5-8-5.5"/></svg>
               </span>
-              <span class="feature-tag tag-free">Free Forever</span>
+              <span class="feature-tag tag-free">Free</span>
             </div>
-            <h3>Smart Blocks, Mixes &amp; Rule Checks</h3>
-            <p>Pick 9&quot;, 6&quot;, or 4&quot; blocks, toggle optional mortar, plaster, and lintels, and check against 6 global standards.</p>
-            <div class="clean-feat-bullet">Spot when a 4&quot; wall is dangerously tall before buying a single block.</div>
+            <h3>Blocks, Mixes &amp; Safety Checks</h3>
+            <p>Pick 9&quot;, 6&quot;, or 4&quot; blocks, optional plaster &amp; lintels, and check against 6 global standards.</p>
+            <div class="clean-feat-bullet">Spot when a 4&quot; wall is too tall before buying a block.</div>
           </article>
 
           <article class="clean-feat-card">
@@ -2735,11 +2797,11 @@
               <span class="clean-feat-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
               </span>
-              <span class="feature-tag tag-free">Free Forever</span>
+              <span class="feature-tag tag-free">Free</span>
             </div>
-            <h3>Interactive 3D Multi-Storey View</h3>
-            <p>Rotate ground and upper floors, single hollow blocks, and L/T/U layouts right on your phone.</p>
-            <div class="clean-feat-bullet">See the exact bag difference between a 1:6 and 1:8 mix in one tap.</div>
+            <h3>Interactive 3D View</h3>
+            <p>Rotate single walls, hollow blocks, and multi-storey L/T/U plans on your phone.</p>
+            <div class="clean-feat-bullet">Compare 1:6 vs 1:8 cement bags in a single tap.</div>
           </article>
 
           <article class="clean-feat-card">
@@ -2747,11 +2809,11 @@
               <span class="clean-feat-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
               </span>
-              <span class="feature-tag tag-hybrid">2D Free &bull; Pro Sync</span>
+              <span class="feature-tag tag-hybrid">2D Free &bull; Pro</span>
             </div>
-            <h3>Door &amp; Window Elevation Editor</h3>
-            <p>Place doors and windows precisely horizontally and vertically so wall openings match your real building.</p>
-            <div class="clean-feat-bullet">Stop over-ordering blocks around big doors, porches, and windows.</div>
+            <h3>Door &amp; Window Editor</h3>
+            <p>Place openings accurately so your wall deductions match the real building layout.</p>
+            <div class="clean-feat-bullet">Stop over-ordering around big doors and windows.</div>
           </article>
 
           <article class="clean-feat-card">
@@ -2759,11 +2821,11 @@
               <span class="clean-feat-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               </span>
-              <span class="feature-tag tag-pro">3/Day Free &bull; Pro</span>
+              <span class="feature-tag tag-pro">3/Day &bull; Pro</span>
             </div>
-            <h3>Plan Photo, PDF &amp; CAD Scan</h3>
-            <p>Upload a sketch, photo, PDF, DXF, or IFC file to pull wall sizes into your project quickly without manual re-typing.</p>
-            <div class="clean-feat-bullet">Turn a drawing into a clean wall takeoff in under a minute.</div>
+            <h3>Plan Photo, PDF &amp; CAD</h3>
+            <p>Upload a sketch, photo, PDF, DXF, or IFC file to pull wall sizes without typing everything.</p>
+            <div class="clean-feat-bullet">Go from drawing to takeoff in under a minute.</div>
           </article>
 
           <article class="clean-feat-card">
@@ -2771,11 +2833,11 @@
               <span class="clean-feat-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
               </span>
-              <span class="feature-tag tag-pro">Pro Feature</span>
+              <span class="feature-tag tag-pro">Pro</span>
             </div>
-            <h3>Voice Notes &amp; Live Site Assistant</h3>
-            <p>Ask questions hands-free while walking the site and get fast guidance on mixes, blocks, and openings.</p>
-            <div class="clean-feat-bullet">Get instant answers without stopping work to type.</div>
+            <h3>Voice Site Assistant</h3>
+            <p>Ask questions hands-free on site and get quick help with mixes, blocks, and openings.</p>
+            <div class="clean-feat-bullet">Get clear answers without stopping to type.</div>
           </article>
 
           <article class="clean-feat-card">
@@ -2783,113 +2845,96 @@
               <span class="clean-feat-icon" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
               </span>
-              <span class="feature-tag tag-free">Free Forever</span>
+              <span class="feature-tag tag-free">Free</span>
             </div>
-            <h3>Multi-Currency BOQ &amp; Exports</h3>
-            <p>Price materials in &#8358; Naira, $ USD, &euro; EUR, &pound; GBP, and more — then export neat PDF or Word reports.</p>
-            <div class="clean-feat-bullet">Share a clear, itemized quote straight to WhatsApp or Email.</div>
+            <h3>PDF, Word &amp; Shareable BOQ</h3>
+            <p>Price materials in &#8358;, $, &euro;, &pound;, and export clean PDF or Word quotes in seconds.</p>
+            <div class="clean-feat-bullet">Send itemized quotes straight to WhatsApp or Email.</div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 4 Simple Steps Visual Explainer -->
+    <!-- 4. How It Works (4 Simple Steps) -->
     <section id="how-it-works" class="steps-band">
       <div class="container">
         <div class="section-head" data-reveal="true">
           <div class="section-kicker">How It Works</div>
-          <h2>Know &amp; Share Your Total Blocks, Cement &amp; Sharp Sand in 4 Simple Steps</h2>
-          <p>Clear, repeatable material estimates for any room, bungalow, or multi-storey building project.</p>
+          <h2>4 Simple Steps to Your Estimate</h2>
+          <p>Works for a single room, bungalow, or multi-storey building.</p>
         </div>
 
         <div class="steps-grid">
           <div class="step-card" data-reveal="true">
-            <span class="step-num">Step 01</span>
+            <span class="step-num">Step 1</span>
             <div class="step-pic" aria-hidden="true">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <path d="M3 10h18" />
-                <path d="M10 10v10" />
-                <path d="M14 14h4" />
-                <path d="M14 17h3" />
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18" /><path d="M10 10v10" />
               </svg>
             </div>
-            <h3>Enter Sizes or Upload Plan</h3>
-            <p>Type your wall lengths and heights, or upload a photo, PDF, DXF, or IFC floor plan.</p>
-            <span class="step-chip">Photo &bull; PDF &bull; DXF &bull; IFC</span>
+            <h3>Add Walls or Plan</h3>
+            <p>Enter wall sizes or upload a photo, PDF, DXF, or IFC plan.</p>
           </div>
 
           <div class="step-card" data-reveal="true">
-            <span class="step-num">Step 02</span>
+            <span class="step-num">Step 2</span>
             <div class="step-pic" aria-hidden="true">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" />
-                <path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6" />
-                <rect x="6" y="6" width="4" height="4" rx="0.8" />
-                <rect x="14" y="6" width="4" height="4" rx="0.8" />
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6" />
               </svg>
             </div>
-            <h3>Set Openings &amp; Mix Ratio</h3>
-            <p>Deduct doors and windows, pick 9&quot;, 6&quot; or 4&quot; blocks, add wastage, and choose your 1:5&ndash;1:8 mix.</p>
-            <span class="step-chip">9&quot; / 6&quot; / 4&quot; &bull; 1:6 Mix</span>
+            <h3>Pick Blocks &amp; Mix</h3>
+            <p>Set openings, choose 9&quot;/6&quot;/4&quot;, add wastage, and pick 1:5&ndash;1:8 mix.</p>
           </div>
 
           <div class="step-card" data-reveal="true">
-            <span class="step-num">Step 03</span>
+            <span class="step-num">Step 3</span>
             <div class="step-pic" aria-hidden="true">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2 20 6.5v11L12 22 4 17.5v-11z" />
-                <path d="M12 22V12" />
-                <path d="m20 6.5-8 5.5-8-5.5" />
-                <path d="m8 15.5 2 1.2" />
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2 20 6.5v11L12 22 4 17.5v-11z" /><path d="M12 22V12" /><path d="m20 6.5-8 5.5-8-5.5" />
               </svg>
             </div>
-            <h3>Get Exact Project Totals</h3>
-            <p>Instantly view total blocks, cement bags, sharp sand tonnes, and itemized &#8358; or $ BOQ costs.</p>
-            <span class="step-chip">Blocks &bull; Cement &bull; Sand</span>
+            <h3>See Exact Totals</h3>
+            <p>View total blocks, cement bags, sharp sand, and full &#8358; or $ cost.</p>
           </div>
 
           <div class="step-card" data-reveal="true">
-            <span class="step-num">Step 04</span>
+            <span class="step-num">Step 4</span>
             <div class="step-pic" aria-hidden="true">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <path d="M9 15h6" />
-                <path d="m12 12 3 3-3 3" />
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><path d="M9 15h6" />
               </svg>
             </div>
-            <h3>Export &amp; Share Results</h3>
-            <p>Preview a neat text report, save Word or PDF files, and share straight to Email or WhatsApp.</p>
-            <span class="step-chip">Preview &bull; Word &bull; PDF</span>
+            <h3>Save &amp; Share</h3>
+            <p>Export PDF or Word and share straight to WhatsApp or Email.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Streamlined Design Codes & Live Sample BOQ Preview -->
+    <!-- 5. Interactive Sample BOQ + Anonymous Builder Note -->
     <section id="integrity" class="codes-simple-band">
       <div class="container">
         <div class="section-head" data-reveal="true">
-          <div class="section-kicker">6 Supported Standards</div>
-          <h2>Choose Your Design Code &mdash; Like Structural Softwares</h2>
-          <p>Tap a standard to watch blocks, mortar, lintel bearings &amp; limits update live with pure deterministic math.</p>
+          <div class="section-kicker">See Real Numbers</div>
+          <h2>Tap a Standard to Compare Live Results</h2>
+          <p>6 global masonry standards, powered by formula-based math &mdash; never AI guessing.</p>
         </div>
 
         <div class="codes-pill-row" role="tablist" aria-label="Select design code" data-reveal="true">
-          <button type="button" class="codes-pill-btn sample-code-pill active" aria-selected="true" onclick="selectSampleCode(0)">NIS 87 <span style="opacity:.65;font-weight:600;">12.5mm</span></button>
-          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(1)">Eurocode 6 <span style="opacity:.65;font-weight:600;">10mm</span></button>
-          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(2)">BS 5628 <span style="opacity:.65;font-weight:600;">10mm</span></button>
-          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(3)">US TMS 402 <span style="opacity:.65;font-weight:600;">9.5mm</span></button>
-          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(4)">SANS 10164 <span style="opacity:.65;font-weight:600;">10mm</span></button>
-          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(5)">IS 1905 <span style="opacity:.65;font-weight:600;">10mm</span></button>
+          <button type="button" class="codes-pill-btn sample-code-pill active" aria-selected="true" onclick="selectSampleCode(0)">NIS 87</button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(1)">Eurocode 6</button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(2)">BS 5628</button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(3)">US TMS 402</button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(4)">SANS 10164</button>
+          <button type="button" class="codes-pill-btn sample-code-pill" aria-selected="false" onclick="selectSampleCode(5)">IS 1905</button>
         </div>
 
         <div id="sample-output" class="sample-mini-card" data-reveal="true">
           <div class="sample-mini-head">
             <div>
-              <div class="sample-mini-kicker">Sample BOQ Preview</div>
-              <h3>3-Bedroom Bungalow &bull; 9&quot; Hollow Blocks (245 m&sup2;)</h3>
+              <div class="sample-mini-kicker">Sample 3-Bedroom Bungalow &bull; 9&quot; Hollow Blocks</div>
+              <h3>245 m&sup2; Net Wall Area (1:6 Mix, 10% Waste)</h3>
             </div>
             <span class="sample-mini-badge" id="sampleCodeBadge">NIS 87:2007 &bull; h/t &le; 27 &bull; 6.0 m</span>
           </div>
@@ -2922,34 +2967,10 @@
           </div>
 
           <div class="sample-mini-foot">
-            <span class="sample-mini-trust">&#10003; Deterministic math &bull; 25 benchmark tests passed</span>
-            <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)" style="padding:9px 16px;font-size:12.5px;border-radius:999px;min-height:40px;">
-              Calculate Your First Project Free &rarr;
+            <span class="sample-mini-trust">&#10003; Tested on 25+ benchmark structures</span>
+            <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)" style="padding:10px 18px;font-size:13px;border-radius:999px;">
+              Calculate First Project Free &rarr;
             </button>
-          </div>
-        </div>
-
-        <p class="sample-mini-note" data-reveal="true">
-          Quantity takeoff &amp; code-check aid (1:6 mix, 10% wastage) &mdash; confirm critical restraints with a registered Engineer or QS.
-        </p>
-      </div>
-    </section>
-
-    <!-- Honest Engineering Proof & Builder Note (No fake reviews, no personal or app name) -->
-    <section id="proof" class="proof-band">
-      <div class="container">
-        <div class="proof-stats" data-reveal="true">
-          <div class="proof-stat">
-            <strong>25+</strong>
-            <span>Benchmark Structures Tested</span>
-          </div>
-          <div class="proof-stat">
-            <strong>6 Codes</strong>
-            <span>NIS 87, Eurocode 6, BS 5628 &amp; More</span>
-          </div>
-          <div class="proof-stat">
-            <strong>0 AI Guessing</strong>
-            <span>Pure Formula-Based Math</span>
           </div>
         </div>
 
@@ -2959,119 +2980,122 @@
             &ldquo;Built after seeing too many homeowners and site teams lose money to rough guesswork, missed opening deductions, and padded block quotes. The goal is simple: clear numbers you can verify before spending a single kobo.&rdquo;
           </p>
         </div>
+
+        <p class="sample-mini-note" data-reveal="true">
+          Estimation &amp; code-check aid &mdash; confirm final structural requirements with a registered Engineer or QS.
+        </p>
       </div>
     </section>
 
-    <!-- Simple Free vs Pro Value Stack + Risk Reversal -->
+    <!-- 6. Simple Free vs Pro Summary -->
     <section id="value-stack" class="value-band">
       <div class="container">
         <div class="section-head" data-reveal="true">
-          <div class="section-kicker">Simple &amp; Transparent</div>
-          <h2>Start Free Today &mdash; Upgrade Only When You Need More</h2>
+          <div class="section-kicker">Simple Pricing</div>
+          <h2>Start Free &mdash; Upgrade Only If You Need More</h2>
+          <p>No card needed to start. Switch plans anytime.</p>
         </div>
 
         <div class="value-grid" data-reveal="true">
           <div class="value-card">
             <h3>Free Plan</h3>
-            <div class="value-price">&#8358;0 <small>forever &bull; no card needed</small></div>
+            <div class="value-price">&#8358;0 <small>forever</small></div>
             <ul class="value-list">
-              <li>Full multi-code block &amp; cement calculator (6 codes)</li>
-              <li>Interactive 3D &amp; multi-storey wall view</li>
-              <li>Multi-currency BOQ (&#8358;, $, &euro;, &pound; &amp; more)</li>
-              <li>PDF &amp; Word (.docx) report export</li>
-              <li>3 AI requests per day &amp; up to 2 saved projects</li>
+              <li>All 6 global design codes &amp; 3D view</li>
+              <li>Multi-currency BOQ &amp; PDF/Word export</li>
+              <li>3 AI requests/day &amp; 2 saved projects</li>
+              <li>No card required</li>
             </ul>
           </div>
 
           <div class="value-card is-pro">
             <h3>Pro Plan</h3>
-            <div class="value-price">&#8358;500 / $1 <small>weekly &bull; or monthly / yearly</small></div>
+            <div class="value-price">&#8358;500 / $1 <small>weekly</small></div>
             <ul class="value-list">
               <li>Everything in Free</li>
               <li>Unlimited saved projects &amp; cloud sync</li>
               <li>Unlimited AI chat &amp; plan/CAD scanning</li>
-              <li>Wall Elevation Editor &amp; hands-free Live Voice</li>
-              <li>Instant unlock via Paystack or OPay fallback</li>
+              <li>Elevation Editor &amp; Live Voice AI</li>
             </ul>
           </div>
         </div>
 
         <div class="value-cta-row" data-reveal="true">
           <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
-            Calculate Your First Project Free
+            Calculate First Project Free
           </button>
-          <span style="font-size:13px;color:#475569;">
-            No card required &bull; <a href="./pricing" style="color:#2563EB;font-weight:700;">View full pricing &rarr;</a>
+          <span style="font-size:13.5px;color:#334155;">
+            Monthly &amp; yearly options available &bull; <a href="./pricing" style="color:#1D4ED8;font-weight:700;text-decoration:underline;">View full pricing</a>
           </span>
         </div>
       </div>
     </section>
 
-    <!-- Concise FAQ -->
+    <!-- 7. Quick FAQ -->
     <section id="faq" class="faq-band">
       <div class="container">
         <div class="section-head" data-reveal="true">
-          <div class="section-kicker">Quick Answers</div>
-          <h2>Frequently Asked Questions</h2>
+          <div class="section-kicker">FAQ</div>
+          <h2>Quick Answers</h2>
         </div>
 
         <div class="faq-list">
           <div class="faq-item open">
             <button type="button" class="faq-trigger" aria-expanded="true" onclick="toggleFaq(this)">
-              What is free vs Pro after I download or open the app?
+              What is free vs Pro?
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                All users get the full multi-code block calculator (6 global codes), optional laying/plaster/lintel toggles, live rule checks, multi-storey views, PDF/Word exports with audit trails, 3 AI chats/day, and up to 2 saved projects free. Upgrading to Pro (&#8358;500/$1.00 wk, &#8358;1,500/$2.00 mo, or &#8358;15,000/$15.00 yr) unlocks unlimited AI chats, AI Plan/CAD-to-2D/3D Sync, the Elevation Editor, Live Voice AI, and unlimited saved projects.
+                Free includes the full calculator (6 codes), 3D view, PDF/Word exports, 3 AI chats/day, and 2 saved projects. Pro (&#8358;500/$1 wk, &#8358;1,500/$2 mo, or &#8358;15,000/$15 yr) unlocks unlimited projects, AI plan/CAD scanning, the Elevation Editor, and Live Voice AI.
               </div>
             </div>
           </div>
 
           <div class="faq-item">
             <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
-              Does it support multi-storey, L-shape, or porch plans?
+              Does it work on iPhone, Mac, and Windows too?
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                Yes. Block Master stacks ground and upper floors in 3D, supports L/T/U and angled wall layouts, lets you include or exclude porch/veranda zones, and allows exact off-center door and window placement in the Wall Elevation Editor.
+                Yes. Tap <strong>Calculate First Project Free</strong> to launch right in your browser or add it to your Home Screen with full cloud sync.
               </div>
             </div>
           </div>
 
           <div class="faq-item">
             <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
-              Can I use Block Master on iPhone, iPad, Mac, or Windows?
+              Does it handle multi-storey or L-shape plans?
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                Yes! Tap <strong>Calculate Your First Project Free</strong> anywhere on this page to launch right in your browser or add it to your Home Screen for a full-screen icon with cloud sync across all your devices.
+                Yes &mdash; stack ground and upper floors in 3D, support L/T/U layouts, include or exclude porches, and place doors and windows exactly where they sit.
               </div>
             </div>
           </div>
 
           <div class="faq-item">
             <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
-              How do I subscribe and get verified?
+              How do I pay for Pro?
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                Pay instantly via <strong>Paystack</strong> in <strong>Naira (&#8358;500 wk / &#8358;1,500 mo / &#8358;15,000 yr)</strong> using card, bank transfer, or USSD — or in <strong>Dollars ($1 / $2 / $15 USD)</strong> worldwide — for automatic activation. If you ever run into an issue with Paystack in Naira, switch to the built-in <strong>OPay bank transfer fallback</strong> inside the checkout dialog or under <strong>Settings &rarr; Upgrade to Pro</strong>.
+                Pay securely via <strong>Paystack</strong> in Naira (card, transfer, or USSD) or USD worldwide for automatic activation. Naira users also have an <strong>OPay bank transfer fallback</strong> inside Settings &rarr; Upgrade to Pro.
               </div>
             </div>
           </div>
 
           <div class="faq-item">
             <button type="button" class="faq-trigger" aria-expanded="false" onclick="toggleFaq(this)">
-              How do I install the Android APK after tapping Download?
+              How do I install the Android APK?
               <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9" /></svg>
             </button>
             <div class="faq-body-wrap">
               <div class="faq-body">
-                Tapping <strong>Calculate Your First Project Free</strong> on Android downloads the APK straight to your phone. Open the downloaded file, allow Install from Unknown Sources if prompted, and tap Install.
+                Tap <strong>Calculate First Project Free</strong> on Android to download the APK, open it, allow Install from Unknown Sources if prompted, and tap Install.
               </div>
             </div>
           </div>
@@ -3079,27 +3103,24 @@
       </div>
     </section>
 
-    <!-- Short, Clean P.S. Close Before Footer -->
+    <!-- Short P.S. Close -->
     <section id="ps-close" class="ps-band">
       <div class="container">
         <div class="ps-inner" data-reveal="true">
           <p>
-            <strong>P.S.</strong> You do not need to install anything or enter a card to check your numbers. Run your first full block, cement, and cost estimate free in 30 seconds right in your browser &mdash; or grab the Android app below.
+            <strong>P.S.</strong> Run your first full block, cement, and cost estimate free in 30 seconds right in your browser &mdash; or grab the Android app. Zero card, zero hassle.
           </p>
           <button type="button" class="btn btn-blue js-open-app" onclick="handleGetApp(event)">
-            Calculate Your First Project Free
+            Calculate First Project Free
           </button>
           <div class="ps-links">
-            <span>Free Forever &bull; Cancel Anytime</span>
-            <span aria-hidden="true">&bull;</span>
             <a href="./pricing">Pricing</a>
             <span aria-hidden="true">&bull;</span>
-            <a href="./newsletter">Release Alerts &amp; Rate Updates</a>
+            <a href="./newsletter">Updates &amp; Rate Alerts</a>
           </div>
         </div>
       </div>
     </section>
-
   </main>
 
   <footer id="contact" class="site-footer" style="scroll-margin-top:68px;">
@@ -3115,37 +3136,22 @@
           <span class="footer-brand-name">Block Master</span>
         </a>
         <p class="footer-desc">
-          Your site companion for accurate block counts, cement &amp; sand mixes, 2D/3D plans, and clear BOQs on any device.
+          Accurate block counts, cement &amp; sand mixes, 2D/3D plans, and clear BOQs on any device.
         </p>
         <div class="footer-disclaimer-line">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-            <line x1="12" y1="9" x2="12" y2="13" />
-            <line x1="12" y1="17" x2="12.01" y2="17" />
-          </svg>
-          <span>Estimates only — confirm before purchase.</span>
-          <button type="button" onclick="openLegalModal('disclaimer')">See disclaimer</button>
+          <span>Estimates only &mdash; confirm before purchase.</span>
+          <button type="button" onclick="openLegalModal('disclaimer')">Disclaimer</button>
         </div>
       </div>
 
-      <nav class="footer-cols" aria-label="Footer navigation">
+      <nav class="footer-cols footer-cols-simple" aria-label="Footer navigation">
         <div class="footer-col">
           <h3>Product</h3>
           <ul>
-            <li><a href="#top">Home</a></li>
             <li><a href="#features">Features</a></li>
             <li><a href="#how-it-works">How It Works</a></li>
             <li><a href="./pricing">Pricing</a></li>
             <li><a href="./newsletter">Updates</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-col">
-          <h3>App</h3>
-          <ul>
-            <li><button type="button" onclick="handleGetApp(event)">Open App</button></li>
-            <li><a href="./login">Log In</a></li>
-            <li><a href="#faq">FAQ</a></li>
           </ul>
         </div>
 
@@ -3158,6 +3164,7 @@
             <li>
               <a href="mailto:blockmaster3dbyajo@gmail.com?subject=Block%20Master%20Support">Email Support</a>
             </li>
+            <li><a href="./login">Log In</a></li>
           </ul>
         </div>
 
@@ -3166,7 +3173,7 @@
           <ul>
             <li><a href="./privacy">Privacy Policy</a></li>
             <li><a href="./terms">Terms of Service</a></li>
-            <li><button type="button" onclick="openLegalModal('disclaimer')">Engineering Disclaimer</button></li>
+            <li><button type="button" onclick="openLegalModal('disclaimer')">Disclaimer</button></li>
           </ul>
         </div>
       </nav>
@@ -5051,8 +5058,5 @@
     initScrollSpyAndTop();
     initHeroRotator();
   </script>
-  <button type="button" id="backTopBtn" class="back-top-btn" aria-label="Back to top" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
-  </button>
 </body>
 </html>
